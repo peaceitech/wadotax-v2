@@ -1,545 +1,160 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* There is no dark theme. This stops `dark:` utilities following the OS. */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * WadoTax design tokens. See docs/FRONTEND.md.
+ * Components use the semantic tokens (bg-primary, text-muted-foreground),
+ * never raw hex values.
+ */
 :root {
-  --navy: #0c1b38;
-  --yellow: #ffcc00;
-  --line: #dce2ee;
-  --muted: #596882;
-  --bg: #f4f6fb;
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  color: var(--navy);
-  font:
-    14px/1.5 "Lexend Variable",
-    sans-serif;
-  background: var(--bg);
-}
-button,
-select,
-input {
-  font: inherit;
-  color: inherit;
-}
-button,
-select {
-  cursor: pointer;
-}
-button:disabled,
-select:disabled {
-  opacity: 0.48;
-  cursor: default;
-}
-button,
-.contact,
-.person,
-header,
-.tools,
-.heading,
-.actions,
-.drawerTop,
-.tabs {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-button {
-  font-weight: 500;
-}
-svg {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-}
-h1,
-h2,
-h3,
-p {
-  margin: 0;
-}
-p,
-small {
-  color: var(--muted);
-}
-aside {
-  background: var(--navy);
-  width: 224px;
-  position: fixed;
-  inset: 0 auto 0 0;
-  color: white;
-  padding: 22px 15px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  overflow: auto;
-  z-index: 2;
-}
-.brand {
-  font-size: 27px;
-  font-weight: 700;
-  letter-spacing: -1.4px;
-  padding: 0 12px 30px;
-}
-.brand span {
-  color: var(--yellow);
-}
-small {
-  font-size: 11px;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  font-weight: 500;
-}
-aside small {
-  display: block;
-  margin: 12px;
-  color: #adbed7;
-}
-aside button {
-  width: 100%;
-  padding: 13px 12px;
-  border-radius: 9px;
-  color: #ccd7eb;
-}
-aside .active,
-aside button:enabled:hover {
-  color: white;
-  background: #243655;
-}
-.active svg {
-  color: var(--yellow);
-}
-.bottom {
-  margin-top: auto;
-  border-top: 1px solid #344664;
-  padding-top: 8px;
-}
-.bottom select {
-  width: 100%;
-  background: #18294a;
-  border-color: #344664;
-  color: white;
-}
-main {
-  margin-left: 224px;
-}
-header {
-  background: white;
-  height: 66px;
-  border-bottom: 1px solid var(--line);
-  padding: 0 3vw;
-  font-size: 13px;
-}
-header span {
-  color: var(--muted);
-}
-header b {
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--muted);
-}
-article {
-  max-width: 1430px;
-  margin: auto;
-  padding: 32px 3vw;
-}
-.heading,
-.drawerTop {
-  justify-content: space-between;
-}
-h1 {
-  font-weight: 500;
-  font-size: 30px;
-  letter-spacing: -1.1px;
-}
-h2 {
-  font-size: 18px;
-  font-weight: 500;
-  letter-spacing: -0.4px;
-}
-.primary {
-  padding: 12px 17px;
-  background: var(--yellow);
-  border-radius: 9px;
-  white-space: nowrap;
-}
-.primary:enabled:hover {
-  background: #ffd41d;
-}
-.cards {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 15px;
-  margin: 25px 0;
-}
-.cards button {
-  border-radius: 13px;
-  background: white;
-  border: 1px solid var(--line);
-  position: relative;
-  padding: 18px;
-  display: grid;
-  grid-template-columns: 24px 1fr;
-  text-align: left;
-  font-size: 13px;
-  font-weight: 400;
-  gap: 7px;
-  color: var(--muted);
-}
-.cards strong {
-  grid-column: 1/3;
-  font-size: 28px;
-  line-height: 1.2;
-  font-weight: 500;
-  color: var(--navy);
-}
-.cards svg:last-child {
-  position: absolute;
-  right: 16px;
-  bottom: 17px;
-  color: #9daac0;
-}
-.cards .chosen,
-.cards button:hover {
-  border-color: var(--navy);
-  box-shadow: inset 0 0 0 1px var(--navy);
-}
-section {
-  margin: 24px 0 18px;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: white;
-  overflow: hidden;
-}
-.tools {
-  padding: 17px 22px;
-}
-.tools h2 {
-  margin-right: auto;
-}
-.tools label {
-  display: flex;
-  align-items: center;
-  position: relative;
-}
-.tools label svg {
-  position: absolute;
-  left: 12px;
-  color: var(--muted);
-}
-input,
-select {
-  border: 1px solid var(--line);
-  padding: 10px 12px;
-  background: white;
-  border-radius: 8px;
-  font-size: 13px;
-}
-.tools input {
-  padding-left: 38px;
-  width: 256px;
-}
-em {
-  color: var(--muted);
-  background: var(--bg);
-  font-size: 12px;
-  font-style: normal;
-  padding: 3px 7px;
-  border-radius: 20px;
-}
-.row {
-  display: grid;
-  grid-template-columns: 1.6fr 1fr 1fr 1fr 1fr 18px;
-  gap: 8px;
-  align-items: center;
-  padding: 14px 22px;
-  border-top: 1px solid #e9ecf5;
-  width: 100%;
-  text-align: left;
-  font-size: 13px;
-  font-weight: 400;
-}
-.labels {
-  background: #f8f9fc;
-  color: var(--muted);
-  font-size: 12px;
-  padding-block: 11px;
-}
-.entry:hover,
-.empty:hover {
-  background: #f4f6fb;
-}
-.person {
-  font-weight: 500;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.person i {
-  background: #e9ecf5;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  height: 36px;
-  width: 36px;
-  font-size: 12px;
-  font-style: normal;
-  flex: none;
-}
-.row p,
-.foot {
-  font-size: 12px;
-  font-weight: 400;
-}
-.contact svg,
-.entry > svg {
-  color: var(--muted);
-  width: 16px;
-}
-.pill {
-  font-size: 12px;
-  border-radius: 20px;
-  background: #edf2fd;
-  color: #305084;
-  padding: 5px 10px;
-  width: max-content;
-}
-.Missing,
-.Follow-up {
-  background: #fff3d8;
-  color: #815407;
-}
-.Ready {
-  background: #e6f6e9;
-  color: #24623b;
-}
-.Review {
-  background: #eee9ff;
-  color: #5c468c;
-}
-.empty {
-  padding: 24px;
-  width: 100%;
-  justify-content: center;
-}
-.mobile {
-  display: none;
-}
-dialog {
-  padding: 24px;
-  border: none;
-  margin: auto 0 auto auto;
-  width: 500px;
-  max-width: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
-  color: var(--navy);
-  background: white;
-}
-dialog[open] {
-  display: flex;
-  flex-direction: column;
-}
-dialog::backdrop {
-  background: #0c1b3866;
-}
-dialog h2 {
-  font-size: 22px;
-  overflow-wrap: anywhere;
-  margin: 10px 0;
-}
-.tabs {
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-}
-.tabs button {
-  padding: 12px 0;
-  font-size: 13px;
-  border-bottom: 3px solid transparent;
-}
-.tabs .selected {
-  border-color: var(--yellow);
-}
-.fields {
-  overflow: auto;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 17px;
-  padding: 18px 4px;
-}
-.fields label {
-  display: grid;
-  gap: 6px;
-  font-size: 13px;
-}
-.fields select,
-.fields input {
-  width: 100%;
-  font-size: 15px;
-}
-.fields .tick {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.tick input {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--navy);
-}
-.hint,
-[role="status"] {
-  background: #eef3fc;
-  padding: 14px;
-  border-radius: 8px;
-  font-size: 13px;
-}
-[role="status"] {
-  margin: 14px 0;
-}
-.actions {
-  padding-top: 15px;
-  border-top: 1px solid var(--line);
-}
-.actions span {
-  margin-right: auto;
-}
-.invoice {
-  line-height: 2;
-}
-.invoice hr {
-  margin: 20px 0;
-}
-.invoice button {
-  margin-top: 20px;
-  text-decoration: underline;
-}
-@media (max-width: 1100px) {
-  aside {
-    display: none;
+  /* Brand palette */
+  --brand-navy: #0c1b38;
+  --brand-yellow: #ffcc00;
+  --brand-yellow-light: #ffd41d;
+  --brand-gold: #c4a630;
+  --brand-white: #ffffff;
+  --brand-surface: #f4f6fb;
+  --brand-surface-muted: #e9ecf5;
+
+  /* Page and panels */
+  --surface: var(--brand-surface);
+  --background: var(--brand-white);
+  --foreground: var(--brand-navy);
+  --card: var(--brand-white);
+  --card-foreground: var(--brand-navy);
+  --popover: var(--brand-white);
+  --popover-foreground: var(--brand-navy);
+
+  /* Primary actions only: yellow with navy text */
+  --primary: var(--brand-yellow);
+  --primary-foreground: var(--brand-navy);
+  --primary-hover: var(--brand-yellow-light);
+
+  /* Neutral fills, including menu and row hover */
+  --secondary: var(--brand-surface-muted);
+  --secondary-foreground: var(--brand-navy);
+  --muted: var(--brand-surface-muted);
+  --muted-foreground: color-mix(in srgb, var(--brand-navy) 70%, white);
+  --accent: var(--brand-surface-muted);
+  --accent-foreground: var(--brand-navy);
+
+  /* Lines and focus, derived from navy. Input and ring reach 3:1 on white. */
+  --border: color-mix(in srgb, var(--brand-navy) 14%, white);
+  --input: color-mix(in srgb, var(--brand-navy) 52%, white);
+  --ring: color-mix(in srgb, var(--brand-navy) 65%, white);
+
+  /* Status colours. Always pair with a text label. */
+  --destructive: #b42318;
+  --success: #24623b;
+  --success-surface: #e6f6e9;
+  --warning: #815407;
+  --warning-surface: #fff3d8;
+  --info: #305084;
+  --info-surface: #e3ebfc;
+  --review: #5c468c;
+  --review-surface: #eee9ff;
+
+  --radius: 0.625rem;
+}
+
+@theme inline {
+  /* Lexend is the only font. The font file is imported in layout.js. */
+  --font-sans: "Lexend Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-yellow: var(--brand-yellow);
+  --color-brand-yellow-light: var(--brand-yellow-light);
+  --color-brand-gold: var(--brand-gold);
+  --color-brand-white: var(--brand-white);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-surface-muted: var(--brand-surface-muted);
+
+  --color-surface: var(--surface);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-info: var(--info);
+  --color-info-surface: var(--info-surface);
+  --color-review: var(--review);
+  --color-review-surface: var(--review-surface);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/*
+ * Slow highlight for skeletons. Use as motion-safe:skeleton-sheen.
+ * Not named `shimmer`: shadcn/ui has a text utility with that name, and the
+ * two would merge and hide the skeleton.
+ */
+@utility skeleton-sheen {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--brand-white) 75%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  animation: skeleton-sheen 1.8s ease-in-out infinite;
+}
+@keyframes skeleton-sheen {
+  from {
+    background-position: 120% 0;
   }
-  aside.expanded {
-    display: flex;
-  }
-  .mobile {
-    display: inline-flex;
-    width: auto;
-    padding: 6px;
-  }
-  .brand button {
-    float: right;
-  }
-  main {
-    margin: 0;
+  to {
+    background-position: -60% 0;
   }
 }
-@media (max-width: 810px) {
-  .cards {
-    grid-template-columns: 1fr 1fr;
-    gap: 9px;
+
+/* Element styles belong in this layer so that utilities can override them. */
+@layer base {
+  * {
+    @apply border-border;
   }
-  .cards button {
-    padding: 12px;
+  body {
+    @apply bg-surface font-sans text-foreground;
   }
-  .cards strong {
-    font-size: 23px;
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
-  .tools {
-    flex-wrap: wrap;
-    padding: 13px;
-  }
-  .tools h2 {
-    width: 100%;
-  }
-  .tools label {
-    flex: 1;
-    min-width: 130px;
-  }
-  .tools input {
-    width: 100%;
-    min-width: 0;
-  }
-  .tools select {
-    max-width: 36%;
-  }
-  .row {
-    grid-template-columns: 1fr auto 14px;
-    gap: 7px;
-    padding: 14px;
-  }
-  .row > span:nth-child(2) {
-    grid-row: 2;
-    grid-column: 1;
-    font-size: 12px;
-  }
-  .row > span:nth-child(2) p {
-    display: inline;
-    margin-left: 7px;
-  }
-  .row > span:nth-child(3) {
-    grid-row: 2;
-    grid-column: 2;
-    font-size: 11px;
-  }
-  .contact,
-  .labels,
-  header span,
-  header > svg {
-    display: none;
-  }
-  .row .pill {
-    font-size: 11px;
-  }
-  .heading p {
-    font-size: 12px;
-  }
-  .heading {
-    align-items: flex-start;
-  }
-  h1 {
-    font-size: 23px;
-  }
-  .primary {
-    font-size: 13px;
-    padding: 11px;
-  }
-  .person i {
-    display: none;
-  }
-  .cards button {
-    font-size: 12px;
-  }
-  article {
-    padding-top: 20px;
-  }
-  dialog {
-    padding: 15px;
-  }
-  header b {
-    font-size: 10px;
-  }
-  .tabs button {
-    font-size: 12px;
-  }
-}
-@media print {
-  aside,
-  main,
-  .drawerTop,
-  .tabs,
-  .actions,
-  dialog > h2,
-  .invoice button {
-    display: none !important;
-  }
-  dialog[open] {
-    position: static;
-    width: 100%;
-    height: auto;
-  }
-  dialog::backdrop {
-    background: white;
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

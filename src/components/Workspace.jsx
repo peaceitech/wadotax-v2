@@ -33,6 +33,7 @@ import {
   modes,
   roles,
 } from "./demo.mjs";
+import "./workspace.css";
 const channels = {
   WhatsApp: MessageCircle,
   Phone,
