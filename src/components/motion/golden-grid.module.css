@@ -1,0 +1,14 @@
+.grid {
+  position: absolute;
+  inset: 0 -6%;
+  width: 112%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 13%,
+    black 88%,
+    transparent 100%
+  );
+}
