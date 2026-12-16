@@ -94,14 +94,25 @@ src/
   features/               One folder per module
     intake/
       components/
-      schemas.js          Zod schemas
       ...
+    staff-prototype/      The original prototype, until it is replaced
+    welcome/
   services/               Only place that reads or writes data
-  mocks/                  Fictional fixtures and mock service behaviour
-  hooks/
-  lib/                    Small pure helpers
+    index.js              What screens import, and the choice of provider
+    create-services.js    The operations every provider must supply
+    errors.js             ServiceError and its codes
+  mocks/                  Stands in for the server
+    provider.js           Mock operations and server rules
+    store.js              Records in memory
+    data/                 One file of fictional records per entity
+  hooks/                  useRequest, useLocale
+  lib/                    Pure code shared by features and mocks
+    constants.js          Stable codes
+    labels.js             English text for the codes
+    schemas.js            Zod schemas
+    workflow/             Intake questions, document checklist, status
 tests/
-  unit/                   node:test
+  *.mjs                   node:test
   e2e/                    Playwright
 public/brand/             Approved brand assets
 ```
@@ -112,8 +123,25 @@ Dependencies run one way: `app` → `features` → `components`, with `features`
 
 - Route files stay thin and compose features.
 - Components in `components/` know nothing about tax workflows or data sources.
-- Only `services/` imports `mocks/`.
+- Only `services/` imports `mocks/`. Tests may import both.
+- `lib/` imports nothing from the other folders. Workflow rules and schemas live there because both screens and the mock server need them.
 - Features used by several access modes, such as intake, live once in `features/` and take the mode as configuration.
+
+## Services and providers
+
+```text
+screen ─> useRequest ─> services (one interface, one error type) ─> provider
+                                                                     ├─ mock (now)
+                                                                     └─ API (later)
+```
+
+- Screens import functions such as `engagements.list()` from `@/services`. They cannot tell which provider answers.
+- A provider is an object with the operations listed in `create-services.js`. Each takes `(input, { signal })` and returns a promise.
+- The provider validates, calculates status and checks versions, as the server will. Forms may validate first with the same schemas, to help the user.
+- `services/index.js` selects the provider. An unknown provider or missing operation fails with `not_configured`. Nothing falls back to fictional data.
+- The mock provider is loaded on demand, in the browser. Never call it from server code: its records would be shared by all visitors.
+
+To connect the API: write `src/services/api-provider.js`, which turns each operation into a request and each failure into a `ServiceError`. Register it in `services/index.js` and change `source`. If the agreed API differs from the proposal, convert the shapes in that file, not in the screens.
 
 ## Next.js conventions
 

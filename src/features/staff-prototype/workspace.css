@@ -1,5 +1,5 @@
 /*
- * Styles for the original prototype (Workspace.jsx) only.
+ * Styles for the original prototype (workspace.jsx and case-drawer.jsx) only.
  *
  * Every selector is scoped to .shell, and the rules sit in the components
  * layer so that Tailwind utilities and shadcn/ui components always win.
@@ -324,6 +324,14 @@
     padding: 24px;
     width: 100%;
     justify-content: center;
+  }
+  .shell .notice {
+    padding: 24px;
+    text-align: center;
+  }
+  .shell .retry {
+    display: inline;
+    text-decoration: underline;
   }
   .shell .mobile {
     display: none;

@@ -55,8 +55,8 @@ Product:
 
 Code:
 
-- Design reusable components. Do not add features to the prototype `src/components/Workspace.jsx`; build new work in the structure in `docs/ARCHITECTURE.md`.
-- Keep mock data separate from UI components.
+- Design reusable components. Do not add features to the prototype in `src/features/staff-prototype`; build new work in the structure in `docs/ARCHITECTURE.md`.
+- Keep mock data separate from UI components. Screens read and write data only through `src/services`; only `src/services` imports `src/mocks`.
 - Use brand tokens, not raw hex values, in components. Yellow (`primary`) is for primary actions only, with navy text.
 - Never style bare HTML elements outside `@layer base`. Unlayered CSS overrides Tailwind and shadcn/ui.
 - English first, but keep the code ready for other languages. See `docs/FRONTEND.md`.

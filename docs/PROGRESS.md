@@ -8,7 +8,7 @@ Update this file after each completed milestone. Keep the current state accurate
 
 The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. There are two product screens: the customer welcome page at `/welcome`, and the single-page staff prototype at `/` with in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
 
-Checked on 2026-12-16 with Node.js 26.13.1: 6 of 6 unit tests, 92 of 92 applicable browser tests (7 more are skipped where they do not apply to the device), formatting and the production build pass. ESLint reports no errors and two warnings in the prototype.
+Checked on 2026-12-16 with Node.js 26.13.1: 29 of 29 unit and integration tests, 101 of 101 applicable browser tests (7 more are skipped where they do not apply to the device), formatting and the production build pass. ESLint reports no errors or warnings.
 
 ### Foundation
 
@@ -18,6 +18,18 @@ Checked on 2026-12-16 with Node.js 26.13.1: 6 of 6 unit tests, 92 of 92 applicab
 - Components in `src/components/ui`: alert, badge, button, card, checkbox, dialog, dropdown menu, input, label, select, separator, sheet, skeleton, spinner, table, tabs, textarea and tooltip
 - Shared components in `src/components/shared`: data table with mobile cards, identity, search input, empty state, and card and form skeletons
 - Logos and browser icons copied unchanged from the website
+
+### Data and services
+
+- Service layer in `src/services` with a replaceable provider and one error type
+- Mock provider in `src/mocks` with separate customers, engagements, intake submissions, document requirements, documents, invoices and staff users
+- One customer can have several engagements across services and years
+- Registered, guest and staff-assisted customers use the same operations and status rules
+- Workflow rules, Zod schemas, codes and labels in `src/lib`
+- `useRequest` for loading, empty, success and error states
+- The staff prototype now runs on these services, with the same appearance
+
+See [ARCHITECTURE.md](ARCHITECTURE.md#services-and-providers).
 
 ### Welcome page
 
@@ -40,13 +52,10 @@ The approved customer landing page, in English and French, with no backend behin
 
 ### Prototype limitations
 
-- All UI is in `src/components/Workspace.jsx` (535 lines), on one route.
-- `src/components/demo.mjs` mixes fixtures with workflow rules and is imported directly by the UI.
-- Customer and engagement are one record.
-- It uses its own scoped stylesheet, `src/components/workspace.css`, not the new components.
-- Guest and portal are only labels on a case.
-- It has no schema validation, loading state or error state.
-- ESLint warns about one `useEffect` dependency list. It was left alone to preserve behaviour.
+- It is in `src/features/staff-prototype`, on one route, with its own stylesheet instead of the shared components.
+- It edits a customer, engagement, intake and documents together as one "case". `case-records.js` joins and saves the separate records. New screens must not copy this shape.
+- It loads the whole queue and filters in the browser. Real screens should use the list filters.
+- The role selector only changes the display.
 
 ## Module status
 
@@ -76,10 +85,7 @@ The approved customer landing page, in English and French, with no backend behin
 ## Next step
 
 1. Build the staff application shell: sidebar, top bar and page header, using the approved logo.
-2. Add the `services` and `mocks` layers, with separate customer and engagement records as proposed in [API-CONTRACT.md](API-CONTRACT.md).
-3. Rebuild the staff-assisted path as separate routes: customer search and registration, engagement, intake, documents.
-
-The existing `demo.mjs` stays with the prototype until it is replaced.
+2. Rebuild the staff-assisted path as separate routes: customer search and registration, engagement, intake, documents.
 
 ## Confirmed decisions
 
@@ -97,18 +103,21 @@ Confirmed by the owner on 2026-12-16:
 
 ## Open decisions
 
-| #   | Decision                                                                  | Recommendation                            | Who          |
-| --- | ------------------------------------------------------------------------- | ----------------------------------------- | ------------ |
-| 2   | Keep the prototype during the rebuild                                     | Keep as a reference, remove once replaced | Owner        |
-| 5   | Which languages follow English, and when                                  | French first                              | Owner        |
-| 6   | Staff roles and their permissions                                         | Start from the four prototype roles       | Owner, Dev 1 |
-| 7   | Module phases in [ARCHITECTURE.md](ARCHITECTURE.md#business-modules)      | Accept as listed                          | Owner        |
-| 8   | Where the API runs, and the sign-in method                                | Developer 1 to propose                    | Dev 1        |
-| 9   | Fees, intake questions and document lists, which are samples for now      | Owner review before customer use          | Owner        |
-| 10  | Build with webpack or Turbopack. `dev` and `build` use different bundlers | Use one for both                          | Dev 1        |
-| 11  | Wording of the French welcome page                                        | Review by a French speaker                | Owner        |
-| 13  | Public address of the welcome page, and whether `/` should open it        | Decide with sign-in                       | Owner, Dev 1 |
-| 14  | Reuse terms for the source the welcome illustration was adapted from      | Confirm before public launch              | Owner        |
+| #   | Decision                                                                   | Recommendation                            | Who          |
+| --- | -------------------------------------------------------------------------- | ----------------------------------------- | ------------ |
+| 2   | Keep the prototype during the rebuild                                      | Keep as a reference, remove once replaced | Owner        |
+| 5   | Which languages follow English, and when                                   | French first                              | Owner        |
+| 6   | Staff roles and their permissions                                          | Start from the four prototype roles       | Owner, Dev 1 |
+| 7   | Module phases in [ARCHITECTURE.md](ARCHITECTURE.md#business-modules)       | Accept as listed                          | Owner        |
+| 8   | Where the API runs, and the sign-in method                                 | Developer 1 to propose                    | Dev 1        |
+| 9   | Fees, intake questions and document lists, which are samples for now       | Owner review before customer use          | Owner        |
+| 10  | Build with webpack or Turbopack. `dev` and `build` use different bundlers  | Use one for both                          | Dev 1        |
+| 11  | Wording of the French welcome page                                         | Review by a French speaker                | Owner        |
+| 13  | Public address of the welcome page, and whether `/` should open it         | Decide with sign-in                       | Owner, Dev 1 |
+| 14  | Reuse terms for the source the welcome illustration was adapted from       | Confirm before public launch              | Owner        |
+| 15  | Assumptions in the mock server, listed in API-CONTRACT.md                  | Review together before API work           | Dev 1        |
+| 16  | May two engagements share a customer, service and year?                    | Allow, with a warning                     | Owner        |
+| 17  | Add `"type": "module"` to `package.json` to remove a harmless test warning | Add it                                    | Dev 1        |
 
 The README cites a project blueprint (pages 5 and 14–15) that is not in this repository. Intake questions and roles should be checked against it.
 
@@ -122,3 +131,4 @@ The README cites a project blueprint (pages 5 and 14–15) that is not in this r
 | 2026-12-16 | Step 5.1: refined buttons, tables, tabs and loading states              |
 | 2026-12-16 | Step 5.2: customer welcome page                                         |
 | 2026-12-16 | Step 5.3: language preference saved and frontend work committed locally |
+| 2026-12-16 | Step 6: frontend data and service layer                                 |

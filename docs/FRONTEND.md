@@ -27,7 +27,7 @@ Tailwind CSS v4 is configured in CSS; there is no `tailwind.config.js`.
 
 Unlayered CSS overrides Tailwind utilities whatever their specificity. Put any global element style in `@layer base`, and prefer utilities or a component over global CSS.
 
-The prototype's styles live in `src/components/workspace.css`, scoped to `.shell` in the `components` layer, so they cannot affect other screens. Do not extend that file.
+The prototype's styles live in `src/features/staff-prototype/workspace.css`, scoped to `.shell` in the `components` layer, so they cannot affect other screens. Do not extend that file.
 
 Useful semantic tokens: `bg-surface` for the page, `bg-card` for panels, `bg-muted` for neutral fills, `text-muted-foreground` for supporting text.
 
@@ -97,12 +97,33 @@ The animations in `src/components/motion` know nothing about the page and need n
 
 Every screen that loads data handles: loading, empty, no search results, error with retry, and no permission. Every form handles: field errors, submission in progress, server errors and a record changed by someone else. Keep the user's input when a submission fails.
 
+## Loading and saving data
+
+```jsx
+const { status, data, error, reload } = useRequest(
+  (signal) => engagements.list({ search }, { signal }),
+  search,
+);
+```
+
+| `status`  | Show                                                         |
+| --------- | ------------------------------------------------------------ |
+| `loading` | A skeleton, or the existing `data` during `reload()`         |
+| `empty`   | `EmptyState`. The list has no records                        |
+| `error`   | `errorMessages[error.code]` and a button that calls `reload` |
+| `success` | The data                                                     |
+
+- The second argument decides when to load again. Include the record's ID in it, so that one customer's data never shows under another.
+- To save, `await` the service in the event handler and catch `ServiceError`. Put `error.fields` beside the inputs and keep what the user typed.
+- Send the `version` you loaded. `stale_record` means someone else changed the record.
+- Use codes from `src/lib/constants.js` in logic and `src/lib/labels.js` for text.
+
 ## Forms
 
 - Use React Hook Form with Zod schemas, through `@hookform/resolvers`.
-- Keep schemas beside their feature and reuse them across access modes.
+- Schemas are in `src/lib/schemas.js`, shared by forms and the mock server and by all access modes. `createAnswersSchema` builds the intake schema from the question definitions.
 - Client validation helps the user. The server validates again.
-- Dynamic intake is driven by question definitions, not hardcoded screens. The prototype's `questions()` in `src/components/demo.mjs` shows the idea.
+- Dynamic intake is driven by question definitions, not hardcoded screens. The intake service returns the definitions as `questions`; `getVisibleQuestions` in `src/lib/workflow/intake.js` picks those to show.
 - Clear or ignore answers to questions that are no longer shown.
 - Offer "Unsure" where a customer may not know. It leads to staff follow-up, not a guess.
 
@@ -146,9 +167,11 @@ Target WCAG 2.2 AA:
 ## Mock data
 
 - Fixtures live in `src/mocks/`. UI components never import them; they call `src/services/`.
-- Mock services are asynchronous and return the shapes in [API-CONTRACT.md](API-CONTRACT.md), so that switching to the API does not change components. They should also be able to return errors.
+- Mock services are asynchronous and return the shapes in [API-CONTRACT.md](API-CONTRACT.md), so that switching to the API does not change components.
 - If the API is not configured, fail visibly. Never fall back silently to mock data.
-- Show a "Fictional data" notice while mocks are active.
+- Show a "Fictional data" notice while `isFictional` from `@/services` is true.
+- Changes are kept in memory until the page is refreshed. Do not save them in the browser.
+- To see slow or failing requests, set `window.__WADOTAX_MOCK__` in the browser console or a Playwright test, for example `{ latency: 2000, failures: { "engagements.list": "server_error" } }`. Only the mock provider reads it.
 
 Fictional data rules:
 
@@ -161,11 +184,11 @@ Fictional data rules:
 
 | Type       | Tool        | Covers                                             |
 | ---------- | ----------- | -------------------------------------------------- |
-| Unit       | `node:test` | Schemas, question logic, formatting, mock services |
+| Unit       | `node:test` | Workflow rules, schemas and services               |
 | End-to-end | Playwright  | Main workflows at desktop, tablet and mobile sizes |
 
 - Playwright runs against the development server, because the showcase does not exist in production. It reuses a server already running on port 3000; set `PORT` to use another.
 - Import `test` from `tests/e2e/fixtures.js`, which also fails a test on any browser console error.
-- `node --test` does not understand the `@/` import alias. Modules under unit test need relative imports with file extensions.
+- `node --test` does not understand the `@/` import alias. Modules under unit test need relative imports with file extensions: `lib`, `services`, `mocks` and data files in features.
 - In Playwright, find elements by role and label.
-- The staff-assisted intake path is the first end-to-end test to write.
+- Node prints a `MODULE_TYPELESS_PACKAGE_JSON` warning during unit tests. It is harmless. Adding `"type": "module"` to `package.json` removes it and needs Developer 1's agreement.

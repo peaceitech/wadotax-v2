@@ -1,0 +1,47 @@
+import { ServiceError, isAbort } from "./errors.js";
+
+/*
+ * Every operation a data provider must supply. Each is called as
+ *   operation(input, { signal })
+ * and returns a promise. Shapes are in docs/API-CONTRACT.md.
+ */
+export const operations = {
+  customers: ["list", "get", "create", "update"],
+  engagements: ["list", "get", "create", "update"],
+  intake: ["get", "saveDraft", "submit"],
+  documentRequirements: ["list", "update"],
+  documents: ["list"],
+  invoices: ["list"],
+  serviceOfferings: ["list"],
+  staffUsers: ["list"],
+};
+
+/*
+ * Wraps a provider so that screens see the same functions and the same errors
+ * whether the data is fictional or comes from the API.
+ * `loadProvider` returns a provider, or a promise for one.
+ */
+export function createServices(loadProvider) {
+  const call =
+    (entity, name) =>
+    async (input = {}, options = {}) => {
+      try {
+        const provider = await loadProvider();
+        const operation = provider[entity]?.[name];
+        if (!operation)
+          throw new ServiceError("not_configured", {
+            message: `${entity}.${name} is not available.`,
+          });
+        return await operation(input, options);
+      } catch (error) {
+        if (error instanceof ServiceError || isAbort(error)) throw error;
+        throw new ServiceError("server_error", { cause: error });
+      }
+    };
+  return Object.fromEntries(
+    Object.entries(operations).map(([entity, names]) => [
+      entity,
+      Object.fromEntries(names.map((name) => [name, call(entity, name)])),
+    ]),
+  );
+}
