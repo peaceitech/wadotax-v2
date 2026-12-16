@@ -33,7 +33,7 @@ export function DashboardPage() {
   if (editing)
     return (
       <>
-        <PageHeader title="Dashboard" back={false} />
+        <PageHeader title="Dashboard" back={null} />
         <Customize
           layout={layout}
           onCancel={() => setEditing(false)}
@@ -76,7 +76,7 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="Dashboard" back={false}>
+      <PageHeader title="Dashboard" back={null}>
         <Button
           variant="outline"
           aria-label="Customize"

@@ -1,4 +1,5 @@
 import { buildTables } from "../records.js";
+import * as customerRecords from "./customer-records.js";
 import { customers } from "./customers.js";
 import { dailySnapshots } from "./daily-snapshots.js";
 import { details, engagements } from "./engagements.js";
@@ -13,4 +14,5 @@ export const tables = buildTables({
   serviceOfferings,
   staffUsers,
   dailySnapshots,
+  ...customerRecords,
 });

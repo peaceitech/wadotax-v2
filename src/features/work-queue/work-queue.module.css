@@ -92,7 +92,7 @@
   border-radius: 3px;
   background: var(--brand-yellow);
 }
-:is(.tabs, .footer) button:focus-visible,
+.tabs button:focus-visible,
 .sort:focus-visible,
 .action:focus-visible {
   box-shadow: 0 0 0 2px var(--ring);
@@ -226,42 +226,6 @@
   font-size: 13px;
 }
 
-.footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 9px 19px;
-  border-top: 1px solid var(--border);
-}
-.footer p {
-  color: var(--muted-foreground);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.footer > div {
-  display: flex;
-  gap: 10px;
-}
-.footer button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  outline: none;
-}
-.footer button:hover:not(:disabled) {
-  background: var(--hover);
-}
-.footer button:disabled {
-  opacity: 0.47;
-}
-.footer svg {
-  width: 15px;
-  height: 15px;
-}
-
 @media (max-width: 1160px) {
   .owner {
     display: none;
@@ -293,13 +257,6 @@
   }
   .tabs button {
     min-height: 44px;
-  }
-  .footer {
-    padding: 10px 16px;
-  }
-  .footer button {
-    width: 44px;
-    height: 44px;
   }
 }
 @media (max-width: 540px) {

@@ -50,25 +50,25 @@ The rules of each view are in `src/lib/workflow/work-queue.js`. Lists and dashbo
 }
 ```
 
-| Status | Meaning                            | Frontend behaviour             |
-| ------ | ---------------------------------- | ------------------------------ |
-| 400    | Malformed request                  | General error                  |
-| 401    | Not signed in                      | Go to sign-in                  |
-| 403    | Not permitted                      | No-permission message          |
-| 404    | Not found or not visible           | Not-found message              |
-| 409    | Duplicate or invalid status change | Explain and reload             |
-| 410    | Guest link expired or revoked      | Explain how to get a new link  |
-| 412    | Record changed since it was loaded | Keep input and offer to reload |
-| 422    | Validation failed                  | Show errors on the fields      |
-| 429    | Too many requests                  | Ask the user to wait           |
-| 5xx    | Server failure                     | Error with retry               |
+| Status | Meaning                                                  | Frontend behaviour             |
+| ------ | -------------------------------------------------------- | ------------------------------ |
+| 400    | Malformed request                                        | General error                  |
+| 401    | Not signed in                                            | Go to sign-in                  |
+| 403    | Not permitted                                            | No-permission message          |
+| 404    | Not found or not visible                                 | Not-found message              |
+| 409    | Duplicate, invalid status change, or contact not allowed | Explain and reload             |
+| 410    | Guest link expired or revoked                            | Explain how to get a new link  |
+| 412    | Record changed since it was loaded                       | Keep input and offer to reload |
+| 422    | Validation failed                                        | Show errors on the fields      |
+| 429    | Too many requests                                        | Ask the user to wait           |
+| 5xx    | Server failure                                           | Error with retry               |
 
 Error messages must not contain personal information.
 
 ### Stale edits and repeated requests
 
 - Records include a `version`. Updates send it in `If-Match`; a mismatch returns 412.
-- Requests that create records send an `Idempotency-Key`, so a retry does not create a duplicate.
+- Requests that create records send an `Idempotency-Key`. The frontend keeps the same key until the request succeeds, so a retry does not create a duplicate. The server returns the first result for a repeated key.
 
 ## Authentication and roles (Proposed)
 
@@ -92,7 +92,35 @@ The staff workspace also uses `email`, `workPhone`, `photoUrl` and `version`.
 
 `GET /me/preferences` and `PUT /me/preferences` (optional, later) would carry the theme, list length, alert indicator and dashboard layout between computers. They are saved in the browser for now.
 
-The UI shows or hides actions by `permissions`, not role names. The prototype previews four roles: business admin, reception, tax preparer and document reviewer.
+The UI shows or hides actions by `permissions`, not role names. The server must check every request again.
+
+### Permissions (Proposed)
+
+The four roles are those of the prototype. The owner has not confirmed who may do what:
+
+| Permission                 | Business admin | Tax preparer | Reception | Document reviewer |
+| -------------------------- | -------------- | ------------ | --------- | ----------------- |
+| `customers.manage`         | Yes            | Yes          | Yes       |                   |
+| `customers.change_access`  | Yes            | Yes          |           |                   |
+| `customers.contact`        | Yes            | Yes          | Yes       |                   |
+| `engagements.create`       | Yes            | Yes          | Yes       |                   |
+| `engagements.update`       | Yes            | Yes          |           |                   |
+| `engagements.reassign`     | Yes            |              |           |                   |
+| `engagements.set_priority` | Yes            |              |           |                   |
+| `documents.request`        | Yes            | Yes          | Yes       | Yes               |
+| `documents.review`         | Yes            | Yes          |           | Yes               |
+| `follow_ups.manage`        | Yes            | Yes          | Yes       | Yes               |
+| `notes.create`             | Yes            | Yes          | Yes       | Yes               |
+| `billing.view`             | Yes            | Yes          |           |                   |
+
+Gaps to settle:
+
+- These limit actions, not records. The mock shows every customer to every role. The server should also limit preparers to authorized cases and reviewers to approved queues.
+- Marking a document as received needs `documents.review`, so reception cannot record paper handed in at the desk.
+- Creating an engagement may set its owner and priority without the two permissions above.
+- Saving intake has no permission yet.
+
+**Escalation (Proposed, not built):** staff who cannot reassign or change priority send a request with a reason. A supervisor with the permission approves it or makes the change directly. Either way the server records who, when, the old and new values, and the reason. This needs something like `POST /engagements/{id}/escalations` and a required `reason` on those changes.
 
 ## Main records (Proposed)
 
@@ -111,12 +139,45 @@ The UI shows or hides actions by `permissions`, not role names. The prototype pr
   "province": "ON",
   "accessMode": "staff_assisted",
   "identityVerified": false,
+  "firstChannel": "walk_in",
+  "contactRestricted": false,
+  "contactVerified": true,
+  "consents": {
+    "whatsapp": "express",
+    "sms": "unknown",
+    "email": "implied_review"
+  },
+  "craAccess": "unchecked",
+  "customerSince": 2022,
+  "loyalty": { "tier": null, "referrals": 0 },
   "version": 1
 }
 ```
 
 - `type`: `individual`, `corporation`
 - `accessMode`: `staff_assisted`, `guest`, `registered`
+- `firstChannel`: how the customer first came to WadoTax. It is separate from `preferredChannel`, which the customer chooses
+- `craAccess`: the firm's access to this customer at the CRA. The codes are those of `craAuthorization`. How the two relate is open
+
+In `GET /customers`, `phone` and `email` are replaced by `phoneHint` (`•••-•••-0142`) and `emailHint` (`s•••@example.com`), and `openEngagements` gives the number of open services. The filters are `accessMode`, `preferredLanguage` and `type`. `search` matches the name, reference, email and phone, with or without dashes.
+
+`GET /customers/{id}/position` takes the same filters and returns `{ "position": 4, "totalCount": 24, "previousId": "…", "nextId": "…" }`, for moving through a list one customer at a time.
+
+#### When staff may contact a customer
+
+Access mode, preferred channel, verified recipient and consent are four different facts. None implies another. The checks, in order:
+
+| Check                                                                                       | Reason code  |
+| ------------------------------------------------------------------------------------------- | ------------ |
+| `contactRestricted` is false                                                                | `restricted` |
+| There is a phone or email for the channel                                                   | `no_address` |
+| `contactVerified` is true: staff confirmed that the details are theirs                      | `unverified` |
+| WhatsApp and SMS need `express` consent. Phone and email are blocked only by `unsubscribed` | `no_consent` |
+
+- Consent states: `unknown`, `express`, `implied_review`, `unsubscribed`, `not_eligible`.
+- The server checks again before sending, and returns 409 `contact_blocked` with the reason in `fields.channel`.
+- Who may set or clear a restriction, how details are verified and how consent is recorded are not defined, so the screens only show them. Legal review should confirm the consent rules.
+- A matching phone number, a family link or a company membership never gives access to a record.
 
 A SIN is never part of this response. If staff must view or enter one, it needs a separate, audited operation designed by Developer 1.
 
@@ -195,10 +256,21 @@ Confirmed by the owner. The server must enforce these and return 409 with the ex
   "key": "income_slips",
   "label": "Income slips",
   "status": "missing",
+  "requestedAt": null,
   "documentIds": [],
+  "documents": [],
+  "engagement": {
+    "id": "eng_example",
+    "reference": "E-3201",
+    "service": "personal_t1",
+    "taxYear": 2026,
+    "closedAt": null
+  },
   "version": 1
 }
 ```
+
+`requestedAt` is set when staff ask the customer for the file.
 
 `status`: `missing`, `received`, `accepted`, `not_needed`
 
@@ -220,6 +292,7 @@ One requirement can have several documents, through `documentIds`.
 ```json
 {
   "id": "inv_example",
+  "reference": "INV-3201",
   "engagementId": "eng_example",
   "customerId": "cus_example",
   "status": "draft",
@@ -228,7 +301,95 @@ One requirement can have several documents, through `documentIds`.
 }
 ```
 
-Only `draft` is defined. Tax, numbering, payment and later statuses are open.
+`status`: `draft`, `open` (sent, not paid), `paid`. The list also returns the engagement summary. Tax, numbering, part payments and how an invoice moves between statuses are open. The screens only show invoices.
+
+### Activity
+
+One history for each customer. The newest entry comes first.
+
+```json
+{
+  "id": "act_example",
+  "customerId": "cus_example",
+  "engagementId": "eng_example",
+  "kind": "whatsapp",
+  "direction": "outbound",
+  "subject": null,
+  "body": "Your file is ready for review.",
+  "actorId": "usr_example",
+  "actorName": "Example Staff",
+  "occurredAt": "2026-12-16T15:00:00Z"
+}
+```
+
+- `kind`: `note`, `phone`, `email`, `whatsapp`, `sms`, `file_request`, `document_received`, `document_reviewed`, `engagement_opened`, `engagement_assigned`, `engagement_updated`, `preferences_updated`, `access_changed`, `follow_up_scheduled`, `follow_up_completed`
+- The server writes the entry as part of the change itself. Screens create only notes and communications.
+- This is a working history for staff. The audit log is separate and belongs to Developer 1.
+- A message needs a delivery status (queued, sent, delivered, failed) once a real provider is connected.
+
+### Follow-up
+
+```json
+{
+  "id": "fol_example",
+  "customerId": "cus_example",
+  "engagementId": null,
+  "task": "Confirm the new address",
+  "dueOn": "2026-12-18",
+  "status": "open",
+  "assignedTo": "usr_example",
+  "ownerName": "Example Staff",
+  "completedAt": null,
+  "version": 1
+}
+```
+
+- `status`: `open`, `done`. The date is today or later. The owner is the person who creates it.
+- These are reminders. The dashboard's `follow_ups` view still counts engagements with the status `follow_up`, which is a different thing. Decide whether to join or rename them.
+
+### Relationships and organizations
+
+`GET /customers/{id}/relationships` returns:
+
+```json
+{
+  "people": [
+    {
+      "id": "rel_example",
+      "kind": "spouse",
+      "authorized": false,
+      "customer": {
+        "id": "cus_other",
+        "reference": "WT-1041",
+        "displayName": "Example Person"
+      }
+    }
+  ],
+  "organizations": [
+    {
+      "id": "mem_example",
+      "role": "director",
+      "verified": true,
+      "organization": {
+        "id": "org_example",
+        "reference": "ORG-027",
+        "displayName": "Example Logistics Ltd.",
+        "fiscalYearEnd": "06-30",
+        "customerId": null
+      }
+    }
+  ],
+  "company": null
+}
+```
+
+- An organization has its own ID and is independent of its people. `customerId` is set when the company also has a customer record. `company` is filled on that record, with its members.
+- `verified` means that staff confirmed the membership. `authorized` means that staff recorded permission to discuss each other's file. Neither shares any data by itself.
+- The T2 rule currently uses the company's customer record. It should use the organization and its fiscal period once question 10 is answered.
+
+### Ticket
+
+Questions and requests that are not a paid service: `id`, `reference` (`T-502`), `customerId`, `kind` (`question`, `correction`, `billing`), `subject`, `status` (`open`, `closed`), `assignedTo`, `ownerName` and `dueOn`. Screens only show them.
 
 ### Staff user
 
@@ -244,31 +405,62 @@ Only `draft` is defined. Tax, numbering, payment and later statuses are open.
 
 `roles`: `business_admin`, `reception`, `tax_preparer`, `document_reviewer`
 
+## Work after "ready" (Proposed, not built)
+
+Intake, work and filing are three separate facts about an engagement. The frontend stops at `in_progress` until this is agreed. No existing code is renamed.
+
+| Work                   | Meaning                                          | Today         |
+| ---------------------- | ------------------------------------------------ | ------------- |
+| Preparing              | A preparer is working on it                      | `in_progress` |
+| Awaiting authorization | The customer has the prepared work to approve    | No equivalent |
+| Completed              | The completion criteria for that service are met | `closedAt`    |
+
+`awaiting_reply` stays as it is: waiting for the customer's answer, not for approval.
+
+`filingStatus`: `not_applicable`, `not_filed`, `ready_to_file`, `submitted`, `accepted`, `rejected`
+
+- Approval evidence (who approved what, when and how) is its own record. A status must not stand in for it.
+- Submitted, accepted and assessed are different events. An assessment arrives later and may change the amounts.
+- Missing transitions to decide: from `rejected` back to preparation, withdrawn approval, changes to the work after approval, cancelled work, reopening completed work, and the completion criteria for each service.
+
+**Adjusting a filed T1.** The filed return stays unchanged. The proposal is a linked adjustment with `originalEngagementId`, a reason, an owner, a date and evidence. It is never a second original T1.
+
+**Confirming a period.** The proposal is that staff enter the dates, and a tax lead or authorized preparer confirms them. This needs `periodConfirmedBy` and `periodConfirmedAt`. Until then the screens say when a period is missing and never assume the calendar year.
+
 ## Phase 1 endpoints (Proposed)
 
-| Method and path                                  | Purpose                                  |
-| ------------------------------------------------ | ---------------------------------------- |
-| `GET /me`                                        | Current user and permissions             |
-| `PATCH /me`                                      | Own name, work phone and photo           |
-| `GET /dashboard/summary`                         | Counts for the dashboard and menu        |
-| `GET /dashboard/trends`                          | Daily history of the four main counts    |
-| `GET /customers`                                 | Search customers                         |
-| `POST /customers`                                | Register a customer                      |
-| `GET /customers/{id}`                            | Customer 360 summary                     |
-| `PATCH /customers/{id}`                          | Update a customer or their access mode   |
-| `POST /customers/duplicate-check`                | Find possible duplicates before creating |
-| `GET /engagements`                               | Work queue                               |
-| `POST /engagements`                              | Open an engagement                       |
-| `GET /engagements/{id}`                          | Engagement details                       |
-| `PATCH /engagements/{id}`                        | Assignment or staff hold                 |
-| `GET /engagements/{id}/intake`                   | Question definitions and saved answers   |
-| `PUT /engagements/{id}/intake/draft`             | Save incomplete answers                  |
-| `POST /engagements/{id}/intake/submit`           | Validate and confirm answers             |
-| `GET /engagements/{id}/document-requirements`    | Document checklist                       |
-| `PATCH /document-requirements/{id}`              | Accept or mark as not needed             |
-| `POST /document-requirements/{id}/uploads`       | Start a secure upload                    |
-| `GET /documents/{id}/download`                   | Short-lived, authorized access to a file |
-| `GET /tasks`, `POST /tasks`, `PATCH /tasks/{id}` | Tasks and follow-ups                     |
+| Method and path                               | Purpose                                          |
+| --------------------------------------------- | ------------------------------------------------ |
+| `GET /me`                                     | Current user and permissions                     |
+| `PATCH /me`                                   | Own name, work phone and photo                   |
+| `GET /dashboard/summary`                      | Counts for the dashboard and menu                |
+| `GET /dashboard/trends`                       | Daily history of the four main counts            |
+| `GET /customers`                              | Search customers                                 |
+| `POST /customers`                             | Register a customer                              |
+| `GET /customers/{id}`                         | Customer 360 summary                             |
+| `PATCH /customers/{id}`                       | Update a customer or their access mode           |
+| `POST /customers/duplicate-check`             | Find possible duplicates before creating         |
+| `GET /engagements`                            | Work queue                                       |
+| `POST /engagements`                           | Open an engagement                               |
+| `GET /engagements/{id}`                       | Engagement details                               |
+| `PATCH /engagements/{id}`                     | Assignment or staff hold                         |
+| `GET /engagements/{id}/intake`                | Question definitions and saved answers           |
+| `PUT /engagements/{id}/intake/draft`          | Save incomplete answers                          |
+| `POST /engagements/{id}/intake/submit`        | Validate and confirm answers                     |
+| `GET /engagements/{id}/document-requirements` | Document checklist                               |
+| `PATCH /document-requirements/{id}`           | Accept or mark as not needed                     |
+| `POST /document-requirements/{id}/uploads`    | Start a secure upload                            |
+| `GET /documents/{id}/download`                | Short-lived, authorized access to a file         |
+| `POST /engagements/{id}/document-requests`    | Ask the customer for missing files               |
+| `GET /customers/{id}/position`                | Place in a filtered list                         |
+| `GET /customers/{id}/document-requirements`   | Checklists of all open work                      |
+| `GET /customers/{id}/activity`                | History, with `engagementId` and `kinds` filters |
+| `POST /customers/{id}/notes`                  | Add an internal note                             |
+| `POST /customers/{id}/communications`         | Record or send a message, email or call          |
+| `GET /customers/{id}/relationships`           | Family links and companies                       |
+| `GET /customers/{id}/tickets`                 | Support tickets                                  |
+| `GET /follow-ups`, `POST /follow-ups`         | Reminders, by customer or engagement             |
+| `POST /follow-ups/{id}/complete`              | Finish a reminder                                |
 
 ### Dashboard
 
@@ -344,20 +536,25 @@ A file counts as `received` only after the server confirms it. Developer 1 decid
 
 The frontend already works against these operations, using fictional data. This table is for mapping them to the API; the paths are proposals.
 
-| Service operation                             | Proposed request                                                         |
-| --------------------------------------------- | ------------------------------------------------------------------------ |
-| `customers.list`, `get`, `create`, `update`   | `/customers`, `/customers/{id}`                                          |
-| `engagements.list`, `get`, `create`, `update` | `/engagements`, `/engagements/{id}`                                      |
-| `intake.get`, `saveDraft`, `submit`           | `/engagements/{id}/intake`, `…/draft`, `…/submit`                        |
-| `documentRequirements.list`, `update`         | `/engagements/{id}/document-requirements`, `/document-requirements/{id}` |
-| `documents.list`                              | `GET /engagements/{id}/documents` (new)                                  |
-| `invoices.list`                               | `GET /invoices?engagementId=` (new)                                      |
-| `serviceOfferings.list`                       | `GET /service-offerings` (new): services and fees. A fee may be `null`   |
-| `staffUsers.list`                             | `GET /staff-users` (new): for assigning work                             |
-| `currentUser.get`, `update`                   | `GET /me`, `PATCH /me`                                                   |
-| `dashboard.getSummary`, `getTrends`           | `/dashboard/summary`, `/dashboard/trends`                                |
+| Service operation                                        | Proposed request                                                         |
+| -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `customers.list`, `get`, `create`, `update`              | `/customers`, `/customers/{id}`                                          |
+| `customers.getPosition`                                  | `GET /customers/{id}/position`                                           |
+| `engagements.list`, `get`, `create`, `update`            | `/engagements`, `/engagements/{id}`                                      |
+| `intake.get`, `saveDraft`, `submit`                      | `/engagements/{id}/intake`, `…/draft`, `…/submit`                        |
+| `documentRequirements.list`, `update`                    | `/engagements/{id}/document-requirements`, `/document-requirements/{id}` |
+| `documentRequirements.request`                           | `POST /engagements/{id}/document-requests`                               |
+| `documents.list`                                         | `GET /engagements/{id}/documents` (new)                                  |
+| `invoices.list`                                          | `GET /invoices?engagementId=&customerId=` (new)                          |
+| `activity.list`, `notes.create`, `communications.create` | `/customers/{id}/activity`, `…/notes`, `…/communications`                |
+| `followUps.list`, `create`, `complete`                   | `/follow-ups`, `/follow-ups/{id}/complete`                               |
+| `relationships.list`, `tickets.list`                     | `/customers/{id}/relationships`, `…/tickets`                             |
+| `serviceOfferings.list`                                  | `GET /service-offerings` (new): services and fees. A fee may be `null`   |
+| `staffUsers.list`                                        | `GET /staff-users` (new): for assigning work                             |
+| `currentUser.get`, `update`                              | `GET /me`, `PATCH /me`                                                   |
+| `dashboard.getSummary`, `getTrends`                      | `/dashboard/summary`, `/dashboard/trends`                                |
 
-Not built yet: permissions in `/me`, the duplicate check, tasks, uploads, downloads and guest links. The staff screens look for the same name with `customers.list` and only warn.
+Not built yet: the duplicate check, uploads, downloads and guest links. The staff screens look for the same name, phone or email with `customers.list` and only warn.
 
 ### Error codes
 
@@ -367,7 +564,7 @@ Not built yet: permissions in `/me`, the duplicate check, tasks, uploads, downlo
 | `unauthenticated`   | 401    | `stale_record`       | 412    |
 | `forbidden`         | 403    | `rate_limited`       | 429    |
 | `not_found`         | 404    | `server_error`       | 5xx    |
-| `conflict`          | 409    |                      |        |
+| `conflict`          | 409    | `contact_blocked`    | 409    |
 
 ### Assumptions to confirm
 
@@ -384,6 +581,11 @@ The mock server had to choose a behaviour for these. None is decided.
 9. Starting a service for a new customer is two requests: the customer, then the engagement. If the second fails, the customer stays and a retry continues from there.
 10. Staff move a stage only in this order: `inquiry` to `open`; when the status is `ready`, to `in_progress`; then between `in_progress` and `awaiting_reply`.
 11. Alerts are urgent or overdue open work, for the whole team.
+12. A closed engagement and its checklist are read-only. A change returns 409.
+13. A note, message or follow-up may refer only to an engagement of the same customer.
+14. A file request goes by email, so it needs a verified address, and may list only documents that are still missing.
+15. Documents show the checklists of open work. Completed work keeps its own on the case page.
+16. Any role may read a customer's activity, relationships and tickets.
 
 ## Guest access (Proposed)
 
@@ -413,7 +615,7 @@ Requested safeguards: high-entropy tokens stored hashed, short expiry, revocatio
 
 ## Later modules
 
-Contracts will be proposed before each module's screens are built: family relationships, corporate management, CRA authorization, appointments, communications, invoices and payments, support tickets, bookkeeping, loyalty and referrals, reports, user administration and the customer portal.
+Contracts will be proposed before each module's screens are built: CRA authorization, appointments, bookkeeping, changes to family links, companies, tickets, invoices and payments, loyalty and referrals, reports, user administration and the customer portal.
 
 ## Questions for Developer 1
 
@@ -421,7 +623,7 @@ Contracts will be proposed before each module's screens are built: family relati
 2. Which authentication method will staff and registered customers use, and how is the session carried?
 3. Will Server Components, the browser or both call the API?
 4. Does the server own intake definitions and document checklists, as proposed?
-5. What are the engagement statuses after `ready`, and who may change them?
+5. Is the [work and filing progression](#work-after-ready-proposed-not-built) acceptable, and who may make each change?
 6. How will sensitive identifiers be collected, stored and audited? The prototype records whether an earlier SIN began with 9, which is itself sensitive.
 7. How are file uploads stored and scanned?
 8. Can a development API with fictional data be provided?
@@ -429,13 +631,16 @@ Contracts will be proposed before each module's screens are built: family relati
 10. Is a corporation a customer of type `corporation`, as the frontend assumes, or a separate organization record with its own contacts and owners?
 11. Who confirms a fiscal or reporting period, and can it change after work has started?
 12. How is an adjustment to a filed T1 recorded? The one-T1 rule covers the original return only.
-13. What may each role see and do? May reception reassign work or mark it urgent, and who sees the whole team's work?
+13. Are the [proposed permissions](#permissions-proposed) right, who sees the whole team's work, and how should escalation and override reasons be recorded?
+14. Who verifies a customer's phone and email, how is consent recorded, and which provider sends messages?
+15. How does the firm's CRA access to a customer relate to the authorization on each engagement?
 
 ## Change log
 
-| Date       | Change                                                                     | Agreed by Developer 1 |
-| ---------- | -------------------------------------------------------------------------- | --------------------- |
-| 2026-12-16 | First proposal drafted                                                     | No                    |
-| 2026-12-16 | Welcome page integration points added                                      | No                    |
-| 2026-12-16 | Documents, invoices, staff users, service operations and assumptions added | No                    |
-| 2026-12-16 | Dashboard, current user, work lists, periods and uniqueness rules added    | No                    |
+| Date       | Change                                                                                   | Agreed by Developer 1 |
+| ---------- | ---------------------------------------------------------------------------------------- | --------------------- |
+| 2026-12-16 | First proposal drafted                                                                   | No                    |
+| 2026-12-16 | Welcome page integration points added                                                    | No                    |
+| 2026-12-16 | Documents, invoices, staff users, service operations and assumptions added               | No                    |
+| 2026-12-16 | Dashboard, current user, work lists, periods and uniqueness rules added                  | No                    |
+| 2026-12-16 | Customer 360, permissions, contact rules, activity, follow-ups and filing proposal added | No                    |

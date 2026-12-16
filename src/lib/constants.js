@@ -6,6 +6,17 @@ export const accessModes = ["staff_assisted", "guest", "registered"];
 export const languages = ["en", "fr", "om", "am", "ti"];
 export const channels = ["whatsapp", "phone", "email", "website", "walk_in"];
 
+// How staff reach a customer. `channels` above is how the customer first came.
+export const contactChannels = ["phone", "email", "whatsapp", "sms"];
+export const messageChannels = ["whatsapp", "sms"];
+export const consentStates = [
+  "unknown",
+  "express",
+  "implied_review",
+  "unsubscribed",
+  "not_eligible",
+];
+
 export const serviceTypes = [
   "personal_t1",
   "corporate_t2",
@@ -73,7 +84,40 @@ export const requirementStatuses = [
 ];
 
 export const intakeStates = ["draft", "submitted"];
-export const invoiceStatuses = ["draft"];
+export const invoiceStatuses = ["draft", "open", "paid"];
+export const followUpStatuses = ["open", "done"];
+
+// Entries of a customer's history.
+export const activityKinds = [
+  "note",
+  ...contactChannels,
+  "file_request",
+  "document_received",
+  "document_reviewed",
+  "engagement_opened",
+  "engagement_assigned",
+  "engagement_updated",
+  "preferences_updated",
+  "access_changed",
+  "follow_up_scheduled",
+  "follow_up_completed",
+];
+
+// Proposed. The server decides and checks them; see docs/API-CONTRACT.md.
+export const permissions = [
+  "customers.manage",
+  "customers.change_access",
+  "customers.contact",
+  "engagements.create",
+  "engagements.update",
+  "engagements.reassign",
+  "engagements.set_priority",
+  "documents.request",
+  "documents.review",
+  "follow_ups.manage",
+  "notes.create",
+  "billing.view",
+];
 
 export const staffRoles = [
   "business_admin",

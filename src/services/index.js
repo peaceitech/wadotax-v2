@@ -32,6 +32,12 @@ export const {
   documentRequirements,
   documents,
   invoices,
+  activity,
+  notes,
+  communications,
+  followUps,
+  relationships,
+  tickets,
   serviceOfferings,
   staffUsers,
   currentUser,
@@ -43,6 +49,13 @@ export async function resetFictionalData() {
   const provider = await loadProvider();
   if (!provider.reset) throw new ServiceError("not_configured");
   provider.reset();
+}
+
+// For demonstrations only. Shows the workspace as another staff role sees it.
+export async function previewRole(role) {
+  const provider = await loadProvider();
+  if (!provider.previewRole) throw new ServiceError("not_configured");
+  provider.previewRole(role);
 }
 
 export { ServiceError } from "./errors.js";

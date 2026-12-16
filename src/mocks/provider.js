@@ -9,10 +9,17 @@ import { addDays, getDueWindow, getToday } from "../lib/dates.js";
 import { serviceLabels } from "../lib/labels.js";
 import {
   createAnswersSchema,
+  createCommunicationSchema,
   createCustomerSchema,
   createEngagementSchema,
+  createFollowUpSchema,
+  createNoteSchema,
+  customerFields,
+  customerPositionSchema,
+  listActivitySchema,
   listCustomersSchema,
   listEngagementsSchema,
+  requestDocumentsSchema,
   saveIntakeSchema,
   submitIntakeSchema,
   updateCurrentUserSchema,
@@ -20,6 +27,11 @@ import {
   updateEngagementSchema,
   updateRequirementSchema,
 } from "../lib/schemas.js";
+import {
+  getContactBlock,
+  maskEmail,
+  maskPhone,
+} from "../lib/workflow/contact.js";
 import { getRequiredDocuments } from "../lib/workflow/documents.js";
 import {
   findDuplicate,
@@ -32,6 +44,7 @@ import { countView, isInView, sortWork } from "../lib/workflow/work-queue.js";
 import { ServiceError, errorStatus } from "../services/errors.js";
 import { tables as staffTables } from "./data/index.js";
 import { currentUserId } from "./data/staff-users.js";
+import { permissionsOf } from "./permissions.js";
 import {
   createCustomer,
   createEngagement,
@@ -55,6 +68,16 @@ const DEFAULT_LATENCY = 120;
  */
 export function createMockProvider(settings = {}, tables = staffTables) {
   const store = createStore(tables);
+  // The role to preview, or null for the person's own role.
+  let previewedRole = null;
+  const completed = new Map();
+
+  const currentRole = () =>
+    previewedRole ?? store.find("staffUsers", currentUserId).roles[0];
+  function allow(permission) {
+    if (!permissionsOf(currentRole()).includes(permission))
+      throw new ServiceError("forbidden");
+  }
 
   function parse(schema, input) {
     const result = schema.safeParse(input);
@@ -83,6 +106,92 @@ export function createMockProvider(settings = {}, tables = staffTables) {
   const includes = (values, search) =>
     values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
 
+  // Phone numbers are found with or without their dashes.
+  const digitsOf = (text) => text.replace(/\D/g, "");
+  const matchesCustomer = (item, search) =>
+    includes(
+      [item.displayName, item.reference, item.email, item.phone],
+      search,
+    ) ||
+    (/^[\d\s()+-]{4,}$/.test(search.trim()) &&
+      digitsOf(item.phone ?? "").includes(digitsOf(search)));
+  const findCustomers = ({ search, ...filters }) =>
+    store
+      .all("customers")
+      .filter(
+        (item) =>
+          Object.entries(filters).every(
+            ([key, value]) => !value || item[key] === value,
+          ) && matchesCustomer(item, search),
+      );
+
+  // Lists show just enough to tell similar names apart.
+  const presentListed = ({ email, phone, ...customer }) => ({
+    ...customer,
+    emailHint: maskEmail(email),
+    phoneHint: maskPhone(phone),
+    openEngagements: store
+      .all("engagements")
+      .filter((item) => item.customerId === customer.id && !item.closedAt)
+      .length,
+  });
+
+  const summaryOf = (engagementId) => {
+    if (!engagementId) return null;
+    const { id, reference, service, taxYear, closedAt } = store.find(
+      "engagements",
+      engagementId,
+    );
+    return { id, reference, service, taxYear, closedAt };
+  };
+  const staffName = (id) =>
+    store.all("staffUsers").find((user) => user.id === id)?.displayName ?? null;
+
+  // Adds one entry to the customer's history.
+  const log = (kind, customerId, engagementId, values) =>
+    store.insert("activities", {
+      id: `act_${store.all("activities").length + 1}`,
+      customerId,
+      engagementId,
+      kind,
+      direction: null,
+      subject: null,
+      body: null,
+      actorId: currentUserId,
+      occurredAt: new Date().toISOString(),
+      ...values,
+    });
+  const presentActivity = (item) => ({
+    ...item,
+    actorName: staffName(item.actorId),
+    engagement: summaryOf(item.engagementId),
+  });
+  const presentFollowUp = (item) => ({
+    ...item,
+    ownerName: staffName(item.assignedTo),
+    engagement: summaryOf(item.engagementId),
+  });
+
+  // An entry may only refer to the customer's own work.
+  function checkOwnership({ customerId, engagementId }) {
+    const customer = store.find("customers", customerId);
+    if (
+      engagementId &&
+      store.find("engagements", engagementId).customerId !== customerId
+    )
+      throw new ServiceError("validation_failed", {
+        fields: { engagementId: "Choose one of this customer's services." },
+      });
+    return customer;
+  }
+  function checkContact(customer, channel) {
+    const reason = getContactBlock(customer, channel);
+    if (reason)
+      throw new ServiceError("contact_blocked", {
+        fields: { channel: reason },
+      });
+  }
+
   const submissionOf = (engagementId) =>
     store
       .all("intakeSubmissions")
@@ -98,7 +207,14 @@ export function createMockProvider(settings = {}, tables = staffTables) {
           .all("documentRequirements")
           .find((item) => item.engagementId === id && item.key === key) ??
         store.insert("documentRequirements", createRequirement(id, key));
-      return { ...record, label };
+      return {
+        ...record,
+        label,
+        documents: store
+          .all("documents")
+          .filter((item) => record.documentIds.includes(item.id)),
+        engagement: summaryOf(id),
+      };
     });
   }
 
@@ -142,6 +258,11 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       submission.context,
     ),
   });
+
+  // Completed work is a record of what was done, so it stays as it is.
+  function checkOpen({ closedAt }) {
+    if (closedAt) throw new ServiceError("conflict");
+  }
 
   function checkAssignee(id) {
     if (id && !store.all("staffUsers").some((user) => user.id === id))
@@ -194,6 +315,12 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     );
   }
 
+  const presentMe = (user) => ({
+    ...user,
+    roles: [currentRole()],
+    permissions: permissionsOf(currentRole()),
+  });
+
   const byEngagement = (table, { engagementId }) =>
     store
       .all(table)
@@ -203,31 +330,56 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     customers: {
       list(input) {
         const query = parse(listCustomersSchema, input);
-        return paginate(
-          store
-            .all("customers")
-            .filter(
-              (item) =>
-                (!query.accessMode || item.accessMode === query.accessMode) &&
-                includes(
-                  [item.displayName, item.reference, item.email, item.phone],
-                  query.search,
-                ),
-            ),
-          query,
-        );
+        const { cursor, limit, ...filters } = query;
+        const result = paginate(findCustomers(filters), { cursor, limit });
+        return { ...result, items: result.items.map(presentListed) };
       },
       get: ({ id }) => store.find("customers", id),
+      // The neighbours of one customer in a list, for "1 of 24".
+      getPosition(input) {
+        const { id, ...filters } = parse(customerPositionSchema, input);
+        store.find("customers", id);
+        let items = findCustomers(filters);
+        // Opened from somewhere else: use the whole list.
+        if (!items.some((item) => item.id === id))
+          items = store.all("customers");
+        const index = items.findIndex((item) => item.id === id);
+        return {
+          position: index + 1,
+          totalCount: items.length,
+          previousId: items[index - 1]?.id ?? null,
+          nextId: items[index + 1]?.id ?? null,
+        };
+      },
       create(input) {
+        allow("customers.manage");
         const values = parse(createCustomerSchema, input);
         const number = nextNumber("customers");
         return store.insert(
           "customers",
-          createCustomer(number, values.displayName, values),
+          createCustomer(number, values.displayName, {
+            ...values,
+            firstChannel: values.firstChannel ?? "phone",
+            customerSince: Number(getToday().slice(0, 4)),
+          }),
         );
       },
-      update: (input) =>
-        store.update("customers", parse(updateCustomerSchema, input)),
+      update(input) {
+        const values = parse(updateCustomerSchema, input);
+        const before = structuredClone(store.find("customers", values.id));
+        const changed = (key) => key in values && values[key] !== before[key];
+        if (changed("accessMode")) allow("customers.change_access");
+        const details = Object.keys(customerFields).filter(
+          (key) => key !== "accessMode",
+        );
+        if (details.some(changed)) allow("customers.manage");
+        const after = store.update("customers", values);
+        if (changed("accessMode"))
+          log("access_changed", after.id, null, { subject: after.accessMode });
+        if (changed("preferredLanguage") || changed("preferredChannel"))
+          log("preferences_updated", after.id, null);
+        return after;
+      },
     },
 
     engagements: {
@@ -278,6 +430,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       },
       get: ({ id }) => presentEngagement(store.find("engagements", id)),
       create(input) {
+        allow("engagements.create");
         const values = parse(createEngagementSchema, input);
         const { type } = store.find("customers", values.customerId);
         if (!isServiceFor(values.service, type))
@@ -305,12 +458,23 @@ export function createMockProvider(settings = {}, tables = staffTables) {
           "invoices",
           createInvoice(engagement, store.all("serviceOfferings")),
         );
+        log("engagement_opened", engagement.customerId, engagement.id);
         return presentEngagement(engagement);
       },
       update(input) {
         const changes = parse(updateEngagementSchema, input);
         checkAssignee(changes.assignedTo);
         const current = store.find("engagements", changes.id);
+        checkOpen(current);
+        const changed = (key) =>
+          key in changes && changes[key] !== current[key];
+        const reassigned = changed("assignedTo");
+        if (reassigned) allow("engagements.reassign");
+        if (changed("priority")) allow("engagements.set_priority");
+        const others = Object.keys(changes).filter(
+          (key) => !["id", "version", "assignedTo", "priority"].includes(key),
+        );
+        if (others.some(changed)) allow("engagements.update");
         checkDuplicate({ ...current, ...changes });
         if (changes.stage && changes.stage !== current.stage) {
           const { status } = presentEngagement(current);
@@ -319,7 +483,14 @@ export function createMockProvider(settings = {}, tables = staffTables) {
               fields: { stage: "This step is not available yet." },
             });
         }
-        return presentEngagement(store.update("engagements", changes));
+        const saved = store.update("engagements", changes);
+        log(
+          reassigned ? "engagement_assigned" : "engagement_updated",
+          saved.customerId,
+          saved.id,
+          { subject: reassigned ? staffName(saved.assignedTo) : null },
+        );
+        return presentEngagement(saved);
       },
     },
 
@@ -340,16 +511,69 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     },
 
     documentRequirements: {
-      list: ({ engagementId }) => ({
-        items: requirementsOf(store.find("engagements", engagementId)),
-      }),
+      // For one engagement, or for all of a customer's open work.
+      list({ engagementId, customerId }) {
+        if (engagementId)
+          return {
+            items: requirementsOf(store.find("engagements", engagementId)),
+          };
+        store.find("customers", customerId);
+        return {
+          items: store
+            .all("engagements")
+            .filter((item) => item.customerId === customerId && !item.closedAt)
+            .flatMap(requirementsOf),
+        };
+      },
       update(input) {
         const changes = parse(updateRequirementSchema, input);
+        allow("documents.review");
         const { engagementId } = store.find("documentRequirements", changes.id);
+        const engagement = store.find("engagements", engagementId);
+        checkOpen(engagement);
         store.update("documentRequirements", changes);
-        return requirementsOf(store.find("engagements", engagementId)).find(
+        const saved = requirementsOf(engagement).find(
           ({ id }) => id === changes.id,
         );
+        const kind = {
+          received: "document_received",
+          accepted: "document_reviewed",
+        }[changes.status];
+        if (kind)
+          log(kind, engagement.customerId, engagementId, {
+            subject: saved?.label,
+          });
+        return saved;
+      },
+      // Asks the customer for missing documents by email. Nothing is sent.
+      request(input) {
+        allow("documents.request");
+        const { engagementId, keys, message } = parse(
+          requestDocumentsSchema,
+          input,
+        );
+        const engagement = store.find("engagements", engagementId);
+        checkOpen(engagement);
+        checkContact(store.find("customers", engagement.customerId), "email");
+        const wanted = requirementsOf(engagement).filter(
+          ({ key, status }) => keys.includes(key) && status === "missing",
+        );
+        if (wanted.length !== keys.length)
+          throw new ServiceError("validation_failed", {
+            fields: { keys: "Choose documents that are still missing." },
+          });
+        for (const { id, version } of wanted)
+          store.update("documentRequirements", {
+            id,
+            version,
+            requestedAt: new Date().toISOString(),
+          });
+        log("file_request", engagement.customerId, engagementId, {
+          direction: "outbound",
+          subject: wanted.map(({ label }) => label).join(", "),
+          body: message || null,
+        });
+        return { items: requirementsOf(engagement) };
       },
     },
 
@@ -357,7 +581,172 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       list: (input) => ({ items: byEngagement("documents", input) }),
     },
     invoices: {
-      list: (input) => ({ items: byEngagement("invoices", input) }),
+      list({ customerId, ...input }) {
+        allow("billing.view");
+        return {
+          items: byEngagement("invoices", input)
+            .filter((item) => !customerId || item.customerId === customerId)
+            .map((item) => ({
+              ...item,
+              engagement: summaryOf(item.engagementId),
+            })),
+        };
+      },
+    },
+
+    activity: {
+      list(input) {
+        const query = parse(listActivitySchema, input);
+        store.find("customers", query.customerId);
+        const result = paginate(
+          store
+            .all("activities")
+            .filter(
+              (item) =>
+                item.customerId === query.customerId &&
+                (!query.engagementId ||
+                  item.engagementId === query.engagementId) &&
+                (!query.kinds || query.kinds.includes(item.kind)),
+            ),
+          query,
+        );
+        return { ...result, items: result.items.map(presentActivity) };
+      },
+    },
+    notes: {
+      create(input) {
+        allow("notes.create");
+        const { customerId, engagementId, body } = parse(
+          createNoteSchema,
+          input,
+        );
+        checkOwnership({ customerId, engagementId });
+        return presentActivity(log("note", customerId, engagementId, { body }));
+      },
+    },
+    // Records what was said. The mock never calls or sends anything.
+    communications: {
+      create(input) {
+        allow("customers.contact");
+        const { channel, customerId, engagementId, subject, body } = parse(
+          createCommunicationSchema,
+          input,
+        );
+        checkContact(checkOwnership({ customerId, engagementId }), channel);
+        return presentActivity(
+          log(channel, customerId, engagementId, {
+            direction: "outbound",
+            subject,
+            body,
+          }),
+        );
+      },
+    },
+    followUps: {
+      list: ({ customerId, engagementId }) => ({
+        items: store
+          .all("followUps")
+          .filter(
+            (item) =>
+              item.status === "open" &&
+              (!customerId || item.customerId === customerId) &&
+              (!engagementId || item.engagementId === engagementId),
+          )
+          .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn))
+          .map(presentFollowUp),
+      }),
+      create(input) {
+        allow("follow_ups.manage");
+        const values = parse(createFollowUpSchema, input);
+        checkOwnership(values);
+        if (values.dueOn < getToday())
+          throw new ServiceError("validation_failed", {
+            fields: { dueOn: "Choose today or a later date." },
+          });
+        const followUp = store.insert("followUps", {
+          id: `fol_${store.all("followUps").length + 1}`,
+          ...values,
+          status: "open",
+          assignedTo: currentUserId,
+          completedAt: null,
+          version: 1,
+        });
+        log("follow_up_scheduled", values.customerId, values.engagementId, {
+          subject: values.task,
+        });
+        return presentFollowUp(followUp);
+      },
+      complete({ id, version }) {
+        allow("follow_ups.manage");
+        const saved = store.update("followUps", {
+          id,
+          version,
+          status: "done",
+          completedAt: new Date().toISOString(),
+        });
+        log("follow_up_completed", saved.customerId, saved.engagementId, {
+          subject: saved.task,
+        });
+        return presentFollowUp(saved);
+      },
+    },
+    relationships: {
+      list({ customerId }) {
+        store.find("customers", customerId);
+        const nameOf = (id) => {
+          const { reference, displayName } = store.find("customers", id);
+          return { id, reference, displayName };
+        };
+        const companies = store.all("organizations");
+        const ownCompany = companies.find(
+          (item) => item.customerId === customerId,
+        );
+        return {
+          people: store
+            .all("relationships")
+            .filter(({ customerIds }) => customerIds.includes(customerId))
+            .map(({ id, kind, authorized, customerIds }) => ({
+              id,
+              kind,
+              authorized,
+              customer: nameOf(customerIds.find((item) => item !== customerId)),
+            })),
+          organizations: store
+            .all("memberships")
+            .filter((item) => item.customerId === customerId)
+            .map(({ id, role, verified, organizationId }) => ({
+              id,
+              role,
+              verified,
+              organization: companies.find(
+                (item) => item.id === organizationId,
+              ),
+            })),
+          // For a company's own record: the people who act for it.
+          company: ownCompany
+            ? {
+                ...ownCompany,
+                members: store
+                  .all("memberships")
+                  .filter((item) => item.organizationId === ownCompany.id)
+                  .map(({ id, role, verified, ...item }) => ({
+                    id,
+                    role,
+                    verified,
+                    customer: nameOf(item.customerId),
+                  })),
+              }
+            : null,
+        };
+      },
+    },
+    tickets: {
+      list: ({ customerId }) => ({
+        items: store
+          .all("tickets")
+          .filter((item) => item.customerId === customerId)
+          .map((item) => ({ ...item, ownerName: staffName(item.assignedTo) })),
+      }),
     },
     serviceOfferings: {
       list: () => ({ items: store.all("serviceOfferings") }),
@@ -378,12 +767,14 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     },
 
     currentUser: {
-      get: () => store.find("staffUsers", currentUserId),
+      get: () => presentMe(store.find("staffUsers", currentUserId)),
       update: (input) =>
-        store.update("staffUsers", {
-          ...parse(updateCurrentUserSchema, input),
-          id: currentUserId,
-        }),
+        presentMe(
+          store.update("staffUsers", {
+            ...parse(updateCurrentUserSchema, input),
+            id: currentUserId,
+          }),
+        ),
     },
 
     dashboard: {
@@ -451,14 +842,18 @@ export function createMockProvider(settings = {}, tables = staffTables) {
   // that a screen can never change a stored record directly.
   const operation =
     (name, handler) =>
-    async (input, { signal } = {}) => {
+    async (input, { signal, idempotencyKey } = {}) => {
       await wait(settings.latency ?? DEFAULT_LATENCY, signal);
       const failure = settings.failures?.[name];
       if (failure)
         throw new ServiceError(
           failure in errorStatus ? failure : "server_error",
         );
-      return structuredClone(handler(structuredClone(input)));
+      const key = idempotencyKey && `${name} ${idempotencyKey}`;
+      if (completed.has(key)) return structuredClone(completed.get(key));
+      const result = structuredClone(handler(structuredClone(input)));
+      if (key) completed.set(key, result);
+      return result;
     };
 
   const provider = Object.fromEntries(
@@ -472,7 +867,17 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       ),
     ]),
   );
-  return { ...provider, reset: store.reset };
+  return {
+    ...provider,
+    previewRole: (role) => {
+      previewedRole = role;
+    },
+    reset() {
+      store.reset();
+      completed.clear();
+      previewedRole = null;
+    },
+  };
 }
 
 function wait(milliseconds, signal) {

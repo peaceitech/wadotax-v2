@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
   ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
   Inbox,
   SlidersHorizontal,
 } from "lucide-react";
@@ -16,12 +15,18 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { Identity } from "@/components/shared/identity";
 import { IdentitySkeleton } from "@/components/shared/loading";
+import { Pager } from "@/components/shared/pager";
 import { SearchInput } from "@/components/shared/search-input";
 import { Button } from "@/components/ui/button";
+import {
+  customerHref,
+  engagementHref,
+} from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { useDebounced } from "@/hooks/use-debounced";
 import { usePreferences } from "@/hooks/use-preferences";
-import { useRequest } from "@/hooks/use-request";
+import { useListState } from "@/hooks/use-list-state";
+import { usePagedList } from "@/hooks/use-paged-list";
 import { workScopes } from "@/lib/constants";
 import {
   accessModeLabels,
@@ -37,7 +42,7 @@ import { WorkFilters } from "./work-filters";
 import styles from "./work-queue.module.css";
 
 // "Maya Bekele" becomes "Maya B."
-function ownerName(owner) {
+export function ownerName(owner) {
   if (!owner) return "Unassigned";
   const [first, ...rest] = owner.displayName.split(/\s+/);
   return rest.length ? `${first} ${rest.at(-1)[0]}.` : first;
@@ -50,12 +55,16 @@ function ownerName(owner) {
  * Give it a new key when `base` changes.
  */
 export function WorkQueue({ title, base = {} }) {
-  const { revision, openPanel } = useStaff();
+  const { revision } = useStaff();
   const [{ pageSize }] = usePreferences();
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState({});
-  const [scope, setScope] = useState("all");
-  const [order, setOrder] = useState(null);
+  const [view, change] = useListState(`work ${JSON.stringify(base)}`, {
+    search: "",
+    filters: {},
+    scope: "all",
+    order: null,
+    pages: null,
+  });
+  const { search, filters, scope, order, pages } = view;
   const [filtering, setFiltering] = useState(false);
   const term = useDebounced(search.trim());
 
@@ -67,62 +76,43 @@ export function WorkQueue({ title, base = {} }) {
     ...order,
     limit: pageSize,
   };
-  // Cursors of the pages so far. Another query starts again at the first.
-  const queryKey = JSON.stringify(query);
-  const [pages, setPages] = useState({ queryKey, cursors: [null] });
-  const cursors = pages.queryKey === queryKey ? pages.cursors : [null];
-  const cursor = cursors.at(-1);
-  // Kept with the items, so the range always describes what is on screen.
-  const first = (cursors.length - 1) * pageSize + 1;
-
-  const { status, data, error, reload } = useRequest(
-    async (signal) => ({
-      ...(await engagements.list({ ...query, cursor }, { signal })),
-      first,
-    }),
-    `${queryKey} ${cursor} ${revision}`,
-    { keepPrevious: true },
+  const { data, error, reload, updating, pager } = usePagedList(
+    engagements.list,
+    query,
+    { pages, setPages: (next) => change({ pages: next }), revision },
   );
 
-  const updating = status === "loading" && Boolean(data);
   const filterCount = Object.keys(filters).length;
   const narrowed = filterCount > 0 || term !== "" || scope !== "all";
   const tabs = workScopes.filter((item) => item !== base.view);
 
-  function clear() {
-    setSearch("");
-    setFilters({});
-    setScope("all");
-  }
+  const clear = () => change({ search: "", filters: {}, scope: "all" });
   // Ascending, then descending, then back to priority order.
   function sortBy(sort) {
-    setOrder(
+    const next =
       order?.sort !== sort
         ? { sort, direction: "asc" }
         : order.direction === "asc"
           ? { sort, direction: "desc" }
-          : null,
-    );
+          : null;
+    change({ order: next });
   }
 
-  const openCustomer = ({ customer }) =>
-    openPanel({ kind: "customer", customerId: customer.id });
   const nextAction = (item) => (
-    <button
-      type="button"
+    <Link
+      href={engagementHref(item.id)}
       className={styles.action}
       aria-label={`${nextActionLabels[getNextAction(item)]} for ${item.customer.displayName}, ${serviceLabels[item.service]}`}
-      onClick={() => openPanel({ kind: "engagement", engagementId: item.id })}
     >
       {nextActionLabels[getNextAction(item)]}
       <ArrowRight />
-    </button>
+    </Link>
   );
   const identity = (item) => (
     <Identity
       name={item.customer.displayName}
       reference={item.customer.reference}
-      onSelect={() => openCustomer(item)}
+      href={customerHref(item.customer.id)}
       className={styles.identity}
     />
   );
@@ -203,7 +193,7 @@ export function WorkQueue({ title, base = {} }) {
             placeholder="Search queue"
             className={styles.search}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => change({ search: event.target.value })}
           />
           <Button
             variant="outline"
@@ -223,7 +213,7 @@ export function WorkQueue({ title, base = {} }) {
             key={item}
             type="button"
             aria-pressed={scope === item}
-            onClick={() => setScope(item)}
+            onClick={() => change({ scope: item })}
           >
             {workViewLabels[item]}
             {data && <small>{data.scopeCounts[item]}</small>}
@@ -278,36 +268,7 @@ export function WorkQueue({ title, base = {} }) {
         </div>
       )}
 
-      {data && !error && data.totalCount > 0 && (
-        <div className={styles.footer}>
-          <p>
-            {data.first}–{data.first + data.items.length - 1} of{" "}
-            {data.totalCount} items
-          </p>
-          <div>
-            <button
-              type="button"
-              aria-label="Previous page"
-              disabled={cursors.length === 1 || updating}
-              onClick={() =>
-                setPages({ queryKey, cursors: cursors.slice(0, -1) })
-              }
-            >
-              <ChevronLeft />
-            </button>
-            <button
-              type="button"
-              aria-label="Next page"
-              disabled={!data.nextCursor || updating}
-              onClick={() =>
-                setPages({ queryKey, cursors: [...cursors, data.nextCursor] })
-              }
-            >
-              <ChevronRight />
-            </button>
-          </div>
-        </div>
-      )}
+      {!error && <Pager {...pager} />}
 
       <WorkFilters
         open={filtering}
@@ -315,7 +276,7 @@ export function WorkQueue({ title, base = {} }) {
         fixed={Object.keys(base)}
         onClose={() => setFiltering(false)}
         onApply={(next) => {
-          setFilters(next);
+          change({ filters: next });
           setFiltering(false);
         }}
       />

@@ -51,22 +51,27 @@ The staff workspace has a dark theme. Customer pages and the prototype do not.
 - Use Lucide React for icons. Icon-only buttons need an `aria-label`.
 - Name component files in kebab-case, such as `status-badge.jsx`, matching shadcn/ui. Export components in PascalCase.
 
-Shared components still needed: document checklist, activity timeline and confirm dialog.
-
 ### Shared patterns
 
-| Need                  | Use                                                                                                                        |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Action in progress    | `<Button loading>`. It blocks clicks and submits and keeps focus. Change the label too, such as "Saving…"                  |
-| Status                | `<Badge dot variant="…">` with a text label                                                                                |
-| List of records       | `DataTable` in `components/shared`. A table from 768px and cards below it. Supply `columns`, `renderCard` and `empty`      |
-| Person or company     | `Identity`: initials, name and reference                                                                                   |
-| Search field          | `SearchInput`, with a required `label`                                                                                     |
-| No records or results | `EmptyState`, with a way forward such as "Clear filters"                                                                   |
-| Failed request        | `ErrorNotice`, with `onRetry` where a retry helps                                                                          |
-| Label, hint and error | `Field`, or `SelectField` for a list of options                                                                            |
-| Sections of a record  | `<TabsList variant="underline">` with Lucide icons. The default variant is for small switches                              |
-| Loading               | `DataTable loading`, `CardSkeleton` or `FormSkeleton`. Wrap custom skeletons in `LoadingRegion` so they are announced once |
+| Need                          | Use                                                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Action in progress            | `<Button loading>`. It blocks clicks and submits and keeps focus. Change the label too, such as "Saving…"                  |
+| Status                        | `<Badge dot variant="…">` with a text label                                                                                |
+| List of records               | `DataTable` in `components/shared`. A table from 768px and cards below it. Supply `columns`, `renderCard` and `empty`      |
+| Person or company             | `Identity`: initials, name and reference                                                                                   |
+| Search field                  | `SearchInput`, with a required `label`                                                                                     |
+| No records or results         | `EmptyState`, with a way forward such as "Clear filters"                                                                   |
+| Failed request                | `ErrorNotice`, with `onRetry` where a retry helps                                                                          |
+| Label, hint and error         | `Field`, or `SelectField` for a list of options                                                                            |
+| Sections of a record          | `<TabsList variant="underline">` with Lucide icons. The default variant is for small switches                              |
+| Link that looks like a button | `ButtonLink`. `Button` with a link inside is announced as a button                                                         |
+| Centred form                  | `FormDialog`. The title stays while the content scrolls                                                                    |
+| Quick look at a record        | `PreviewDrawer`. Never put a form in it                                                                                    |
+| Short task beside its button  | `Popover`                                                                                                                  |
+| Card on a record page         | `Section`, with `Entry`, `Details`, `Notice` and `Loaded` inside it                                                        |
+| Two to four choices           | `SegmentedControl`                                                                                                         |
+| Pages of a list               | `usePagedList` with `Pager`                                                                                                |
+| Loading                       | `DataTable loading`, `CardSkeleton` or `FormSkeleton`. Wrap custom skeletons in `LoadingRegion` so they are announced once |
 
 - Use one primary button per view.
 - Make the next action visible in each row. Its accessible name includes the customer, such as "Review files for Noah Tesfaye".
@@ -75,12 +80,35 @@ Shared components still needed: document checklist, activity timeline and confir
 
 ## Staff workspace
 
-Pages inside `src/app/staff` get the sidebar, top bar and side panels from the layout. A new page starts with `PageHeader`.
+Pages inside `src/app/staff` get the sidebar, top bar and shared forms from the layout. A new page starts with `PageHeader`.
+
+### Interaction map
+
+The owner approved Customer 360 V2 as the design reference. Choose the pattern by the action:
+
+| Action                                            | Pattern                                                  |
+| ------------------------------------------------- | -------------------------------------------------------- |
+| Internal note, language, preferred contact        | Edit in place, with Save and Cancel                      |
+| WhatsApp and SMS                                  | Conversation inside the page, with recipient and consent |
+| Phone call                                        | Small confirmation, then the outcome                     |
+| Email, file request, new service, customer search | Centred form                                             |
+| Follow-up                                         | Calendar popover beside the button                       |
+| Case, settings                                    | A page of its own, with a way back                       |
+| Document or company preview                       | Right drawer, for reading only                           |
+| Priority alerts                                   | Dropdown under the bell                                  |
+
+### Rules for staff pages
 
 - Add a menu item in `features/staff-shell/navigation.js`. Do not add one before its screen exists.
 - Give every count a link to the list it counts, with `workHref({ view })`.
 - `WorkQueue` takes `base` for the filters that define a page. Staff can narrow the list but not remove those filters.
 - After saving, call `refresh()` so that lists and counts reload, and `notify()` to confirm.
+- Show an action only when `can("…")` allows it. Test permissions, not role names. Say why when an action is blocked for a reason staff can fix.
+- Use a real link to open a customer or case, so that staff can open several in tabs.
+- Key a record page by its ID, such as `<CustomerPage key={customerId}>`. Everything on it, including drafts, then starts again for the next customer.
+- Keep search, filters and pages of a list in `useListState`. It lasts until the page is refreshed, and never reaches the address or the browser's storage, because search text can be a name.
+- Use `getContactBlock` before offering a call or message. The preferred channel and the access mode never mean that contact is allowed.
+- Lists show masked phone numbers and emails. Only the customer's own page shows them in full.
 - Add display settings to `lib/preferences.js`, with a default and a validation rule. Never add customer data, names, search text or filters.
 
 Charts:
@@ -143,7 +171,8 @@ const { status, data, error, reload } = useRequest(
 
 - The second argument decides when to load again. Include the record's ID in it, so that one customer's data never shows under another.
 - For a list that staff are filtering, pass `{ keepPrevious: true }` so that the old rows stay until the new ones arrive.
-- To save, use `useSave`. It tracks the request and returns the error. Put `error.fields` beside the inputs and keep what the user typed.
+- To save, use `useSave`. It tracks the request, ignores a second click and returns the error. Put `error.fields` beside the inputs and keep what the user typed.
+- When creating a record, pass on the options: `save((options) => notes.create(input, options))`. They hold a key that stays the same on a retry, so the record cannot be created twice.
 - Send the `version` you loaded. `stale_record` means someone else changed the record.
 - Use codes from `src/lib/constants.js` in logic and `src/lib/labels.js` for text.
 

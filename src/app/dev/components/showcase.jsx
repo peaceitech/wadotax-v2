@@ -79,6 +79,7 @@ import {
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { Field } from "@/components/shared/field";
 import { LoadingDemo, SaveButtonDemo } from "./loading-demo";
+import { RecordDemo } from "./record-demo";
 import { TableDemo } from "./table-demo";
 
 const buttonVariants = [
@@ -534,6 +535,10 @@ export function Showcase() {
             <TooltipContent>Short supporting hint</TooltipContent>
           </Tooltip>
         </div>
+      </Section>
+
+      <Section title="Record pages">
+        <RecordDemo />
       </Section>
 
       <Section title="Loading">

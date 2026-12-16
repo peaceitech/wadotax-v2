@@ -15,6 +15,13 @@ export const createCustomer = (number, displayName, values) => ({
   preferredChannel: "email",
   accessMode: "staff_assisted",
   identityVerified: true,
+  firstChannel: values?.preferredChannel ?? "email",
+  contactRestricted: false,
+  contactVerified: false,
+  consents: { whatsapp: "unknown", sms: "unknown", email: "unknown" },
+  craAccess: "unchecked",
+  customerSince: null,
+  loyalty: { tier: null, referrals: 0 },
   version: 1,
   ...values,
 });
@@ -56,6 +63,7 @@ export const createRequirement = (engagementId, key, values) => ({
   engagementId,
   key,
   status: "missing",
+  requestedAt: null,
   documentIds: [],
   version: 1,
   ...values,
@@ -64,6 +72,7 @@ export const createRequirement = (engagementId, key, values) => ({
 // Every engagement starts with a draft invoice for the sample fee, if any.
 export const createInvoice = ({ id, customerId, service }, offerings) => ({
   id: id.replace("eng", "inv"),
+  reference: id.replace("eng_", "INV-"),
   engagementId: id,
   customerId,
   status: "draft",
@@ -98,6 +107,8 @@ export function buildTables({
   serviceOfferings,
   staffUsers,
   dailySnapshots = {},
+  openInvoices = [],
+  ...records
 }) {
   const intakeSubmissions = engagements.map((engagement) => {
     const submission = createSubmission(engagement, {
@@ -144,9 +155,23 @@ export function buildTables({
     intakeSubmissions,
     documentRequirements,
     documents,
-    invoices: engagements.map((item) => createInvoice(item, serviceOfferings)),
+    invoices: engagements.map((item) => ({
+      ...createInvoice(item, serviceOfferings),
+      status: item.closedAt
+        ? "paid"
+        : openInvoices.includes(item.id)
+          ? "open"
+          : "draft",
+    })),
     serviceOfferings,
     staffUsers,
     dailySnapshots,
+    activities: [],
+    followUps: [],
+    organizations: [],
+    memberships: [],
+    relationships: [],
+    tickets: [],
+    ...records,
   };
 }

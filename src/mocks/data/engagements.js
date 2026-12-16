@@ -1,5 +1,6 @@
 import { addDays, getToday } from "../../lib/dates.js";
 import { createEngagement } from "../records.js";
+import { customers } from "./customers.js";
 
 /*
  * Fictional work. Deadlines are set relative to today, so that the dashboard
@@ -68,12 +69,18 @@ const closed = [
   ],
   [1039, "gst_hst", "2026-07-24", period("2026-04-01", "2026-06-30")],
   [1035, "bookkeeping", "2026-11-12", period("2026-10-01", "2026-10-31")],
+  [1042, "personal_t1", "2024-04-18", { taxYear: 2023 }],
+  [1042, "personal_t1", "2023-04-20", { taxYear: 2022 }],
 ];
 
+const firstChannels = Object.fromEntries(
+  customers.map(({ id, firstChannel }) => [id, firstChannel]),
+);
 const stages = ["inquiry", "in_progress", "awaiting_reply"];
 const openEngagements = open.map(
   ([customer, service, goal, owner, due, values], index) =>
     createEngagement(3201 + index, `cus_${customer}`, service, {
+      intakeChannel: firstChannels[`cus_${customer}`],
       assignedTo: `usr_${owner}`,
       dueOn: addDays(today, due),
       stage: stages.includes(goal) ? goal : "open",
@@ -106,9 +113,13 @@ const detailsFor = {
     },
   },
 };
-export const details = Object.fromEntries(
-  openEngagements.map(({ id }, index) => [
-    id,
-    detailsFor[open[index][2]] ?? { documents: "accepted" },
-  ]),
-);
+export const details = {
+  ...Object.fromEntries(
+    openEngagements.map(({ id }, index) => [
+      id,
+      detailsFor[open[index][2]] ?? { documents: "accepted" },
+    ]),
+  ),
+  // A file can arrive before the intake is finished.
+  eng_3202: { ...notStarted, documents: { income_slips: "received" } },
+};

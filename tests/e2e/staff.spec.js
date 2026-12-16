@@ -1,4 +1,11 @@
-import { test, expect, expectNoSidewaysScroll } from "./fixtures";
+import {
+  test,
+  expect,
+  expectNoSidewaysScroll,
+  findWeakText,
+  mock,
+  setFailures,
+} from "./fixtures";
 
 const STORAGE_KEY = "wadotax-staff-preferences";
 const isDesktop = (info) => info.project.name === "desktop";
@@ -14,7 +21,7 @@ const queue = (page) =>
 // One per work item, whether it is a table row or a card.
 const actions = (page) =>
   queue(page)
-    .getByRole("button", { name: / for .+, / })
+    .getByRole("link", { name: / for .+, / })
     .filter({ visible: true });
 const total = (page) =>
   queue(page)
@@ -34,8 +41,9 @@ async function choose(page, label, option) {
 }
 
 async function openProfile(page) {
-  await page.getByRole("button", { name: "Profile settings, " }).click();
-  await expect(panel(page).getByLabel("Display name")).toBeVisible();
+  await header(page).getByRole("link", { name: "Profile settings, " }).click();
+  await expect(page).toHaveURL(/\/staff\/settings$/);
+  await expect(main(page).getByLabel("Display name")).toBeVisible();
 }
 
 const readPreferences = (page) =>
@@ -130,12 +138,12 @@ test.describe("shell", () => {
     await expect(panel(page).getByText("No matching customers")).toBeVisible();
     await search.fill("WT-1039");
     await panel(page)
-      .getByRole("button", { name: /Tesfaye Logistics/ })
+      .getByRole("link", { name: /Tesfaye Logistics/ })
       .click();
+    await expect(panel(page)).toHaveCount(0);
     await expect(
-      panel(page).getByRole("heading", { name: "Customer", exact: true }),
+      page.getByRole("heading", { level: 1, name: "Tesfaye Logistics Ltd." }),
     ).toBeVisible();
-    await expect(panel(page).getByText("Corporation")).toBeVisible();
   });
 
   test("alerts list what the indicator counts", async ({ page }) => {
@@ -148,6 +156,13 @@ test.describe("shell", () => {
         .getByRole("list", { name: "Priority alerts" })
         .getByRole("listitem"),
     ).toHaveCount(count);
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+    await expect(bell).toBeFocused();
+    await bell.click();
+    await panel(page).getByRole("listitem").getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/staff\/engagements\/eng_\d+$/);
+    await expect(panel(page)).toHaveCount(0);
   });
 });
 
@@ -376,30 +391,30 @@ test.describe("profile", () => {
   test("checks and saves the name, phone and photo", async ({ page }) => {
     await openDashboard(page);
     await openProfile(page);
-    const save = panel(page).getByRole("button", { name: "Save changes" });
+    const save = main(page).getByRole("button", { name: "Save changes" });
     await expect(save).toBeDisabled();
 
     // Email and role are shown, but there is nothing to edit.
-    await expect(panel(page).getByText("Account email")).toBeVisible();
-    await expect(panel(page).getByRole("textbox")).toHaveCount(2);
+    await expect(main(page).getByText("Account email")).toBeVisible();
+    await expect(main(page).getByRole("textbox")).toHaveCount(2);
     await expect(
-      panel(page).getByRole("img", { name: "Cannot be changed here" }),
+      main(page).getByRole("img", { name: "Cannot be changed here" }),
     ).toHaveCount(2);
 
-    const phone = panel(page).getByLabel("Work phone (optional)");
+    const phone = main(page).getByLabel("Work phone (optional)");
     await phone.fill("12");
     await save.click();
     await expect(phone).toHaveAttribute("aria-invalid", "true");
     await phone.fill("416-555-0123");
-    await panel(page).getByLabel("Display name").fill("Maya Sample");
+    await main(page).getByLabel("Display name").fill("Maya Sample");
 
-    const file = panel(page).locator('input[type="file"]');
+    const file = main(page).locator('input[type="file"]');
     await file.setInputFiles({
       name: "notes.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("not a picture"),
     });
-    await expect(panel(page).getByRole("alert")).toContainText("2 MB");
+    await expect(main(page).getByRole("alert")).toContainText("2 MB");
     const png = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 8;
@@ -412,14 +427,14 @@ test.describe("profile", () => {
       buffer: Buffer.from(png, "base64"),
     });
     await expect(
-      panel(page).getByRole("button", { name: "Remove photo" }),
+      main(page).getByRole("button", { name: "Remove photo" }),
     ).toBeVisible();
-    await expect(panel(page).getByRole("alert")).toHaveCount(0);
+    await expect(main(page).getByRole("alert")).toHaveCount(0);
 
     await save.click();
-    await expect(panel(page)).toHaveCount(0);
     await expect(page.getByText("Profile settings saved")).toBeVisible();
-    const identity = page.getByRole("button", {
+    await expect(save).toBeDisabled();
+    const identity = header(page).getByRole("link", {
       name: "Profile settings, Maya Sample",
     });
     await expect(identity).toBeVisible();
@@ -434,13 +449,14 @@ test.describe("profile", () => {
     await openDashboard(page);
     await expect(actions(page)).toHaveCount(7);
     await openProfile(page);
-    await panel(page).getByRole("tab", { name: "Preferences" }).click();
-    await panel(page).getByText("Dark", { exact: true }).click();
+    await main(page).getByRole("tab", { name: "Preferences" }).click();
+    await main(page).getByText("Dark", { exact: true }).click();
     await choose(page, "Work items per page", "10");
-    await panel(page).getByRole("switch").click();
-    await panel(page).getByRole("button", { name: "Save changes" }).click();
+    await main(page).getByRole("switch").click();
+    await main(page).getByRole("button", { name: "Save changes" }).click();
 
     await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.getByRole("link", { name: "Back to dashboard" }).click();
     await expect(actions(page)).toHaveCount(10);
     await expect(
       header(page).getByRole("button", {
@@ -492,52 +508,6 @@ test.describe("theme", () => {
     }
   });
 });
-
-// Text in the main area whose contrast with its own background is under 4.5:1.
-// Runs in the browser. A canvas turns any CSS colour into red, green and blue.
-function findWeakText() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  const paint = (colours) => {
-    context.clearRect(0, 0, 1, 1);
-    for (const colour of colours) {
-      context.fillStyle = colour;
-      context.fillRect(0, 0, 1, 1);
-    }
-    return [...context.getImageData(0, 0, 1, 1).data];
-  };
-  const luminance = ([red, green, blue]) => {
-    const [r, g, b] = [red, green, blue].map((channel) => {
-      const value = channel / 255;
-      return value <= 0.04045
-        ? value / 12.92
-        : ((value + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const weak = new Set();
-  const walker = document.createTreeWalker(
-    document.querySelector("main"),
-    NodeFilter.SHOW_TEXT,
-  );
-  while (walker.nextNode()) {
-    const text = walker.currentNode.textContent.trim();
-    const element = walker.currentNode.parentElement;
-    if (!text || !element.checkVisibility() || element.closest("[disabled]"))
-      continue;
-    const layers = [];
-    for (let node = element; node; node = node.parentElement)
-      layers.unshift(getComputedStyle(node).backgroundColor);
-    const back = luminance(paint(["white", ...layers]));
-    const ink = luminance(
-      paint(["white", ...layers, getComputedStyle(element).color]),
-    );
-    const ratio = (Math.max(back, ink) + 0.05) / (Math.min(back, ink) + 0.05);
-    if (ratio < 4.5) weak.add(`${text.slice(0, 30)} ${ratio.toFixed(2)}`);
-  }
-  return [...weak];
-}
 
 test.describe("work queue", () => {
   test.beforeEach(async ({ page }) => openDashboard(page));
@@ -663,16 +633,18 @@ test.describe("work queue", () => {
     await expect.poll(names).toEqual(byPriority);
   });
 
-  test("opens the engagement and returns focus", async ({ page }) => {
-    const action = actions(page).first();
-    await action.click();
+  test("opens the case and returns to the same list", async ({ page }) => {
+    const search = page.getByLabel("Search work queue");
+    await search.fill("ali");
+    await expect(actions(page).first()).toHaveAccessibleName(/Ali/);
+    const count = await total(page);
+    await actions(page).first().click();
     await expect(
-      panel(page).getByRole("heading", { name: "Engagement", exact: true }),
+      page.getByRole("heading", { name: "Case details" }),
     ).toBeVisible();
-    await expect(panel(page).getByText(/^E-\d+$/)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(panel(page)).toHaveCount(0);
-    await expect(action).toBeFocused();
+    await page.getByRole("link", { name: "Back to dashboard" }).click();
+    await expect(search).toHaveValue("ali");
+    await expect.poll(() => total(page)).toBe(count);
   });
 });
 
@@ -686,23 +658,25 @@ test.describe("start service", () => {
     const before = await total(page);
     await start(page);
     await panel(page).getByRole("button", { name: "Create new" }).click();
-    const create = panel(page).getByRole("button", {
-      name: "Create customer & engagement",
-    });
-    await create.click();
+    const review = panel(page).getByRole("button", { name: "Review" });
+    await review.click();
     const name = panel(page).getByLabel("Customer name");
     await expect(name).toHaveAttribute("aria-invalid", "true");
 
     await name.fill("selam  BEKELE");
     await expect(panel(page).getByText(/Possible duplicate/)).toBeVisible();
-    await expect(create).toBeDisabled();
+    await expect(review).toBeDisabled();
     await panel(page).getByRole("checkbox").click();
-    await create.click();
-    await expect(
-      panel(page).getByRole("heading", { name: "Engagement", exact: true }),
-    ).toBeVisible();
+    await review.click();
+    await expect(panel(page).getByText(/· New customer$/)).toBeVisible();
+    await panel(page)
+      .getByRole("button", { name: "Create customer & engagement" })
+      .click();
     await expect(page.getByText(/^E-\d+ created for WT-\d+$/)).toBeVisible();
-    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("heading", { name: "Case details" }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Back to work list" }).click();
     await expect.poll(() => total(page)).toBe(before + 1);
     // The queue, menu and cards read the same records, so they move together.
     await page.getByRole("link", { name: "Back to dashboard" }).click();
@@ -720,13 +694,15 @@ test.describe("start service", () => {
       .getByRole("button", { name: /Daniel Tola/ })
       .click();
     await choose(page, "Tax year", "2025");
-    await panel(page)
-      .getByRole("button", { name: "Create engagement" })
-      .click();
-    await expect(panel(page).getByText(/already has E-\d+/)).toBeVisible();
+    await expect(panel(page).getByText(/already has E-3207/)).toBeVisible();
     await expect(
-      panel(page).getByRole("button", { name: "Create engagement" }),
-    ).toBeEnabled();
+      panel(page).getByRole("button", { name: "Review" }),
+    ).toBeDisabled();
+    await panel(page)
+      .getByRole("button", { name: "Open existing work" })
+      .click();
+    await expect(page).toHaveURL(/eng_3207$/);
+    await expect(panel(page)).toHaveCount(0);
   });
 
   test("offers T2 to corporations only", async ({ page }) => {
@@ -757,11 +733,6 @@ test.describe("start service", () => {
 });
 
 test.describe("states", () => {
-  const mock = (page, settings) =>
-    page.addInitScript((value) => {
-      window.__WADOTAX_MOCK__ = value;
-    }, settings);
-
   test("shows placeholders while loading", async ({ page }) => {
     await mock(page, { latency: 2500 });
     await page.goto("/staff/dashboard");
@@ -782,7 +753,7 @@ test.describe("states", () => {
     await page.goto("/staff/dashboard");
     const retry = main(page).getByRole("button", { name: "Try again" });
     await expect(retry).toHaveCount(3);
-    await page.evaluate(() => delete window.__WADOTAX_MOCK__.failures);
+    await setFailures(page);
     for (let left = 3; left > 0; left--) {
       await expect(retry).toHaveCount(left);
       await retry.first().click();
@@ -795,20 +766,16 @@ test.describe("states", () => {
   test("a failed save keeps what was typed", async ({ page }) => {
     await openDashboard(page);
     await openProfile(page);
-    await page.evaluate(() => {
-      (window.__WADOTAX_MOCK__ ??= {}).failures = {
-        "currentUser.update": "server_error",
-      };
-    });
-    const name = panel(page).getByLabel("Display name");
+    await setFailures(page, { "currentUser.update": "server_error" });
+    const name = main(page).getByLabel("Display name");
     await name.fill("Maya Sample");
-    const save = panel(page).getByRole("button", { name: "Save changes" });
+    const save = main(page).getByRole("button", { name: "Save changes" });
     await save.click();
-    await expect(panel(page).getByRole("alert")).toBeVisible();
+    await expect(main(page).getByRole("alert")).toBeVisible();
     await expect(name).toHaveValue("Maya Sample");
-    await page.evaluate(() => delete window.__WADOTAX_MOCK__.failures);
+    await setFailures(page);
     await save.click();
-    await expect(panel(page)).toHaveCount(0);
+    await expect(page.getByText("Profile settings saved")).toBeVisible();
   });
 
   test("ignores unknown filters and damaged preferences", async ({ page }) => {

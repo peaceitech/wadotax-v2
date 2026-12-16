@@ -1,0 +1,72 @@
+import {
+  BriefcaseBusiness,
+  CalendarCheck,
+  CalendarPlus,
+  FolderUp,
+  Mail,
+  MessageCircle,
+  MessageSquareText,
+  Paperclip,
+  PenLine,
+  Phone,
+  ShieldCheck,
+  StickyNote,
+} from "lucide-react";
+import {
+  accessModeLabels,
+  contactChannelLabels,
+  getWorkLabel,
+} from "@/lib/labels";
+
+const message = ({ kind, direction, subject }) =>
+  [
+    contactChannelLabels[kind],
+    direction === "inbound" ? "Incoming" : "Outgoing",
+    subject,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+const kinds = {
+  note: [StickyNote, () => "Internal note"],
+  phone: [Phone, message],
+  email: [Mail, message],
+  whatsapp: [MessageCircle, message],
+  sms: [MessageSquareText, message],
+  file_request: [FolderUp, ({ subject }) => `Requested: ${subject}`],
+  document_received: [Paperclip, ({ subject }) => `${subject} received`],
+  document_reviewed: [ShieldCheck, ({ subject }) => `${subject} reviewed`],
+  engagement_opened: [BriefcaseBusiness, () => "Service opened"],
+  engagement_assigned: [
+    BriefcaseBusiness,
+    ({ subject }) =>
+      subject ? `Assigned to ${subject}` : "Returned to the team",
+  ],
+  engagement_updated: [BriefcaseBusiness, () => "Case updated"],
+  preferences_updated: [PenLine, () => "Preferences updated"],
+  access_changed: [
+    PenLine,
+    ({ subject }) => `Access changed to ${accessModeLabels[subject]}`,
+  ],
+  follow_up_scheduled: [
+    CalendarPlus,
+    ({ subject }) => `Follow-up scheduled: ${subject}`,
+  ],
+  follow_up_completed: [
+    CalendarCheck,
+    ({ subject }) => `Follow-up completed: ${subject}`,
+  ],
+};
+
+// Icon and words for one entry of a customer's history.
+export function describeActivity(item) {
+  const [icon, title] = kinds[item.kind];
+  return {
+    icon,
+    title: title(item),
+    body: item.body,
+    source: [item.engagement && getWorkLabel(item.engagement), item.actorName]
+      .filter(Boolean)
+      .join(" · "),
+  };
+}

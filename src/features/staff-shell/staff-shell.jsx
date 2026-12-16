@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
-  Bell,
   ChevronDown,
   CircleCheck,
   Menu,
@@ -20,6 +21,8 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { useRequest } from "@/hooks/use-request";
 import { staffRoleLabels } from "@/lib/labels";
 import { currentUser, dashboard, isFictional } from "@/services";
+import { AlertsMenu } from "./alerts-menu";
+import { settingsHref } from "./navigation";
 import { Sidebar } from "./sidebar";
 import { StaffAvatar } from "./staff-avatar";
 import { StaffContext } from "./staff-context";
@@ -37,6 +40,21 @@ export function StaffShell({ children }) {
   const [message, setMessage] = useState(null);
   const timer = useRef(null);
 
+  // The address of the page before this one, for "Back" links.
+  const pathname = usePathname();
+  const href = [pathname, useSearchParams().toString()]
+    .filter(Boolean)
+    .join("?");
+  const [trail, setTrail] = useState({ pathname, href, previousHref: null });
+  if (trail.href !== href)
+    setTrail({
+      pathname,
+      href,
+      previousHref:
+        trail.pathname === pathname ? trail.previousHref : trail.href,
+    });
+  const { previousHref } = trail;
+
   const user = useRequest((signal) => currentUser.get({}, { signal }));
   const summary = useRequest(
     (signal) => dashboard.getSummary({}, { signal }),
@@ -48,6 +66,12 @@ export function StaffShell({ children }) {
     setDrawer(false);
     setPanel(next);
   }, []);
+  // Until the person is known, actions are offered and the server decides.
+  const permissions = user.data?.permissions;
+  const can = useCallback(
+    (permission) => permissions?.includes(permission) ?? true,
+    [permissions],
+  );
   const closePanel = useCallback(() => setPanel(null), []);
   const refresh = useCallback(() => setRevision((current) => current + 1), []);
   const notify = useCallback((text) => {
@@ -89,8 +113,20 @@ export function StaffShell({ children }) {
       openPanel,
       closePanel,
       notify,
+      can,
+      previousHref,
     }),
-    [user, summary, revision, refresh, openPanel, closePanel, notify],
+    [
+      user,
+      summary,
+      revision,
+      refresh,
+      openPanel,
+      closePanel,
+      notify,
+      can,
+      previousHref,
+    ],
   );
 
   return (
@@ -180,26 +216,18 @@ function Header({ user, alerts, compact, onCompact, onMenu, openPanel }) {
         >
           {dark ? <Sun /> : <Moon />}
         </button>
-        <button
-          type="button"
-          aria-label={
-            showDot ? `Priority alerts, ${alerts} open` : "Priority alerts"
-          }
-          aria-haspopup="dialog"
+        <AlertsMenu
+          count={alerts}
+          showDot={showDot}
           className={styles.iconButton}
-          onClick={() => openPanel({ kind: "alerts" })}
-        >
-          <Bell />
-          {showDot && <span className={styles.dot} />}
-        </button>
-        <button
-          type="button"
+          dotClassName={styles.dot}
+        />
+        <Link
+          href={settingsHref}
           aria-label={
             user ? `Profile settings, ${user.displayName}` : "Profile settings"
           }
-          aria-haspopup="dialog"
           className={styles.identity}
-          onClick={() => openPanel({ kind: "profile" })}
         >
           {user ? (
             <>
@@ -216,7 +244,7 @@ function Header({ user, alerts, compact, onCompact, onMenu, openPanel }) {
             <Skeleton className="size-[38px] rounded-full" />
           )}
           <ChevronDown aria-hidden="true" />
-        </button>
+        </Link>
       </div>
     </header>
   );

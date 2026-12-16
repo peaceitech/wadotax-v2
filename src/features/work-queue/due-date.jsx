@@ -24,3 +24,11 @@ export function DueDate({ dueOn, prefix }) {
     </span>
   );
 }
+
+// The same as a phrase: "Due today", "Overdue since Dec 12".
+export function getDuePhrase(dueOn) {
+  const window = getDueWindow(dueOn, getToday());
+  if (!window) return "No due date";
+  if (window === "overdue") return `Overdue since ${formatDate(dueOn)}`;
+  return `Due ${window === "later" ? formatDate(dueOn) : window}`;
+}

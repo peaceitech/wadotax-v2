@@ -1,14 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { FormDialog } from "@/components/shared/form-dialog";
 import { SelectField } from "@/components/shared/field";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { useRequest } from "@/hooks/use-request";
 import {
   accessModes,
@@ -79,16 +74,9 @@ function getFields(staff) {
 // `fixed` lists the filters that the page itself sets. They are not shown.
 export function WorkFilters({ open, filters, fixed, onApply, onClose }) {
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[465px]">
-        <SheetHeader className="mx-5 border-b px-0 py-4 sm:mx-6">
-          <SheetTitle className="text-xl font-semibold tracking-tight">
-            Filter work
-          </SheetTitle>
-        </SheetHeader>
-        <FilterForm filters={filters} fixed={fixed} onApply={onApply} />
-      </SheetContent>
-    </Sheet>
+    <FormDialog open={open} title="Filter work" onClose={onClose}>
+      <FilterForm filters={filters} fixed={fixed} onApply={onApply} />
+    </FormDialog>
   );
 }
 
@@ -106,7 +94,6 @@ function FilterForm({ filters, fixed, onApply }) {
   }
   return (
     <form
-      className="overflow-y-auto px-5 py-5 sm:px-6"
       onSubmit={(event) => {
         event.preventDefault();
         onApply(draft);

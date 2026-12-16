@@ -22,6 +22,21 @@ export const channelLabels = {
   walk_in: "Walk-in",
 };
 
+export const contactChannelLabels = {
+  phone: "Call",
+  email: "Email",
+  whatsapp: "WhatsApp",
+  sms: "SMS",
+};
+
+// Why a channel cannot be used. See getContactBlock().
+export const contactBlockLabels = {
+  restricted: "Contact restricted. Ask a supervisor to review.",
+  no_address: "There is no phone or email on file for this channel.",
+  unverified: "Verify this contact before using it.",
+  no_consent: "Consent is missing for this channel.",
+};
+
 export const serviceLabels = {
   personal_t1: "Personal T1",
   corporate_t2: "Corporate T2",
@@ -105,6 +120,42 @@ export const craAuthorizationLabels = {
   not_needed: "Not needed",
 };
 
+// Whether WadoTax may represent the customer at the CRA.
+export const craAccessLabels = {
+  unchecked: "Not confirmed",
+  verified: "Authorized",
+  pending: "Pending",
+  not_needed: "Not needed",
+};
+
+export const invoiceStatusLabels = {
+  draft: "Draft",
+  open: "Open",
+  paid: "Paid",
+};
+
+export const relationshipLabels = {
+  spouse: "Spouse",
+  parent: "Parent",
+  child: "Child",
+  sibling: "Sibling",
+  director: "Director",
+  shareholder: "Shareholder",
+  bookkeeper: "Bookkeeper",
+};
+
+export const ticketKindLabels = {
+  question: "Question",
+  billing: "Billing",
+  correction: "Correction",
+  complaint: "Complaint",
+  form: "Form",
+  cra_letter: "CRA letter",
+};
+export const ticketStatusLabels = { open: "Open", closed: "Closed" };
+
+export const loyaltyLabels = { gold: "Gold", premium: "Premium" };
+
 export const requirementStatusLabels = {
   missing: "Missing",
   received: "Received",
@@ -144,6 +195,8 @@ export const errorMessages = {
   unauthenticated: "Your session has ended. Sign in again.",
   forbidden: "You do not have permission to do this.",
   not_found: "This record was not found.",
+  contact_blocked:
+    "This customer cannot be contacted this way. Check the restriction, verification and consent.",
   conflict: "This change conflicts with another record.",
   guest_link_expired: "This link has expired. Ask WadoTax for a new one.",
   stale_record:
@@ -157,3 +210,7 @@ export const errorMessages = {
 // Select options for a list of codes.
 export const toOptions = (codes, labels) =>
   codes.map((value) => ({ value, label: labels[value] }));
+
+// "Personal T1 · 2025". Names one engagement beside its customer.
+export const getWorkLabel = ({ service, taxYear }) =>
+  `${serviceLabels[service]} · ${taxYear}`;

@@ -2,16 +2,24 @@ import { ServiceError, isAbort } from "./errors.js";
 
 /*
  * Every operation a data provider must supply. Each is called as
- *   operation(input, { signal })
- * and returns a promise. Shapes are in docs/API-CONTRACT.md.
+ *   operation(input, { signal, idempotencyKey })
+ * and returns a promise. Repeating a request with the same idempotencyKey
+ * returns the first result instead of creating a second record.
+ * Shapes are in docs/API-CONTRACT.md.
  */
 export const operations = {
-  customers: ["list", "get", "create", "update"],
+  customers: ["list", "get", "getPosition", "create", "update"],
   engagements: ["list", "get", "create", "update"],
   intake: ["get", "saveDraft", "submit"],
-  documentRequirements: ["list", "update"],
+  documentRequirements: ["list", "update", "request"],
   documents: ["list"],
   invoices: ["list"],
+  activity: ["list"],
+  notes: ["create"],
+  communications: ["create"],
+  followUps: ["list", "create", "complete"],
+  relationships: ["list"],
+  tickets: ["list"],
   serviceOfferings: ["list"],
   staffUsers: ["list"],
   currentUser: ["get", "update"],

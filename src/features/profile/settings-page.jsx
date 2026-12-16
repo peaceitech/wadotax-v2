@@ -14,12 +14,15 @@ import {
   UserRound,
 } from "lucide-react";
 import { z } from "zod";
+import { ButtonLink } from "@/components/shared/button-link";
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { Field, SelectField } from "@/components/shared/field";
 import { FormSkeleton } from "@/components/shared/loading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { dashboardHref, getBack } from "@/features/staff-shell/navigation";
+import { PageHeader } from "@/features/staff-shell/page-header";
 import { StaffAvatar } from "@/features/staff-shell/staff-avatar";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -33,19 +36,40 @@ import styles from "./profile.module.css";
 
 const profileSchema = z.object(currentUserFields);
 
-export function ProfilePanel() {
-  const { user } = useStaff();
-  if (user.error)
-    return <ErrorNotice error={user.error} onRetry={user.reload} />;
-  if (!user.data) return <FormSkeleton label="Loading profile" />;
-  return <ProfileForm key={user.data.version} person={user.data} />;
+export function SettingsPage() {
+  const { user, previousHref } = useStaff();
+  const back = getBack(previousHref, {
+    href: dashboardHref,
+    label: "Back to dashboard",
+  });
+  return (
+    <div className={styles.page}>
+      <PageHeader
+        title="Profile settings"
+        detail="Manage your staff profile and workspace preferences."
+        back={back}
+        start={false}
+      />
+      {user.error ? (
+        <ErrorNotice error={user.error} onRetry={user.reload} />
+      ) : user.data ? (
+        <ProfileForm
+          key={user.data.version}
+          person={user.data}
+          backHref={back.href}
+        />
+      ) : (
+        <FormSkeleton label="Loading profile" />
+      )}
+    </div>
+  );
 }
 
 const differs = (after, before) =>
   Object.keys(after).some((key) => after[key] !== before[key]);
 
-function ProfileForm({ person }) {
-  const { user, refresh, closePanel, notify } = useStaff();
+function ProfileForm({ person, backHref }) {
+  const { user, refresh, notify } = useStaff();
   const [preferences, setPreferences] = usePreferences();
   const { saving, error, save } = useSave();
   const [tab, setTab] = useState("profile");
@@ -90,7 +114,6 @@ function ProfileForm({ person }) {
       refresh();
     }
     const stored = !optionsChanged || setPreferences(options);
-    closePanel();
     notify(
       stored
         ? "Profile settings saved"
@@ -99,109 +122,111 @@ function ProfileForm({ person }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form onSubmit={submit} noValidate className={styles.card}>
       <Photo
         person={person}
         details={details}
         onChange={(photoUrl) => setDetails({ ...details, photoUrl })}
       />
-      <Tabs value={tab} onValueChange={setTab} className="mt-4 gap-5">
-        <TabsList variant="underline">
-          <TabsTrigger value="profile">
-            <UserRound />
-            My profile
-          </TabsTrigger>
-          <TabsTrigger value="preferences">
-            <SlidersHorizontal />
-            Preferences
-          </TabsTrigger>
-        </TabsList>
+      <div className="min-w-0">
+        <Tabs value={tab} onValueChange={setTab} className="gap-5">
+          <TabsList variant="underline">
+            <TabsTrigger value="profile">
+              <UserRound />
+              My profile
+            </TabsTrigger>
+            <TabsTrigger value="preferences">
+              <SlidersHorizontal />
+              Preferences
+            </TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="profile" className="space-y-4">
-          <Field label="Display name" error={problem("displayName")}>
-            {(control) => (
-              <Input
-                {...control}
-                required
-                maxLength={48}
-                autoComplete="off"
-                value={details.displayName}
-                onChange={(event) =>
-                  setDetails({ ...details, displayName: event.target.value })
-                }
-              />
+          <TabsContent value="profile" className="space-y-4">
+            <Field label="Display name" error={problem("displayName")}>
+              {(control) => (
+                <Input
+                  {...control}
+                  required
+                  maxLength={48}
+                  autoComplete="off"
+                  value={details.displayName}
+                  onChange={(event) =>
+                    setDetails({ ...details, displayName: event.target.value })
+                  }
+                />
+              )}
+            </Field>
+            <Field label="Work phone (optional)" error={problem("workPhone")}>
+              {(control) => (
+                <Input
+                  {...control}
+                  type="tel"
+                  maxLength={12}
+                  autoComplete="off"
+                  placeholder="416-555-0100"
+                  value={details.workPhone}
+                  onChange={(event) =>
+                    setDetails({ ...details, workPhone: event.target.value })
+                  }
+                />
+              )}
+            </Field>
+            <dl className={styles.locked}>
+              <LockedField icon={Mail} label="Account email">
+                {person.email}
+              </LockedField>
+              <LockedField icon={ShieldCheck} label="Role">
+                {staffRoleLabels[person.roles[0]]}
+              </LockedField>
+            </dl>
+            {isFictional && (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Use fictional details. Your name, photo and phone reset on
+                refresh. The role is for demonstration and gives no access.
+              </p>
             )}
-          </Field>
-          <Field label="Work phone (optional)" error={problem("workPhone")}>
-            {(control) => (
-              <Input
-                {...control}
-                type="tel"
-                maxLength={12}
-                autoComplete="off"
-                placeholder="416-555-0100"
-                value={details.workPhone}
-                onChange={(event) =>
-                  setDetails({ ...details, workPhone: event.target.value })
-                }
-              />
-            )}
-          </Field>
-          <dl className={styles.locked}>
-            <LockedField icon={Mail} label="Account email">
-              {person.email}
-            </LockedField>
-            <LockedField icon={ShieldCheck} label="Role">
-              {staffRoleLabels[person.roles[0]]}
-            </LockedField>
-          </dl>
-          {isFictional && (
+          </TabsContent>
+
+          <TabsContent value="preferences" className="space-y-5">
+            <ThemeChoice
+              value={options.theme}
+              onChange={(theme) => setOptions({ ...options, theme })}
+            />
+            <SelectField
+              label="Work items per page"
+              value={options.pageSize}
+              onChange={(pageSize) => setOptions({ ...options, pageSize })}
+              options={pageSizes.map((value) => ({
+                value,
+                label: String(value),
+              }))}
+            />
+            <IndicatorSwitch
+              checked={options.priorityIndicator}
+              onChange={(priorityIndicator) =>
+                setOptions({ ...options, priorityIndicator })
+              }
+            />
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Use fictional details. Your name, photo and phone reset on
-              refresh. The role is for demonstration and gives no access.
+              These preferences are saved in this browser only.
             </p>
-          )}
-        </TabsContent>
+          </TabsContent>
+        </Tabs>
 
-        <TabsContent value="preferences" className="space-y-5">
-          <ThemeChoice
-            value={options.theme}
-            onChange={(theme) => setOptions({ ...options, theme })}
-          />
-          <SelectField
-            label="Work items per page"
-            value={options.pageSize}
-            onChange={(pageSize) => setOptions({ ...options, pageSize })}
-            options={pageSizes.map((value) => ({
-              value,
-              label: String(value),
-            }))}
-          />
-          <IndicatorSwitch
-            checked={options.priorityIndicator}
-            onChange={(priorityIndicator) =>
-              setOptions({ ...options, priorityIndicator })
-            }
-          />
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            These preferences are saved in this browser only.
-          </p>
-        </TabsContent>
-      </Tabs>
-
-      {error && <ErrorNotice error={error} className="mt-4" />}
-      <div className="mt-6 flex justify-end gap-3 border-t pt-4">
-        <Button variant="ghost" disabled={saving} onClick={closePanel}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          loading={saving}
-          disabled={!profileChanged && !optionsChanged}
-        >
-          <Check data-icon="inline-start" />
-          Save changes
-        </Button>
+        {error && <ErrorNotice error={error} className="mt-4" />}
+        <div className="mt-6 flex justify-end gap-3 border-t pt-4">
+          <ButtonLink variant="ghost" href={backHref}>
+            Cancel
+          </ButtonLink>
+          <Button
+            type="submit"
+            loading={saving}
+            disabled={!profileChanged && !optionsChanged}
+          >
+            <Check data-icon="inline-start" />
+            Save changes
+          </Button>
+        </div>
       </div>
     </form>
   );
@@ -226,7 +251,7 @@ function Photo({ person, details, onChange }) {
   }
 
   return (
-    <>
+    <div className="min-w-0">
       <section className={styles.hero}>
         <div className="relative shrink-0">
           <StaffAvatar
@@ -244,7 +269,7 @@ function Photo({ person, details, onChange }) {
           </button>
         </div>
         <div className="min-w-0">
-          <h3>{details.displayName.trim() || "Staff member"}</h3>
+          <h2>{details.displayName.trim() || "Staff member"}</h2>
           <p>
             <ShieldCheck aria-hidden="true" />
             {staffRoleLabels[person.roles[0]]}
@@ -278,7 +303,7 @@ function Photo({ person, details, onChange }) {
           Remove photo
         </Button>
       )}
-    </>
+    </div>
   );
 }
 

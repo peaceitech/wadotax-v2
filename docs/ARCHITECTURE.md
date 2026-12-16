@@ -37,7 +37,10 @@ Customer portal ─┘   (mock for now)                         engagements, doc
 
 - **Customer**: a person or corporation. Exists once, whatever the access mode.
 - **Engagement**: one service for one customer and period, such as a Personal T1 for a tax year. Intake, documents, tasks and invoices attach to it.
-- **Relationship**: links customers, such as family members, or a person and their corporation.
+- **Relationship**: links two customers, such as family members.
+- **Organization**: a company, with its own ID. People join it through memberships that staff verify.
+
+A relationship or membership is only a link. It never gives access to the other record by itself.
 
 Customer and engagement IDs are separate. The prototype merges them into one case record, so new code must not copy its data shape.
 
@@ -81,8 +84,9 @@ src/
       dashboard/page.js
       work/page.js        Any filtered list of open work
       customers/page.js
-      customers/[customerId]/page.js          Later
-      engagements/[engagementId]/page.js      Later
+      customers/[customerId]/page.js          Customer 360
+      engagements/[engagementId]/page.js      One engagement, called a case
+      settings/page.js    Own profile and display settings
     (portal)/portal/      Registered customers; portal layout
     welcome/page.js       Customer landing page, for all access modes
     dev/components/       Component showcase, development only
@@ -90,17 +94,21 @@ src/
   components/
     ui/                   shadcn/ui components
     motion/               Reusable animated artwork
-    shared/               Data table, empty state, error notice, form fields
+    shared/               Data table, form dialog, preview drawer, page
+                          sections, empty state, error notice, form fields
   features/               One folder per module
     intake/
       components/
       ...
     staff-shell/          Sidebar, top bar, page header, navigation list
-    staff-panels/         Side panels: customer, engagement, start service
+    staff-panels/         Centred forms: find a customer, new service, help
     dashboard/            Cards, charts and layout editing
     work-queue/           List of open work with filters
     customers/            Customer directory
-    profile/              Profile settings
+    customer-360/         Customer page: header, six tabs and their forms
+    engagements/          Case page and its form
+    documents/            Document checklist, shared by the two pages above
+    profile/              Settings page
     staff-prototype/      The original prototype, until it is replaced
     welcome/
   services/               Only place that reads or writes data
@@ -111,9 +119,11 @@ src/
   mocks/                  Stands in for the server
     provider.js           Mock operations and server rules
     records.js            Builds complete records from short fixtures
+    permissions.js        What each role may do, as a proposal
     store.js              Records in memory
     data/                 One file of fictional records per entity
-  hooks/                  useRequest, useSave, usePreferences, useLocale
+  hooks/                  useRequest, useSave, usePagedList, useListState,
+                          usePreferences, useLocale
   lib/                    Pure code shared by features and mocks
     constants.js          Stable codes
     labels.js             English text for the codes
@@ -121,7 +131,7 @@ src/
     dates.js              Today in Toronto, date formats, deadlines
     preferences.js        Staff display settings kept in the browser
     workflow/             Intake questions, document checklist, status,
-                          engagement rules and work lists
+                          engagement rules, contact rules and work lists
 tests/
   *.mjs                   node:test
   e2e/                    Playwright
@@ -160,7 +170,11 @@ To connect the API: write `src/services/api-provider.js`, which turns each opera
 - `refresh()` from `useStaff()` reloads every list and count after a change.
 - `lib/workflow/work-queue.js` holds the only definition of each work list. Counts and lists both use it, so they cannot disagree. The server must apply the same rules.
 - `/staff/work` takes `view`, `service` and `accessMode` from the address. These are codes only. Search text and names never go in the address.
-- Side panels open with `openPanel({ kind, … })`. They have no address of their own.
+- A customer and a case each have one page, at `/staff/customers/{id}` and `/staff/engagements/{id}`. Search, the directory, the dashboard and alerts all link to them, for every access mode.
+- Shared forms, such as New service, open with `openPanel({ kind, … })`. They have no address of their own.
+- `can(permission)` from `useStaff()` decides whether to offer an action. The provider checks the same permission again, as the server must.
+- `previewRole` from `@/services` changes the demonstration role. Only the mock provider has it.
+- `lib/workflow/contact.js` holds the only rule for whether a customer may be contacted on a channel.
 - The staff workspace and the prototype keep separate fictional records. A change in one does not appear in the other.
 
 ## Next.js conventions

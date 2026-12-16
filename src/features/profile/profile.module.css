@@ -1,4 +1,18 @@
-/* Profile settings. Proportions follow the Dashboard V3 reference. */
+/* Profile settings. Proportions follow the Customer 360 V2 reference. */
+.page {
+  max-width: 1140px;
+  margin: 0 auto;
+}
+.card {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 1.6fr;
+  gap: 15px 30px;
+  align-items: start;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--card);
+}
 .hero {
   display: flex;
   align-items: center;
@@ -19,7 +33,7 @@
     ),
     linear-gradient(120deg, var(--brand-navy), var(--brand-navy-light));
 }
-.hero h3 {
+.hero h2 {
   margin-bottom: 5px;
   overflow-wrap: anywhere;
   font-size: 18px;
@@ -215,4 +229,25 @@
 }
 .switch:focus-visible {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 55%, transparent);
+}
+
+@media (min-width: 701px) {
+  .hero {
+    flex-direction: column;
+    padding-block: 42px;
+    text-align: center;
+  }
+  .hero p {
+    justify-content: center;
+  }
+  .hero .photo {
+    width: 88px;
+    height: 88px;
+  }
+}
+@media (max-width: 700px) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
 }

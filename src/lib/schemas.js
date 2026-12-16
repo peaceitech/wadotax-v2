@@ -1,7 +1,9 @@
 import { z } from "zod";
 import {
   accessModes,
+  activityKinds,
   channels,
+  contactChannels,
   craAuthorizations,
   customerTypes,
   dueWindows,
@@ -36,13 +38,17 @@ const version = z.int().positive();
 const id = z.string().min(1);
 const date = z.iso.date("Enter a valid date.").nullable();
 
-const customerFields = {
+export const customerFields = {
   displayName: nameOf("Enter the customer name.", 75),
   email: z.email("Enter a valid email address.").nullable(),
   phone: phone.nullable(),
   province: z.enum(provinces, "Select a province.").nullable(),
   preferredLanguage: z.enum(languages, "Select a language."),
-  preferredChannel: z.enum(channels, "Select a contact channel."),
+  // Customers choose a contact channel. Older records hold the first channel.
+  preferredChannel: z.enum(
+    [...new Set([...contactChannels, ...channels])],
+    "Select a contact channel.",
+  ),
   accessMode: z.enum(accessModes, "Select a service route."),
   identityVerified: z.boolean(),
 };
@@ -54,6 +60,7 @@ export const createCustomerSchema = z.strictObject({
   phone: customerFields.phone.default(null),
   province: customerFields.province.default(null),
   preferredLanguage: customerFields.preferredLanguage.default("en"),
+  firstChannel: z.enum(channels).optional(),
   identityVerified: customerFields.identityVerified.default(false),
 });
 
@@ -137,10 +144,55 @@ const page = {
   limit: z.int().min(1).max(100).default(25),
 };
 
-export const listCustomersSchema = z.strictObject({
+const customerFilters = {
   search: z.string().default(""),
   accessMode: z.enum(accessModes).optional(),
+  preferredLanguage: z.enum(languages).optional(),
+  type: z.enum(customerTypes).optional(),
+};
+export const listCustomersSchema = z.strictObject({
+  ...customerFilters,
   ...page,
+});
+export const customerPositionSchema = z.strictObject({
+  id,
+  ...customerFilters,
+});
+
+export const listActivitySchema = z.strictObject({
+  customerId: id,
+  engagementId: id.optional(),
+  kinds: z.array(z.enum(activityKinds)).optional(),
+  ...page,
+});
+
+// Text that staff type. It belongs to a customer and, where it applies, to
+// one of that customer's engagements.
+const entry = { customerId: id, engagementId: id.nullable().default(null) };
+export const createNoteSchema = z.strictObject({
+  ...entry,
+  body: nameOf("Write the note first.", 500),
+});
+export const createCommunicationSchema = z
+  .strictObject({
+    ...entry,
+    channel: z.enum(contactChannels),
+    subject: nameOf("Enter a subject.", 90).nullable().default(null),
+    body: nameOf("Write the message first.", 1000),
+  })
+  .refine(({ channel, subject }) => channel !== "email" || subject, {
+    path: ["subject"],
+    message: "Enter a subject.",
+  });
+export const createFollowUpSchema = z.strictObject({
+  ...entry,
+  task: nameOf("Describe what needs following up.", 180),
+  dueOn: z.iso.date("Choose a date."),
+});
+export const requestDocumentsSchema = z.strictObject({
+  engagementId: id,
+  keys: z.array(z.string()).min(1, "Choose at least one document."),
+  message: z.string().trim().max(500, "Use 500 characters or fewer."),
 });
 
 export const listEngagementsSchema = z.strictObject({

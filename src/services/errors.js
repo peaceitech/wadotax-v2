@@ -9,6 +9,7 @@ export const errorStatus = {
   forbidden: 403,
   not_found: 404,
   conflict: 409,
+  contact_blocked: 409,
   guest_link_expired: 410,
   stale_record: 412,
   rate_limited: 429,

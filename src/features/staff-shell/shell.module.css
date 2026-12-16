@@ -112,8 +112,8 @@
 }
 .group,
 .branch :is(a, button),
-.shortcuts button,
-.foot button {
+.shortcuts :is(a, button),
+.foot :is(a, button) {
   display: flex;
   align-items: center;
   width: 100%;
@@ -134,8 +134,8 @@
 }
 .group:hover,
 .branch :is(a, button):hover,
-.shortcuts button:hover,
-.foot button:hover {
+.shortcuts :is(a, button):hover,
+.foot :is(a, button):hover {
   background: rgb(255 255 255 / 6%);
   color: var(--brand-white);
 }
@@ -246,8 +246,8 @@
   letter-spacing: 1.5px;
   text-transform: uppercase;
 }
-.shortcuts button,
-.foot button {
+.shortcuts :is(a, button),
+.foot :is(a, button) {
   gap: 13px;
   min-height: 39px;
   margin: 2px 0;
@@ -258,7 +258,7 @@
   margin-top: auto;
   padding-top: 25px;
 }
-.foot button {
+.foot :is(a, button) {
   min-height: 44px;
 }
 .demo {
@@ -301,12 +301,12 @@
 .compact .group > svg:last-child {
   display: none;
 }
-.compact :is(.group, .shortcuts button, .foot button) {
+.compact :is(.group, .shortcuts :is(a, button), .foot :is(a, button)) {
   justify-content: center;
   padding: 0;
 }
 /* The label stays for screen readers. */
-.compact :is(.group, .shortcuts button, .foot button) > span {
+.compact :is(.group, .shortcuts :is(a, button), .foot :is(a, button)) > span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -345,7 +345,7 @@
   background: var(--hover);
   color: var(--foreground);
 }
-.header :is(button):focus-visible {
+.header :is(a, button):focus-visible {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 55%, transparent);
 }
 .iconButton svg {
@@ -589,7 +589,7 @@
   .main {
     padding-top: 20px;
   }
-  .sidebar :is(.group, .branch a, .branch button, .shortcuts button) {
+  .sidebar :is(.group, .branch a, .branch button, .shortcuts :is(a, button)) {
     min-height: 44px;
   }
   .branch li::before {

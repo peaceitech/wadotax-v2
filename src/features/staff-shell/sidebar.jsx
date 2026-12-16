@@ -12,7 +12,15 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { isFictional } from "@/services";
-import { dashboardHref, findActive, navigation } from "./navigation";
+import { forgetLists } from "@/hooks/use-list-state";
+import {
+  dashboardHref,
+  findActive,
+  getOpenCustomer,
+  navigation,
+  settingsHref,
+  workHref,
+} from "./navigation";
 import { useStaff } from "./staff-context";
 import { StaffLogo } from "./staff-logo";
 import styles from "./shell.module.css";
@@ -21,9 +29,19 @@ import styles from "./shell.module.css";
 export function Sidebar({ compact = false, onExpand, onNavigate }) {
   const { summary, openPanel } = useStaff();
   const counts = summary.data?.views;
-  const open = (panel) => {
+  const openCustomer = getOpenCustomer(usePathname());
+  const open = ({ forOpenCustomer, ...panel }) => {
     onNavigate?.();
-    openPanel(panel);
+    openPanel(
+      forOpenCustomer && openCustomer
+        ? { kind: "start", customerId: openCustomer, service: panel.service }
+        : panel,
+    );
+  };
+  // The menu opens each list fresh. Back links return to it as it was.
+  const navigate = () => {
+    forgetLists();
+    onNavigate?.();
   };
 
   return (
@@ -41,7 +59,7 @@ export function Sidebar({ compact = false, onExpand, onNavigate }) {
         compact={compact}
         counts={counts}
         onExpand={onExpand}
-        onNavigate={onNavigate}
+        onNavigate={navigate}
         openPanel={open}
       />
       <div className={styles.shortcuts}>
@@ -54,25 +72,21 @@ export function Sidebar({ compact = false, onExpand, onNavigate }) {
           <Search />
           <span>Find customer</span>
         </button>
-        <button
-          type="button"
+        <Link
+          href={workHref({ view: "alerts" })}
           title="Priority alerts"
-          onClick={() => open({ kind: "alerts" })}
+          onClick={navigate}
         >
           <AlarmClock />
           <span>Priority alerts</span>
           {counts && <em>{counts.alerts}</em>}
-        </button>
+        </Link>
       </div>
       <div className={styles.foot}>
-        <button
-          type="button"
-          title="Profile settings"
-          onClick={() => open({ kind: "profile" })}
-        >
+        <Link href={settingsHref} title="Profile settings" onClick={onNavigate}>
           <UserRoundCog />
           <span>Profile settings</span>
-        </button>
+        </Link>
         <button
           type="button"
           title="Help and shortcuts"

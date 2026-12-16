@@ -172,6 +172,7 @@
   --color-review-surface: var(--review-surface);
   --color-soft: var(--soft);
   --color-hover: var(--hover);
+  --color-metric-inquiries: var(--metric-inquiries);
   --color-overlay: var(--overlay);
 
   --radius-sm: calc(var(--radius) * 0.6);

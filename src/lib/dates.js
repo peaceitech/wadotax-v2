@@ -22,6 +22,15 @@ export function getToday(now = new Date()) {
 export const addDays = (date, days) =>
   new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
 
+// The same day in another month, or that month's last day.
+export function addMonths(date, months) {
+  const [year, month, day] = date.split("-").map(Number);
+  const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, last)))
+    .toISOString()
+    .slice(0, 10);
+}
+
 const daysBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / DAY;
 
 export const formatDate = (
@@ -32,6 +41,15 @@ export const formatDate = (
   new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(
     Date.parse(date),
   );
+
+// "Today", "Yesterday" or the date, for a moment such as a message.
+export function formatMoment(timestamp) {
+  const date = getToday(new Date(timestamp));
+  const today = getToday();
+  if (date === today) return "Today";
+  if (date === addDays(today, -1)) return "Yesterday";
+  return formatDate(date);
+}
 
 // "overdue", "today", "tomorrow", "later", or null without a deadline.
 export function getDueWindow(dueOn, today) {

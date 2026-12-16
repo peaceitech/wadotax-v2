@@ -15,39 +15,51 @@ const longDate = {
   year: "numeric",
 };
 
-export function PageHeader({ title, back = true, children }) {
-  const { openPanel } = useStaff();
+const toDashboard = { href: dashboardHref, label: "Back to dashboard" };
+
+// `back`: { href, label }, or null on the dashboard itself. `detail` replaces
+// the date. `children` are more actions, and `start` adds "Start service".
+export function PageHeader({
+  title,
+  back = toDashboard,
+  detail,
+  start = true,
+  children,
+}) {
+  const { openPanel, can } = useStaff();
   return (
     <>
       {back && (
-        <Link
-          href={dashboardHref}
-          aria-label="Back to dashboard"
-          className={styles.back}
-        >
+        <Link href={back.href} className={styles.back}>
           <ChevronLeft />
-          Dashboard
+          {back.label}
         </Link>
       )}
       <div className={styles.title}>
         <div>
           <h1>{title}</h1>
-          {/* Server and browser can disagree for a moment at midnight. */}
-          <p className={styles.date} suppressHydrationWarning>
-            <CalendarDays aria-hidden="true" />
-            {formatDate(getToday(), longDate)}
-          </p>
+          {detail ? (
+            <p className={styles.date}>{detail}</p>
+          ) : (
+            // Server and browser can disagree for a moment at midnight.
+            <p className={styles.date} suppressHydrationWarning>
+              <CalendarDays aria-hidden="true" />
+              {formatDate(getToday(), longDate)}
+            </p>
+          )}
         </div>
         <div className={styles.actions}>
           {children}
-          <Button
-            onClick={() =>
-              openPanel({ kind: "choose-customer", title: "Start service" })
-            }
-          >
-            <Plus data-icon="inline-start" />
-            Start service
-          </Button>
+          {start && can("engagements.create") && (
+            <Button
+              onClick={() =>
+                openPanel({ kind: "choose-customer", title: "Start service" })
+              }
+            >
+              <Plus data-icon="inline-start" />
+              Start service
+            </Button>
+          )}
         </div>
       </div>
     </>

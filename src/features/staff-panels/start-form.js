@@ -1,4 +1,4 @@
-import { serviceTypes } from "@/lib/constants";
+import { channels, contactChannels, serviceTypes } from "@/lib/constants";
 import { getToday } from "@/lib/dates";
 import { createCustomerSchema, createEngagementSchema } from "@/lib/schemas";
 import { isServiceFor, usesPeriod } from "@/lib/workflow/engagements";
@@ -16,10 +16,14 @@ export function getInitialValues({ customer, name = "", service, user }) {
   const services = getServices(customer?.type ?? "individual");
   return {
     displayName: name,
+    phone: "",
+    email: "",
     type: "individual",
     preferredLanguage: "en",
     accessMode: "staff_assisted",
-    channel: customer?.preferredChannel ?? "phone",
+    channel: channels.includes(customer?.preferredChannel)
+      ? customer.preferredChannel
+      : "phone",
     service: services.includes(service) ? service : services[0],
     taxYear: getYears()[0],
     periodStart: "",
@@ -34,7 +38,13 @@ export const toCustomer = (values) => ({
   displayName: values.displayName,
   type: values.type,
   preferredLanguage: values.preferredLanguage,
-  preferredChannel: values.channel,
+  phone: values.phone.trim() || null,
+  email: values.email.trim() || null,
+  firstChannel: values.channel,
+  // Someone who walked in or used the website is called until they choose.
+  preferredChannel: contactChannels.includes(values.channel)
+    ? values.channel
+    : "phone",
   accessMode: values.accessMode,
 });
 

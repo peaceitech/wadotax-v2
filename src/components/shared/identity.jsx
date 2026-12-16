@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cn } from "cn";
 
 function initials(name) {
@@ -6,9 +7,12 @@ function initials(name) {
   return picked.map((word) => Array.from(word)[0] ?? "").join("");
 }
 
-// Initials, name and reference for a person or company. With `onSelect` the
-// name becomes a button that selects the record.
-export function Identity({ name, reference, onSelect, className }) {
+const nameStyle =
+  "relative block max-w-full rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2 pointer-coarse:after:-top-2 pointer-coarse:after:-bottom-4";
+
+// Initials, name and reference for a person or company. With `href` the name
+// is a link to the record, and with `onSelect` a button that selects it.
+export function Identity({ name, reference, href, onSelect, className }) {
   return (
     <div className={cn("flex min-w-0 items-center gap-3", className)}>
       <span
@@ -18,12 +22,12 @@ export function Identity({ name, reference, onSelect, className }) {
         {initials(name)}
       </span>
       <div className="min-w-0 leading-snug">
-        {onSelect ? (
-          <button
-            type="button"
-            onClick={onSelect}
-            className="relative block max-w-full rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2 pointer-coarse:after:-top-2 pointer-coarse:after:-bottom-4"
-          >
+        {href ? (
+          <Link href={href} className={nameStyle}>
+            {name}
+          </Link>
+        ) : onSelect ? (
+          <button type="button" onClick={onSelect} className={nameStyle}>
             {name}
           </button>
         ) : (

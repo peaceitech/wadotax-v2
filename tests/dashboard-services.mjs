@@ -128,7 +128,7 @@ test("a customer has one T1 per tax year", async () => {
   );
   // A closed T1 counts too.
   await assert.rejects(create({ taxYear: 2024 }), failsWith("conflict"));
-  assert.equal((await create({ taxYear: 2023 })).status, "intake");
+  assert.equal((await create({ taxYear: 2021 })).status, "intake");
 });
 
 test("T2 needs a corporation and a fiscal period of its own", async () => {
