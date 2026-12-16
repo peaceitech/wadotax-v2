@@ -14,6 +14,8 @@ export const operations = {
   invoices: ["list"],
   serviceOfferings: ["list"],
   staffUsers: ["list"],
+  currentUser: ["get", "update"],
+  dashboard: ["getSummary", "getTrends"],
 };
 
 /*

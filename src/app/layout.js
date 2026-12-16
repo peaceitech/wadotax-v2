@@ -7,9 +7,10 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
+// The staff theme script may add a class to <html> before React starts.
 export default function Layout({ children }) {
   return (
-    <html lang="en-CA">
+    <html lang="en-CA" suppressHydrationWarning>
       <body>
         <TooltipProvider delay={300}>{children}</TooltipProvider>
       </body>

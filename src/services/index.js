@@ -34,6 +34,8 @@ export const {
   invoices,
   serviceOfferings,
   staffUsers,
+  currentUser,
+  dashboard,
 } = createServices(loadProvider);
 
 // For demonstrations only. Fails when a real provider is in use.

@@ -86,9 +86,19 @@ test("hidden questions are neither shown nor counted as open", () => {
   );
 });
 
+test("a recorded stage decides the status until it is open", () => {
+  for (const stage of ["inquiry", "in_progress", "awaiting_reply"])
+    assert.equal(statusWith({ stage, intakeConfirmed: false }), stage);
+  assert.equal(statusWith({ stage: "open" }), "ready");
+});
+
 test("every code has a label", () => {
   for (const [list, names] of [
     ["accessModes", "accessModeLabels"],
+    ["customerTypes", "customerTypeLabels"],
+    ["priorities", "priorityLabels"],
+    ["workViews", "workViewLabels"],
+    ["dueWindows", "dueWindowLabels"],
     ["languages", "languageLabels"],
     ["channels", "channelLabels"],
     ["serviceTypes", "serviceLabels"],

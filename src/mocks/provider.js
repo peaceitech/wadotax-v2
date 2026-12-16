@@ -1,3 +1,11 @@
+import {
+  accessModes,
+  dashboardMetrics,
+  serviceTypes,
+  workScopes,
+  workViews,
+} from "../lib/constants.js";
+import { addDays, getDueWindow, getToday } from "../lib/dates.js";
 import { serviceLabels } from "../lib/labels.js";
 import {
   createAnswersSchema,
@@ -7,19 +15,30 @@ import {
   listEngagementsSchema,
   saveIntakeSchema,
   submitIntakeSchema,
+  updateCurrentUserSchema,
   updateCustomerSchema,
   updateEngagementSchema,
   updateRequirementSchema,
 } from "../lib/schemas.js";
 import { getRequiredDocuments } from "../lib/workflow/documents.js";
 import {
-  getDefinitionVersion,
-  getIntakeQuestions,
-} from "../lib/workflow/intake.js";
+  findDuplicate,
+  getStageAction,
+  isServiceFor,
+} from "../lib/workflow/engagements.js";
+import { getIntakeQuestions } from "../lib/workflow/intake.js";
 import { getEngagementStatus } from "../lib/workflow/status.js";
+import { countView, isInView, sortWork } from "../lib/workflow/work-queue.js";
 import { ServiceError, errorStatus } from "../services/errors.js";
-import { newRequirement } from "./data/document-requirements.js";
-import { newInvoice } from "./data/invoices.js";
+import { tables as staffTables } from "./data/index.js";
+import { currentUserId } from "./data/staff-users.js";
+import {
+  createCustomer,
+  createEngagement,
+  createInvoice,
+  createRequirement,
+  createSubmission,
+} from "./records.js";
 import { createStore } from "./store.js";
 
 const DEFAULT_LATENCY = 120;
@@ -34,8 +53,8 @@ const DEFAULT_LATENCY = 120;
  *   failures  operations that should fail, such as
  *             { "engagements.list": "server_error" }
  */
-export function createMockProvider(settings = {}) {
-  const store = createStore();
+export function createMockProvider(settings = {}, tables = staffTables) {
+  const store = createStore(tables);
 
   function parse(schema, input) {
     const result = schema.safeParse(input);
@@ -78,7 +97,7 @@ export function createMockProvider(settings = {}) {
         store
           .all("documentRequirements")
           .find((item) => item.engagementId === id && item.key === key) ??
-        store.insert("documentRequirements", newRequirement(id, key));
+        store.insert("documentRequirements", createRequirement(id, key));
       return { ...record, label };
     });
   }
@@ -89,9 +108,14 @@ export function createMockProvider(settings = {}) {
   function presentEngagement(engagement) {
     const customer = store.find("customers", engagement.customerId);
     const { answers, context, state } = submissionOf(engagement.id);
+    const owner = store
+      .all("staffUsers")
+      .find(({ id }) => id === engagement.assignedTo);
     return {
       ...engagement,
+      owner: owner ? { id: owner.id, displayName: owner.displayName } : null,
       status: getEngagementStatus({
+        stage: engagement.stage,
         identityVerified: customer.identityVerified,
         intakeConfirmed: state === "submitted",
         onHold: engagement.onHold,
@@ -125,6 +149,28 @@ export function createMockProvider(settings = {}) {
         fields: { assignedTo: "Select a staff member." },
       });
   }
+
+  function checkDuplicate(candidate) {
+    const history = store
+      .all("engagements")
+      .filter((item) => item.customerId === candidate.customerId);
+    const duplicate = findDuplicate(history, candidate);
+    if (duplicate)
+      throw new ServiceError("conflict", {
+        fields: {
+          [candidate.service === "personal_t1" ? "taxYear" : "periodStart"]:
+            `This customer already has ${duplicate.reference} for it.`,
+        },
+      });
+  }
+
+  const openWork = () =>
+    store
+      .all("engagements")
+      .filter(({ closedAt }) => !closedAt)
+      .map(presentEngagement);
+
+  const workContext = () => ({ today: getToday(), userId: currentUserId });
 
   function saveIntake(
     { engagementId, version, context, answers },
@@ -175,12 +221,10 @@ export function createMockProvider(settings = {}) {
       create(input) {
         const values = parse(createCustomerSchema, input);
         const number = nextNumber("customers");
-        return store.insert("customers", {
-          id: `cus_${number}`,
-          reference: `C-${number}`,
-          ...values,
-          version: 1,
-        });
+        return store.insert(
+          "customers",
+          createCustomer(number, values.displayName, values),
+        );
       },
       update: (input) =>
         store.update("customers", parse(updateCustomerSchema, input)),
@@ -189,67 +233,92 @@ export function createMockProvider(settings = {}) {
     engagements: {
       list(input) {
         const query = parse(listEngagementsSchema, input);
-        return paginate(
-          store
-            .all("engagements")
-            .filter(
-              (item) =>
-                (query.includeClosed || !item.closedAt) &&
-                ["customerId", "service", "taxYear"].every(
-                  (key) => !query[key] || item[key] === query[key],
-                ),
-            )
-            .map(presentEngagement)
-            .filter(
-              (item) =>
-                (!query.status || item.status === query.status) &&
-                (!query.accessMode ||
-                  item.customer.accessMode === query.accessMode) &&
-                includes(
-                  [
-                    item.customer.displayName,
-                    item.customer.reference,
-                    item.reference,
-                    serviceLabels[item.service],
-                  ],
-                  query.search,
-                ),
-            ),
-          query,
+        const context = workContext();
+        const items = store
+          .all("engagements")
+          .filter(
+            (item) =>
+              (query.includeClosed || !item.closedAt) &&
+              ["customerId", "service", "taxYear"].every(
+                (key) => !query[key] || item[key] === query[key],
+              ) &&
+              (!query.ownerId || item.assignedTo === query.ownerId) &&
+              (!query.due ||
+                getDueWindow(item.dueOn, context.today) === query.due),
+          )
+          .map(presentEngagement)
+          .filter(
+            (item) =>
+              isInView(query.view, item, context) &&
+              (!query.status || item.status === query.status) &&
+              (!query.accessMode ||
+                item.customer.accessMode === query.accessMode) &&
+              includes(
+                [
+                  item.customer.displayName,
+                  item.customer.reference,
+                  item.reference,
+                  serviceLabels[item.service],
+                ],
+                query.search,
+              ),
+          );
+        const inScope = items.filter((item) =>
+          isInView(query.scope, item, context),
         );
+        return {
+          ...paginate(sortWork(inScope, query), query),
+          scopeCounts: Object.fromEntries(
+            workScopes.map((scope) => [
+              scope,
+              countView(scope, items, context),
+            ]),
+          ),
+        };
       },
       get: ({ id }) => presentEngagement(store.find("engagements", id)),
       create(input) {
         const values = parse(createEngagementSchema, input);
-        store.find("customers", values.customerId);
+        const { type } = store.find("customers", values.customerId);
+        if (!isServiceFor(values.service, type))
+          throw new ServiceError("validation_failed", {
+            fields: {
+              service:
+                type === "corporation"
+                  ? "A personal T1 is for an individual."
+                  : "A corporate T2 is for a corporation.",
+            },
+          });
         checkAssignee(values.assignedTo);
-        const number = nextNumber("engagements");
-        const engagement = store.insert("engagements", {
-          id: `eng_${number}`,
-          reference: `WT-${number}`,
-          ...values,
-          closedAt: null,
-          version: 1,
-        });
-        store.insert("intakeSubmissions", {
-          id: `int_${number}`,
-          engagementId: engagement.id,
-          definitionVersion: getDefinitionVersion(
+        checkDuplicate(values);
+        const engagement = store.insert(
+          "engagements",
+          createEngagement(
+            nextNumber("engagements"),
+            values.customerId,
             values.service,
-            values.taxYear,
+            values,
           ),
-          state: "draft",
-          context: { hasPriorReturn: false, priorSinTemporary: false },
-          answers: {},
-          submittedAt: null,
-          version: 1,
-        });
-        store.insert("invoices", newInvoice(engagement));
+        );
+        store.insert("intakeSubmissions", createSubmission(engagement));
+        store.insert(
+          "invoices",
+          createInvoice(engagement, store.all("serviceOfferings")),
+        );
         return presentEngagement(engagement);
       },
       update(input) {
         const changes = parse(updateEngagementSchema, input);
         checkAssignee(changes.assignedTo);
+        const current = store.find("engagements", changes.id);
+        checkDuplicate({ ...current, ...changes });
+        if (changes.stage && changes.stage !== current.stage) {
+          const { status } = presentEngagement(current);
+          if (getStageAction(status)?.stage !== changes.stage)
+            throw new ServiceError("validation_failed", {
+              fields: { stage: "This step is not available yet." },
+            });
+        }
         return presentEngagement(store.update("engagements", changes));
       },
     },
@@ -294,7 +363,87 @@ export function createMockProvider(settings = {}) {
       list: () => ({ items: store.all("serviceOfferings") }),
     },
     staffUsers: {
-      list: () => ({ items: store.all("staffUsers") }),
+      // Colleagues see a name and role, not the account details.
+      list: () => ({
+        items: store
+          .all("staffUsers")
+          .map(({ id, displayName, userType, roles, active }) => ({
+            id,
+            displayName,
+            userType,
+            roles,
+            active,
+          })),
+      }),
+    },
+
+    currentUser: {
+      get: () => store.find("staffUsers", currentUserId),
+      update: (input) =>
+        store.update("staffUsers", {
+          ...parse(updateCurrentUserSchema, input),
+          id: currentUserId,
+        }),
+    },
+
+    dashboard: {
+      getSummary() {
+        const context = workContext();
+        const items = openWork();
+        const tally = (codes, codeOf) =>
+          Object.fromEntries(
+            codes.map((code) => [
+              code,
+              items.filter((item) => codeOf(item) === code).length,
+            ]),
+          );
+        const metric = (view) => {
+          const members = items.filter((item) => isInView(view, item, context));
+          return {
+            count: members.length,
+            assignedToMe: countView("my_tasks", members, context),
+            dueToday: countView("due_today", members, context),
+            overdue: countView("overdue", members, context),
+            staffAssisted: members.filter(
+              ({ customer }) => customer.accessMode === "staff_assisted",
+            ).length,
+          };
+        };
+        return {
+          asOf: context.today,
+          metrics: Object.fromEntries(
+            dashboardMetrics.map((view) => [view, metric(view)]),
+          ),
+          views: Object.fromEntries(
+            workViews.map((view) => [view, countView(view, items, context)]),
+          ),
+          byService: tally(serviceTypes, ({ service }) => service),
+          byAccessMode: tally(
+            accessModes,
+            ({ customer }) => customer.accessMode,
+          ),
+        };
+      },
+      // The last point is today's real count, so it matches the summary.
+      getTrends() {
+        const context = workContext();
+        const items = openWork();
+        const series = (view) => {
+          const values = [
+            ...(store.all("dailySnapshots")[view] ?? []),
+            countView(view, items, context),
+          ];
+          return values.map((value, index) => ({
+            date: addDays(context.today, index + 1 - values.length),
+            value,
+          }));
+        };
+        return {
+          metrics: Object.fromEntries(
+            dashboardMetrics.map((view) => [view, series(view)]),
+          ),
+        };
+      },
     },
   };
 

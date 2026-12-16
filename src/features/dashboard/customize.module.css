@@ -1,0 +1,179 @@
+/* Dashboard customization. Follows the Dashboard V3 reference. */
+.customize {
+  max-width: 1100px;
+  padding: 23px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--card);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.head h2 {
+  outline: none;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.46px;
+}
+.customize > p {
+  margin-top: 7px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.customize h3 {
+  margin: 23px 0 13px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+.rows {
+  display: grid;
+  gap: 10px;
+}
+.cards > li,
+.rows > li {
+  min-width: 0;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 58px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+.name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.name svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--info);
+}
+.cards .item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  padding: 8px 11px;
+}
+.cards .name {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  min-height: 35px;
+}
+
+.handle,
+.movers button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 40px;
+  border-radius: 8px;
+  outline: none;
+  color: var(--muted-foreground);
+}
+:is(.handle, .movers button):hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--foreground);
+}
+:is(.handle, .movers button):focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 55%, transparent);
+}
+:is(.handle, .movers button) svg {
+  width: 17px;
+  height: 17px;
+  pointer-events: none;
+}
+.movers button:disabled {
+  opacity: 0.3;
+}
+/* Only the handle stops touch scrolling. */
+.item .handle {
+  cursor: grab;
+  touch-action: none;
+}
+.cards .handle {
+  margin-left: -8px;
+}
+.movers {
+  display: flex;
+  margin-left: auto;
+}
+
+.target {
+  outline: 2px dashed var(--info);
+  outline-offset: 2px;
+}
+.lifted .item {
+  z-index: 10;
+  border-color: var(--brand-yellow);
+  background: var(--card);
+  box-shadow: 0 10px 30px rgb(8 21 44 / 22%);
+  opacity: 0.94;
+}
+.lifted .handle {
+  cursor: grabbing;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+.save {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 815px) {
+  .cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .customize {
+    padding: 14px;
+  }
+  .handle,
+  .movers button {
+    min-height: 44px;
+  }
+  .cards .item {
+    gap: 0;
+    padding: 5px 8px;
+  }
+  .item {
+    font-size: 12px;
+  }
+}
+@media (max-width: 385px) {
+  .cards .name svg {
+    display: none;
+  }
+}

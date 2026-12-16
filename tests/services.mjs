@@ -95,27 +95,27 @@ test("fictional data follows the project's privacy rules", async () => {
 
 test("one customer has engagements across services and years", async () => {
   const services = setup();
-  const customerId = "cus_noah";
+  const customerId = "cus_1039";
   const open = await services.engagements.list({ customerId });
-  assert.equal(open.totalCount, 1);
+  assert.equal(open.totalCount, 2);
   const { items } = await services.engagements.list({
     customerId,
     includeClosed: true,
   });
   assert.deepEqual(
     items.map(({ service, taxYear }) => `${service} ${taxYear}`),
-    ["corporate_t2 2026", "gst_hst 2025", "corporate_t2 2025"],
+    ["corporate_t2 2026", "gst_hst 2026", "corporate_t2 2025", "gst_hst 2026"],
   );
   const added = await services.engagements.create({
     customerId,
-    service: "gst_hst",
+    service: "cra_letter",
     taxYear: 2026,
     intakeChannel: "phone",
   });
   assert.equal(added.customer.id, customerId);
-  assert.equal((await services.engagements.list({ customerId })).totalCount, 2);
+  assert.equal((await services.engagements.list({ customerId })).totalCount, 3);
   assert.equal(
-    (await services.customers.list({ search: "Noah" })).totalCount,
+    (await services.customers.list({ search: "Tesfaye Log" })).totalCount,
     1,
   );
 });
@@ -156,7 +156,7 @@ for (const accessMode of accessModes)
 
 test("changing the access mode keeps the same records", async () => {
   const services = setup();
-  const before = await services.engagements.get({ id: "eng_1035" });
+  const before = await services.engagements.get({ id: "eng_3205" });
   const customer = await services.customers.get({ id: before.customerId });
   for (const [index, accessMode] of accessModes.entries()) {
     await services.customers.update({
@@ -168,23 +168,27 @@ test("changing the access mode keeps the same records", async () => {
     assert.equal(after.status, "ready");
     assert.equal(after.customer.accessMode, accessMode);
   }
-  assert.equal((await services.engagements.list()).totalCount, 9);
+  assert.equal((await services.engagements.list()).totalCount, 29);
 });
 
 test("lists search, filter, paginate and can be empty", async () => {
   const { engagements } = setup();
   const count = async (query) => (await engagements.list(query)).totalCount;
   assert.equal(await count({ search: " liya " }), 1);
-  assert.equal(await count({ search: "WT-1037" }), 1);
+  assert.equal(await count({ search: "WT-1042" }), 2);
+  assert.equal(await count({ search: "E-3201" }), 1);
   assert.equal(await count({ status: "intake" }), 3);
-  assert.equal(await count({ accessMode: "registered" }), 2);
-  assert.equal(await count({ service: "personal_t1", taxYear: 2025 }), 0);
+  assert.equal(await count({ accessMode: "registered" }), 5);
+  assert.equal(await count({ service: "personal_t1", taxYear: 2024 }), 0);
 
-  const first = await engagements.list({ limit: 5 });
-  const second = await engagements.list({ limit: 5, cursor: first.nextCursor });
+  const first = await engagements.list({ limit: 20 });
+  const second = await engagements.list({
+    limit: 20,
+    cursor: first.nextCursor,
+  });
   assert.equal(
     new Set([...first.items, ...second.items].map((i) => i.id)).size,
-    9,
+    29,
   );
   assert.equal(second.nextCursor, null);
 
@@ -192,6 +196,7 @@ test("lists search, filter, paginate and can be empty", async () => {
     items: [],
     nextCursor: null,
     totalCount: 0,
+    scopeCounts: { all: 0, my_tasks: 0, due_today: 0 },
   });
 });
 
@@ -217,12 +222,12 @@ test("invalid input is rejected with the field names", async () => {
     failsWith("validation_failed"),
   );
   await assert.rejects(
-    services.engagements.update({ id: "eng_1042", version: 1, taxYear: 2025 }),
+    services.engagements.update({ id: "eng_3202", version: 1, taxYear: 2025 }),
     failsWith("validation_failed"),
   );
   await assert.rejects(
     services.engagements.update({
-      id: "eng_1042",
+      id: "eng_3202",
       version: 1,
       assignedTo: "usr_nobody",
     }),
@@ -268,7 +273,7 @@ test("intake saves drafts with gaps but checks a submission", async () => {
 
 test("document progress survives a changed answer", async () => {
   const services = setup();
-  const engagementId = "eng_1041";
+  const engagementId = "eng_3207";
   const list = async () =>
     (await services.documentRequirements.list({ engagementId })).items;
   const answer = async (selfEmployed) => {
@@ -277,8 +282,10 @@ test("document progress survives a changed answer", async () => {
       engagementId,
       version,
       answers: { ...answers, selfEmployed },
+      acceptIncomplete: true,
     });
   };
+  await answer("yes");
   const record = (await list()).find(({ key }) => key === "business_records");
   await services.documentRequirements.update({
     id: record.id,
@@ -296,7 +303,7 @@ test("document progress survives a changed answer", async () => {
 
 test("a change based on an old version is rejected", async () => {
   const { customers } = setup();
-  const { id, version } = await customers.get({ id: "cus_hana" });
+  const { id, version } = await customers.get({ id: "cus_1036" });
   await customers.update({ id, version, preferredLanguage: "fr" });
   await assert.rejects(
     customers.update({ id, version, preferredLanguage: "am" }),
@@ -310,7 +317,7 @@ test("failures reach the caller as service errors", async () => {
   const services = setup({ failures });
   await assert.rejects(services.engagements.list(), failsWith("network_error"));
   delete failures["engagements.list"];
-  assert.equal((await services.engagements.list()).items.length, 9);
+  assert.equal((await services.engagements.list()).items.length, 25);
   await assert.rejects(
     services.customers.get({ id: "cus_nobody" }),
     failsWith("not_found"),
@@ -337,10 +344,10 @@ test("a cancelled request stops and is not a service error", async () => {
 
 test("returned records are copies", async () => {
   const { customers } = setup();
-  const record = await customers.get({ id: "cus_hana" });
+  const record = await customers.get({ id: "cus_1036" });
   record.displayName = "Changed";
   assert.equal(
-    (await customers.get({ id: "cus_hana" })).displayName,
+    (await customers.get({ id: "cus_1036" })).displayName,
     "Hana Ali",
   );
 });

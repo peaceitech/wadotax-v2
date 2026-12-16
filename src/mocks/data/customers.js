@@ -1,70 +1,47 @@
-// Fictional people and companies. Never replace these with real customers.
-const customer = (id, number, displayName, values) => ({
-  id,
-  reference: `C-${number}`,
-  type: "individual",
-  displayName,
-  email: null,
-  phone: null,
-  province: "ON",
-  preferredLanguage: "en",
-  preferredChannel: "email",
-  accessMode: "staff_assisted",
-  identityVerified: true,
-  version: 1,
-  ...values,
-});
+import { createCustomer } from "../records.js";
 
-export const customers = [
-  customer("cus_selam", 1042, "Selam Bekele", {
-    email: "selam@example.com",
-    phone: "416-555-0100",
-    preferredChannel: "whatsapp",
-    identityVerified: false,
-  }),
-  customer("cus_daniel", 1041, "Daniel Tola", {
-    email: "daniel@example.com",
-    phone: "647-555-0101",
-    preferredChannel: "phone",
-  }),
-  customer("cus_liya", 1040, "Liya Abdi", {
-    email: "liya@example.com",
-    accessMode: "guest",
-  }),
-  customer("cus_noah", 1039, "Noah Tesfaye", {
-    email: "noah@example.com",
-    phone: "403-555-0103",
-    province: "AB",
-    preferredChannel: "website",
-    accessMode: "registered",
-  }),
-  customer("cus_sara", 1038, "Sara Yusuf", {
-    phone: "416-555-0104",
-    preferredChannel: "walk_in",
-  }),
-  customer("cus_elias", 1037, "Elias Alemu", {
-    email: "elias@example.com",
-    phone: "613-555-0105",
-  }),
-  customer("cus_hana", 1036, "Hana Ali", {
-    phone: "604-555-0106",
-    province: "BC",
-    preferredChannel: "phone",
-  }),
-  customer("cus_aman", 1035, "Aman Girma", {
-    email: "aman@example.com",
-    phone: "416-555-0107",
-    preferredChannel: "website",
-    accessMode: "registered",
-  }),
-  customer("cus_ruth", 1034, "Ruth Berhe", {
-    phone: "514-555-0108",
-    province: "QC",
-    preferredChannel: "whatsapp",
-  }),
-  customer("cus_example_co", 1033, "Example Bakery Ltd.", {
-    type: "corporation",
-    email: "accounts@example.com",
-    phone: "416-555-0109",
-  }),
+// Fictional people and companies. Never replace these with real customers.
+const assisted = "staff_assisted";
+const rows = [
+  [1042, "Selam Bekele", "am", "whatsapp", assisted],
+  [1041, "Daniel Tola", "om", "phone", assisted],
+  [1040, "Liya Abdi", "en", "email", "guest"],
+  [1039, "Tesfaye Logistics Ltd.", "en", "website", "registered"],
+  [1038, "Sara Yusuf", "ti", "walk_in", assisted],
+  [1037, "Elias Alemu", "am", "email", assisted],
+  [1036, "Hana Ali", "om", "phone", assisted],
+  [1035, "Aman Girma", "en", "website", "registered"],
+  [1034, "Ruth Berhe", "am", "whatsapp", assisted],
+  [1033, "David Chen", "en", "phone", assisted],
+  [1032, "Eden Ali", "en", "phone", assisted],
+  [1031, "Helen Mengistu", "am", "walk_in", assisted],
+  [1030, "Sarah Wilson", "fr", "email", "guest"],
+  [1029, "Aster Wolde", "am", "whatsapp", assisted],
+  [1028, "Meron Assefa", "en", "website", "registered"],
+  [1027, "Miller Home Care Inc.", "en", "email", "guest"],
+  [1026, "Khalid Omar", "om", "phone", assisted],
+  [1025, "Rahel Abebe", "am", "walk_in", assisted],
+  [1024, "Nathan Girma", "en", "phone", assisted],
+  [1023, "Fatima Ali", "ti", "website", "registered"],
+  [1022, "Hanna Tadesse", "am", "whatsapp", assisted],
+  [1021, "Samuel Tesfaye", "om", "email", "guest"],
+  [1020, "Sofia Martin", "fr", "email", "guest"],
+  [1019, "Zara Mohammed", "en", "whatsapp", assisted],
 ];
+const corporations = [1039, 1027];
+const unverified = [1038, 1031, 1030, 1025, 1019];
+const provinces = { 1036: "BC", 1034: "QC", 1030: "QC", 1028: "AB" };
+
+export const customers = rows.map(
+  ([number, name, preferredLanguage, preferredChannel, accessMode]) =>
+    createCustomer(number, name, {
+      type: corporations.includes(number) ? "corporation" : "individual",
+      email: `${name.split(" ")[0].toLowerCase()}${number}@example.com`,
+      phone: `416-555-01${number - 1000}`,
+      province: provinces[number] ?? "ON",
+      preferredLanguage,
+      preferredChannel,
+      accessMode,
+      identityVerified: !unverified.includes(number),
+    }),
+);

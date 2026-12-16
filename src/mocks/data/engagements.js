@@ -1,51 +1,114 @@
+import { addDays, getToday } from "../../lib/dates.js";
+import { createEngagement } from "../records.js";
+
 /*
- * One record per service, customer and year. Status is not stored here: the
- * mock server calculates it. Closed engagements show earlier years and other
- * services for the same customer, and are left out of the work queue.
+ * Fictional work. Deadlines are set relative to today, so that the dashboard
+ * always has overdue, current and later work.
+ *
+ * `goal` only describes a row. The mock server does not read it: it calculates
+ * the status from the intake and documents that are built for the goal.
  */
-const engagement = (number, customerId, service, intakeChannel, values) => ({
-  id: `eng_${number}`,
-  reference: `WT-${number}`,
-  customerId,
-  service,
-  taxYear: 2026,
-  intakeChannel,
-  assignedTo: null,
-  onHold: false,
-  craAuthorization: "unchecked",
-  closedAt: null,
-  version: 1,
-  ...values,
-});
+const today = getToday();
+const [maya, daniel, nora, aman] = ["maya", "daniel", "nora", "aman"];
+const period = (periodStart, periodEnd) => ({ periodStart, periodEnd });
+const y2025 = { taxYear: 2025 };
+const quarter = period("2026-07-01", "2026-09-30");
+const november = period("2026-11-01", "2026-11-30");
+const urgent = { priority: "urgent" };
+
+// Customer, service, goal, owner, days until due, other values.
+const open = [
+  [1037, "cra_letter", "missing", maya, -1, urgent],
+  [1042, "personal_t1", "intake", maya, 0, y2025],
+  [1040, "gst_hst", "missing", daniel, 0, quarter],
+  [1039, "corporate_t2", "review", nora, 0, period("2025-07-01", "2026-06-30")],
+  [1035, "bookkeeping", "ready", maya, 0, november],
+  [1038, "personal_t1", "inquiry", maya, 0, y2025],
+  [1041, "personal_t1", "review", nora, 1, y2025],
+  [1034, "personal_t1", "missing", daniel, 1, y2025],
+  [1032, "cra_letter", "intake", daniel, 0, urgent],
+  [1031, "personal_t1", "inquiry", maya, 1, y2025],
+  [1030, "form", "inquiry", maya, 2],
+  [1036, "personal_t1", "review", nora, 1, y2025],
+  [1033, "bookkeeping", "in_progress", aman, 3, november],
+  [1029, "personal_t1", "awaiting_reply", maya, 1, y2025],
+  [1028, "gst_hst", "review", nora, 2],
+  [
+    1027,
+    "corporate_t2",
+    "in_progress",
+    daniel,
+    4,
+    period("2025-10-01", "2026-09-30"),
+  ],
+  [1026, "cra_letter", "missing", aman, 1, urgent],
+  [1025, "personal_t1", "inquiry", maya, 0, y2025],
+  [1024, "bookkeeping", "missing", maya, 3, november],
+  [1023, "personal_t1", "in_progress", aman, 4, y2025],
+  [1022, "personal_t1", "hold", maya, 2, y2025],
+  [1021, "gst_hst", "review", nora, 2, quarter],
+  [1020, "form", "ready", maya, 3],
+  [1019, "personal_t1", "inquiry", maya, 2, y2025],
+  [1042, "gst_hst", "in_progress", daniel, 4, quarter],
+  [1041, "gst_hst", "ready", aman, 2, quarter],
+  [1039, "gst_hst", "awaiting_reply", aman, 1, quarter],
+  [1034, "form", "intake", maya, 2],
+  [1029, "bookkeeping", "review", nora, 2, november],
+];
+
+// Earlier work. It gives customers a history and is not in the work queue.
+const closed = [
+  [1042, "personal_t1", "2026-04-20", { taxYear: 2024 }],
+  [1041, "personal_t1", "2026-04-22", { taxYear: 2024 }],
+  [
+    1039,
+    "corporate_t2",
+    "2025-11-27",
+    { taxYear: 2025, ...period("2024-07-01", "2025-06-30") },
+  ],
+  [1039, "gst_hst", "2026-07-24", period("2026-04-01", "2026-06-30")],
+  [1035, "bookkeeping", "2026-11-12", period("2026-10-01", "2026-10-31")],
+];
+
+const stages = ["inquiry", "in_progress", "awaiting_reply"];
+const openEngagements = open.map(
+  ([customer, service, goal, owner, due, values], index) =>
+    createEngagement(3201 + index, `cus_${customer}`, service, {
+      assignedTo: `usr_${owner}`,
+      dueOn: addDays(today, due),
+      stage: stages.includes(goal) ? goal : "open",
+      onHold: goal === "hold",
+      ...values,
+    }),
+);
 
 export const engagements = [
-  engagement(1042, "cus_selam", "personal_t1", "whatsapp"),
-  engagement(1041, "cus_daniel", "personal_t1", "phone", {
-    assignedTo: "usr_preparer",
-  }),
-  engagement(1040, "cus_liya", "gst_hst", "email"),
-  engagement(1039, "cus_noah", "corporate_t2", "website", {
-    assignedTo: "usr_preparer",
-  }),
-  engagement(1038, "cus_sara", "personal_t1", "walk_in"),
-  engagement(1037, "cus_elias", "cra_letter", "email", { onHold: true }),
-  engagement(1036, "cus_hana", "personal_t1", "phone"),
-  engagement(1035, "cus_aman", "bookkeeping", "website"),
-  engagement(1034, "cus_ruth", "personal_t1", "whatsapp"),
-  engagement(912, "cus_selam", "personal_t1", "walk_in", {
-    taxYear: 2025,
-    closedAt: "2026-04-20T15:00:00Z",
-  }),
-  engagement(911, "cus_noah", "gst_hst", "website", {
-    taxYear: 2025,
-    closedAt: "2026-03-12T15:00:00Z",
-  }),
-  engagement(910, "cus_noah", "corporate_t2", "website", {
-    taxYear: 2025,
-    closedAt: "2026-02-27T15:00:00Z",
-  }),
-  engagement(909, "cus_example_co", "bookkeeping", "email", {
-    taxYear: 2025,
-    closedAt: "2026-01-30T15:00:00Z",
-  }),
+  ...openEngagements,
+  ...closed.map(([customer, service, date, values], index) =>
+    createEngagement(3101 + index, `cus_${customer}`, service, {
+      closedAt: `${date}T15:00:00Z`,
+      ...values,
+    }),
+  ),
 ];
+
+const notStarted = { submission: { state: "draft", answers: {} } };
+const detailsFor = {
+  inquiry: notStarted,
+  intake: notStarted,
+  missing: {},
+  review: {
+    documents: {
+      income_slips: "received",
+      sales_summary: "received",
+      financial_statements: "received",
+      bank_statements: "received",
+    },
+  },
+};
+export const details = Object.fromEntries(
+  openEngagements.map(({ id }, index) => [
+    id,
+    detailsFor[open[index][2]] ?? { documents: "accepted" },
+  ]),
+);

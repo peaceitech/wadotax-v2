@@ -77,11 +77,12 @@ src/
   app/
     layout.js             Root layout: font, global styles, metadata
     globals.css           Tailwind import, brand tokens, base styles
-    (staff)/              Staff workspace and admin; shared staff layout
+    staff/                Staff workspace and admin; shared staff layout
       dashboard/page.js
+      work/page.js        Any filtered list of open work
       customers/page.js
-      customers/[customerId]/page.js
-      engagements/[engagementId]/page.js
+      customers/[customerId]/page.js          Later
+      engagements/[engagementId]/page.js      Later
     (portal)/portal/      Registered customers; portal layout
     welcome/page.js       Customer landing page, for all access modes
     dev/components/       Component showcase, development only
@@ -89,28 +90,38 @@ src/
   components/
     ui/                   shadcn/ui components
     motion/               Reusable animated artwork
-    layout/               Sidebar, top bar, page header
-    shared/               Status badge, data table, empty state, form fields
+    shared/               Data table, empty state, error notice, form fields
   features/               One folder per module
     intake/
       components/
       ...
+    staff-shell/          Sidebar, top bar, page header, navigation list
+    staff-panels/         Side panels: customer, engagement, start service
+    dashboard/            Cards, charts and layout editing
+    work-queue/           List of open work with filters
+    customers/            Customer directory
+    profile/              Profile settings
     staff-prototype/      The original prototype, until it is replaced
     welcome/
   services/               Only place that reads or writes data
     index.js              What screens import, and the choice of provider
+    prototype.js          The same services with the prototype's own records
     create-services.js    The operations every provider must supply
     errors.js             ServiceError and its codes
   mocks/                  Stands in for the server
     provider.js           Mock operations and server rules
+    records.js            Builds complete records from short fixtures
     store.js              Records in memory
     data/                 One file of fictional records per entity
-  hooks/                  useRequest, useLocale
+  hooks/                  useRequest, useSave, usePreferences, useLocale
   lib/                    Pure code shared by features and mocks
     constants.js          Stable codes
     labels.js             English text for the codes
     schemas.js            Zod schemas
-    workflow/             Intake questions, document checklist, status
+    dates.js              Today in Toronto, date formats, deadlines
+    preferences.js        Staff display settings kept in the browser
+    workflow/             Intake questions, document checklist, status,
+                          engagement rules and work lists
 tests/
   *.mjs                   node:test
   e2e/                    Playwright
@@ -143,6 +154,15 @@ screen ─> useRequest ─> services (one interface, one error type) ─> provid
 
 To connect the API: write `src/services/api-provider.js`, which turns each operation into a request and each failure into a `ServiceError`. Register it in `services/index.js` and change `source`. If the agreed API differs from the proposal, convert the shapes in that file, not in the screens.
 
+### Staff workspace
+
+- `StaffShell` loads the current person and the dashboard summary once and shares them through `useStaff()`. The menu, cards and alerts therefore show the same counts.
+- `refresh()` from `useStaff()` reloads every list and count after a change.
+- `lib/workflow/work-queue.js` holds the only definition of each work list. Counts and lists both use it, so they cannot disagree. The server must apply the same rules.
+- `/staff/work` takes `view`, `service` and `accessMode` from the address. These are codes only. Search text and names never go in the address.
+- Side panels open with `openPanel({ kind, … })`. They have no address of their own.
+- The staff workspace and the prototype keep separate fictional records. A change in one does not appear in the other.
+
 ## Next.js conventions
 
 Checked against the documentation bundled with Next.js 16.5.2. Recheck after an upgrade.
@@ -158,6 +178,6 @@ Checked against the documentation bundled with Next.js 16.5.2. Recheck after an 
 
 - Anything passed to a Client Component is visible in the browser. Pass only the fields the screen displays, never a complete customer record or list.
 - Keep secrets on the server. Variables prefixed `NEXT_PUBLIC_` are public.
-- Do not store customer data or tokens in `localStorage` or `sessionStorage`. The language choice is the only value stored there.
+- Do not store customer data or tokens in `localStorage` or `sessionStorage`. Only two things are stored there: the language choice, and staff display preferences (theme, list length, alert indicator and dashboard layout).
 - Do not put personal information in URLs, page titles, analytics or logs.
 - The prototype's role selector is a display preview and provides no protection.

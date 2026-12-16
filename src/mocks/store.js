@@ -1,26 +1,7 @@
-import { customers } from "./data/customers.js";
-import { documentRequirements } from "./data/document-requirements.js";
-import { documents } from "./data/documents.js";
-import { engagements } from "./data/engagements.js";
-import { intakeSubmissions } from "./data/intake-submissions.js";
-import { invoices } from "./data/invoices.js";
-import { serviceOfferings } from "./data/service-offerings.js";
-import { staffUsers } from "./data/staff-users.js";
 import { ServiceError } from "../services/errors.js";
 
-const fixtures = {
-  customers,
-  engagements,
-  intakeSubmissions,
-  documentRequirements,
-  documents,
-  invoices,
-  serviceOfferings,
-  staffUsers,
-};
-
 // Records in memory. They are lost on refresh and never saved to the browser.
-export function createStore() {
+export function createStore(fixtures) {
   let tables = structuredClone(fixtures);
 
   const find = (table, id) => {

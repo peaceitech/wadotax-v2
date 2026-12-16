@@ -1,0 +1,323 @@
+/* Work queue. Proportions follow the approved Dashboard V3 reference. */
+.queue {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--card);
+  box-shadow: 0 4px 14px rgb(37 60 101 / 2%);
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 20px 3px;
+}
+.head h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.46px;
+}
+.head h2 span {
+  margin-left: 8px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.search {
+  width: 200px;
+}
+.search input {
+  height: 36px;
+  border-color: var(--border);
+  background: var(--soft);
+  font-size: 12px;
+}
+.tools .filter {
+  height: 36px;
+  border-color: var(--border);
+  font-size: 12px;
+}
+.filter b {
+  font-weight: 600;
+}
+
+.tabs {
+  display: flex;
+  gap: 22px;
+  padding: 0 21px;
+  border-bottom: 1px solid var(--border);
+}
+.tabs button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 1px;
+  border-radius: 4px;
+  outline: none;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tabs button small {
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.tabs button:hover,
+.tabs button[aria-pressed="true"] {
+  color: var(--foreground);
+}
+.tabs button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--brand-yellow);
+}
+:is(.tabs, .footer) button:focus-visible,
+.sort:focus-visible,
+.action:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+/* Rows */
+.list {
+  transition: opacity 0.15s;
+}
+.list[data-updating="true"] {
+  opacity: 0.55;
+}
+.list th {
+  height: 37px;
+  background: var(--soft);
+}
+/* Customer, service, status, owner, due and next action */
+.list th:nth-child(1) {
+  width: 22%;
+}
+.list th:nth-child(2) {
+  width: 18%;
+}
+.list th:nth-child(3) {
+  width: 16%;
+}
+.list th:nth-child(4) {
+  width: 13%;
+}
+.list th:nth-child(5) {
+  width: 11%;
+}
+.list td {
+  height: 62px;
+  padding-block: 7px;
+  font-size: 12.5px;
+}
+.list :is(th, td) {
+  padding-inline: 10px;
+}
+.list :is(th, td):first-child {
+  padding-left: 21px;
+}
+.list :is(th, td):last-child {
+  padding-right: 21px;
+}
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 35px;
+  border-radius: 4px;
+  outline: none;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.sort svg {
+  width: 12px;
+  height: 12px;
+}
+.sort:hover,
+.sort[data-active="true"] {
+  color: var(--foreground);
+}
+.identity {
+  gap: 9px;
+}
+.identity > span:first-child {
+  width: 34px;
+  height: 34px;
+}
+.service small,
+.card small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.owner {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+/* Replaces the owner column where there is no room for it. */
+.narrowOwner {
+  display: none;
+  margin-top: 1px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border-radius: 8px;
+  outline: none;
+  color: var(--info);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.action:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.action svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.17s;
+}
+.action:hover svg {
+  transform: translateX(2px);
+}
+
+/* Mobile cards */
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px 8px;
+  font-size: 13px;
+}
+.card > :nth-child(2) {
+  text-align: right;
+}
+.card .action {
+  grid-column: 1 / -1;
+  min-height: 44px;
+  background: var(--soft);
+  font-size: 13px;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 19px;
+  border-top: 1px solid var(--border);
+}
+.footer p {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.footer > div {
+  display: flex;
+  gap: 10px;
+}
+.footer button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+}
+.footer button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.footer button:disabled {
+  opacity: 0.47;
+}
+.footer svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (max-width: 1160px) {
+  .owner {
+    display: none;
+  }
+  .narrowOwner {
+    display: block;
+  }
+}
+@media (max-width: 767px) {
+  .head {
+    flex-wrap: wrap;
+    padding: 14px 14px 5px;
+  }
+  .tools {
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .search {
+    flex: 1;
+    max-width: 240px;
+    min-width: 0;
+  }
+  .search input,
+  .tools .filter {
+    height: 44px;
+  }
+  .tabs {
+    padding-inline: 14px;
+  }
+  .tabs button {
+    min-height: 44px;
+  }
+  .footer {
+    padding: 10px 16px;
+  }
+  .footer button {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 540px) {
+  .head {
+    display: block;
+  }
+  .tools {
+    margin-top: 9px;
+  }
+  .search {
+    max-width: none;
+  }
+  /* iOS zooms into fields with smaller text. */
+  .search input {
+    font-size: 16px;
+  }
+  .tabs {
+    justify-content: space-between;
+    gap: 4px;
+  }
+}

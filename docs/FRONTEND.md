@@ -19,7 +19,7 @@ Rules for UI work. See [ARCHITECTURE.md](ARCHITECTURE.md) for folder layout.
 - These are defined once in `src/app/globals.css` and mapped to Tailwind and shadcn/ui tokens. Components use the tokens, not hex values.
 - Yellow is reserved for primary actions, through `bg-primary`. Checked boxes, default badges and links use navy.
 - Extra colours are for status only: `success`, `warning`, `info`, `review` and `destructive`. Always pair a status colour with a text label.
-- Logos are in `public/brand/`, copied unchanged from the website: `wadotax-logo.svg` for light backgrounds and `wadotax-logo-footer.svg` for navy. Do not redraw or recolour them. The prototype still uses a text wordmark.
+- Logos are in `public/brand/`, copied unchanged from the website: `wadotax-logo.svg` for light backgrounds and `wadotax-logo-footer.svg` for navy. Do not redraw or recolour them. The staff sidebar is navy in both themes, so it uses the footer logo. The prototype still uses a text wordmark.
 
 ## Styling
 
@@ -30,6 +30,14 @@ Unlayered CSS overrides Tailwind utilities whatever their specificity. Put any g
 The prototype's styles live in `src/features/staff-prototype/workspace.css`, scoped to `.shell` in the `components` layer, so they cannot affect other screens. Do not extend that file.
 
 Useful semantic tokens: `bg-surface` for the page, `bg-card` for panels, `bg-muted` for neutral fills, `text-muted-foreground` for supporting text.
+
+### Dark theme
+
+The staff workspace has a dark theme. Customer pages and the prototype do not.
+
+- `StaffTheme` adds `.dark` to the page before it is drawn, and removes it outside `/staff`. The choice is stored with the other display preferences.
+- `globals.css` gives each token a dark value. A component that uses tokens needs no `dark:` classes.
+- Extra tokens: `soft` and `hover` for quiet fills, `overlay` behind panels, `sidebar-*`, `chart-*`, and one colour for each summary metric.
 
 ## Components
 
@@ -43,7 +51,7 @@ Useful semantic tokens: `bg-surface` for the page, `bg-card` for panels, `bg-mut
 - Use Lucide React for icons. Icon-only buttons need an `aria-label`.
 - Name component files in kebab-case, such as `status-badge.jsx`, matching shadcn/ui. Export components in PascalCase.
 
-Shared components the first modules will need: app shell, page header, data table with a mobile layout, status badge, search and filter bar, form field wrappers, document checklist, activity timeline, confirm dialog, and empty, loading and error states.
+Shared components still needed: document checklist, activity timeline and confirm dialog.
 
 ### Shared patterns
 
@@ -55,6 +63,8 @@ Shared components the first modules will need: app shell, page header, data tabl
 | Person or company     | `Identity`: initials, name and reference                                                                                   |
 | Search field          | `SearchInput`, with a required `label`                                                                                     |
 | No records or results | `EmptyState`, with a way forward such as "Clear filters"                                                                   |
+| Failed request        | `ErrorNotice`, with `onRetry` where a retry helps                                                                          |
+| Label, hint and error | `Field`, or `SelectField` for a list of options                                                                            |
 | Sections of a record  | `<TabsList variant="underline">` with Lucide icons. The default variant is for small switches                              |
 | Loading               | `DataTable loading`, `CardSkeleton` or `FormSkeleton`. Wrap custom skeletons in `LoadingRegion` so they are announced once |
 
@@ -62,6 +72,24 @@ Shared components the first modules will need: app shell, page header, data tabl
 - Make the next action visible in each row. Its accessible name includes the customer, such as "Review files for Noah Tesfaye".
 - In tabs, arrow keys move focus and Enter or Space opens the tab.
 - `shadcn/tailwind.css` defines its own utilities, including `shimmer`. Check it before naming a custom utility, because two with the same name merge.
+
+## Staff workspace
+
+Pages inside `src/app/staff` get the sidebar, top bar and side panels from the layout. A new page starts with `PageHeader`.
+
+- Add a menu item in `features/staff-shell/navigation.js`. Do not add one before its screen exists.
+- Give every count a link to the list it counts, with `workHref({ view })`.
+- `WorkQueue` takes `base` for the filters that define a page. Staff can narrow the list but not remove those filters.
+- After saving, call `refresh()` so that lists and counts reload, and `notify()` to confirm.
+- Add display settings to `lib/preferences.js`, with a default and a validation rule. Never add customer data, names, search text or filters.
+
+Charts:
+
+- Charts are plain SVG and need no library. Yellow and pale blue are faint on white, so every series also has a visible label and number.
+- The trend works with the mouse, touch and arrow keys, and reads each day to screen readers. The ring is decorative for screen readers; the links beside it carry the numbers.
+- Label invented history as sample data.
+
+Motion in the staff workspace is short and only follows an action, such as opening a menu section. It stops with reduced motion.
 
 ## Welcome page
 
@@ -91,7 +119,7 @@ The animations in `src/components/motion` know nothing about the page and need n
 
 - Animate `transform` and `opacity` on whole elements, so that the browser does not repaint the artwork.
 - The artwork's shading uses fixed colours. This is the exception to the token rule and does not extend to interface elements.
-- Use these for customer-facing pages. Staff screens stay still and simple.
+- Use these for customer-facing pages only.
 
 ## Screen states
 
@@ -114,7 +142,8 @@ const { status, data, error, reload } = useRequest(
 | `success` | The data                                                     |
 
 - The second argument decides when to load again. Include the record's ID in it, so that one customer's data never shows under another.
-- To save, `await` the service in the event handler and catch `ServiceError`. Put `error.fields` beside the inputs and keep what the user typed.
+- For a list that staff are filtering, pass `{ keepPrevious: true }` so that the old rows stay until the new ones arrive.
+- To save, use `useSave`. It tracks the request and returns the error. Put `error.fields` beside the inputs and keep what the user typed.
 - Send the `version` you loaded. `stale_record` means someone else changed the record.
 - Use codes from `src/lib/constants.js` in logic and `src/lib/labels.js` for text.
 

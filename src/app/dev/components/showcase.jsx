@@ -76,6 +76,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
+import { ErrorNotice } from "@/components/shared/error-notice";
+import { Field } from "@/components/shared/field";
 import { LoadingDemo, SaveButtonDemo } from "./loading-demo";
 import { TableDemo } from "./table-demo";
 
@@ -363,6 +365,14 @@ export function Showcase() {
 
       <Section title="Form controls">
         <SampleForm />
+        <Field
+          label="Field wrapper"
+          hint="Connects a label, hint and error to one control."
+          error="This is how an error looks."
+          className="mt-6 max-w-sm"
+        >
+          {(control) => <Input {...control} defaultValue="Sample" />}
+        </Field>
         <div className="grid gap-5 rounded-xl border bg-card p-6 sm:grid-cols-2">
           <div className="grid gap-2">
             <Label htmlFor="disabled-input">Disabled input</Label>
@@ -420,6 +430,7 @@ export function Showcase() {
             <AlertTitle>Error</AlertTitle>
             <AlertDescription>The record could not be loaded.</AlertDescription>
           </Alert>
+          <ErrorNotice error={{ code: "server_error" }} onRetry={() => {}} />
         </div>
       </Section>
 

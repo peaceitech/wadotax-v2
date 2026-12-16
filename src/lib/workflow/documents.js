@@ -13,6 +13,7 @@ const documents = {
   sales_expense_records: "Sales and expense records",
   cra_notice: "CRA notice",
   supporting_records: "Supporting records",
+  form_request: "Form or request details",
 };
 
 const required = {
@@ -21,6 +22,7 @@ const required = {
   gst_hst: ["sales_summary", "purchase_records"],
   bookkeeping: ["bank_statements", "sales_expense_records"],
   cra_letter: ["cra_notice", "supporting_records"],
+  form: ["form_request", "supporting_records"],
 };
 
 // The checklist follows the intake answers, so it changes as they change.

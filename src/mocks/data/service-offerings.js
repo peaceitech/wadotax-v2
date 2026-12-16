@@ -1,7 +1,8 @@
 // Sample fees before tax. The owner has not approved them for customers.
+// null means that no sample fee has been proposed.
 const fee = (service, amountCents) => ({
   service,
-  fee: { amountCents, currency: "CAD" },
+  fee: amountCents && { amountCents, currency: "CAD" },
 });
 
 export const serviceOfferings = [
@@ -10,4 +11,5 @@ export const serviceOfferings = [
   fee("gst_hst", 8000),
   fee("bookkeeping", 15000),
   fee("cra_letter", 7500),
+  fee("form", null),
 ];

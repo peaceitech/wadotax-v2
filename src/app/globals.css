@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* There is no dark theme. This stops `dark:` utilities following the OS. */
+/* Dark mode is the .dark class, never the OS setting. Only /staff sets it. */
 @custom-variant dark (&:is(.dark *));
 
 /*
@@ -58,7 +58,75 @@
   --review: #5c468c;
   --review-surface: #eee9ff;
 
+  /* Quiet fills, the backdrop behind panels, and the skeleton highlight */
+  --soft: #f6f8fc;
+  --hover: #eef3fb;
+  --overlay: color-mix(in srgb, var(--brand-navy) 40%, transparent);
+  --sheen: color-mix(in srgb, var(--brand-white) 75%, transparent);
+
+  /* The navy staff sidebar, the same in both themes */
+  --sidebar: var(--brand-navy);
+  --sidebar-glow: #102548;
+  --sidebar-active: #263e62;
+  --sidebar-branch: #4b6081;
+  --sidebar-text: #d0dcee;
+  --sidebar-muted: #a3b7d3;
+  --brand-navy-light: #1d4074;
+
+  /* Charts. Always with a visible label or number: yellow is under 3:1. */
+  --chart-line: #214779;
+  --chart-compare: #e6ae0c;
+  --chart-1: #173864;
+  --chart-2: var(--brand-yellow);
+  --chart-3: #88a9df;
+  --metric-active: #3461ab;
+  --metric-inquiries: #138875;
+  --metric-review: #7452b9;
+  --metric-urgent: #c93c4a;
+
   --radius: 0.625rem;
+}
+
+/* Staff dark theme. Every token not listed here is the same in both themes. */
+.dark {
+  color-scheme: dark;
+  --surface: #08162e;
+  --background: #122542;
+  --foreground: #f2f6ff;
+  --card: #122542;
+  --card-foreground: #f2f6ff;
+  --popover: #122542;
+  --popover-foreground: #f2f6ff;
+  --secondary: #213958;
+  --secondary-foreground: #f2f6ff;
+  --muted: #213958;
+  --muted-foreground: #becee6;
+  --accent: #213958;
+  --accent-foreground: #f2f6ff;
+  --border: #293f5f;
+  --input: #6d86ab;
+  --ring: #8cb4f5;
+  --destructive: #ff909c;
+  --success: #8de8cd;
+  --success-surface: #103f40;
+  --warning: #ffda8a;
+  --warning-surface: #493b23;
+  --info: #cce0ff;
+  --info-surface: #29436c;
+  --review: #d7c6ff;
+  --review-surface: #342f63;
+  --soft: #182e50;
+  --hover: #213958;
+  --overlay: rgb(2 8 20 / 62%);
+  --sheen: rgb(255 255 255 / 9%);
+  --chart-line: #95bdff;
+  --chart-compare: #ffcf42;
+  --chart-1: #5b85c6;
+  --chart-3: #8fdaec;
+  --metric-active: #8cb9ff;
+  --metric-inquiries: #49d2b6;
+  --metric-review: #c4a2fe;
+  --metric-urgent: #ff8c94;
 }
 
 @theme inline {
@@ -102,6 +170,9 @@
   --color-info-surface: var(--info-surface);
   --color-review: var(--review);
   --color-review-surface: var(--review-surface);
+  --color-soft: var(--soft);
+  --color-hover: var(--hover);
+  --color-overlay: var(--overlay);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -121,7 +192,7 @@
   background-image: linear-gradient(
     100deg,
     transparent 30%,
-    color-mix(in srgb, var(--brand-white) 75%, transparent) 50%,
+    var(--sheen) 50%,
     transparent 70%
   );
   background-size: 250% 100%;

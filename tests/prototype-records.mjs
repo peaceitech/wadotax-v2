@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const settings = (globalThis.__WADOTAX_MOCK__ = { latency: 0, failures: {} });
-const services = await import("../src/services/index.js");
+const services = await import("../src/services/prototype.js");
 const { createBlankCase, loadCase, loadQueue, previewCase, saveCase } =
   await import("../src/features/staff-prototype/case-records.js");
 
@@ -79,7 +79,7 @@ test("a retry after a failure does not create a second customer", async () => {
   }
   settings.failures = {};
   const saved = await saveCase(records, draft, keep);
-  assert.equal(saved.reference, "WT-1043");
+  assert.equal(saved.customer.reference, "WT-1043");
   const search = { search: "Fictional Person" };
   assert.equal((await services.customers.list(search)).totalCount, 1);
   assert.equal((await services.engagements.list(search)).totalCount, 1);

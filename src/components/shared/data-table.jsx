@@ -16,7 +16,8 @@ const defaultRowId = (row) => row.id;
  * A table from 768px, and a list of cards below it. Only one of the two is
  * displayed, so assistive technology never meets the records twice.
  *
- * columns: [{ id, header, cell(row), align?: "end", skeleton?: node }]
+ * columns: [{ id, header, cell(row), align?: "end", skeleton?: node,
+ *   className?, sorted?: "ascending" | "descending" | "none" }]
  * renderCard(row): the contents of one mobile card
  * empty: shown when there are no rows
  */
@@ -35,7 +36,8 @@ export function DataTable({
   if (!loading && rows.length === 0) return empty;
 
   const placeholders = Array.from({ length: loadingRows }, (_, index) => index);
-  const alignment = (column) => column.align === "end" && "text-right";
+  const alignment = (column) =>
+    cn(column.align === "end" && "text-right", column.className);
 
   const content = (
     <>
@@ -47,6 +49,7 @@ export function DataTable({
                 <TableHead
                   key={column.id}
                   scope="col"
+                  aria-sort={column.sorted}
                   className={cn(alignment(column))}
                 >
                   {column.header}
@@ -59,7 +62,7 @@ export function DataTable({
               ? placeholders.map((index) => (
                   <TableRow key={index} className="hover:bg-transparent">
                     {columns.map((column) => (
-                      <TableCell key={column.id}>
+                      <TableCell key={column.id} className={column.className}>
                         {column.skeleton ?? (
                           <Skeleton
                             className={cn(

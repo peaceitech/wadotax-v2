@@ -1,4 +1,4 @@
-import * as services from "../../services/index.js";
+import * as services from "../../services/prototype.js";
 import { getRequiredDocuments } from "../../lib/workflow/documents.js";
 import { getIntakeQuestions } from "../../lib/workflow/intake.js";
 import { getEngagementStatus } from "../../lib/workflow/status.js";
@@ -65,7 +65,7 @@ export async function loadQueue(signal) {
     items: queue.items.map((item) => ({
       id: item.id,
       customerId: item.customerId,
-      reference: item.reference,
+      reference: item.customer.reference,
       name: item.customer.displayName,
       accessMode: item.customer.accessMode,
       verified: item.customer.identityVerified,
@@ -162,6 +162,7 @@ export async function saveCase(records, draft, keep = () => {}) {
     store({
       customer: await services.customers.create({
         ...customerOf(draft),
+        type: draft.service === "corporate_t2" ? "corporation" : "individual",
         preferredChannel: draft.channel,
       }),
     });

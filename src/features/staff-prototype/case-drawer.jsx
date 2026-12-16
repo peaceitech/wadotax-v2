@@ -8,7 +8,6 @@ import {
   craAuthorizations,
   languages,
   requirementStatuses,
-  serviceTypes,
 } from "@/lib/constants";
 import {
   accessModeLabels,
@@ -74,7 +73,7 @@ function Tick({ label, checked, onChange }) {
   );
 }
 
-function Profile({ draft, change, changeService, isNew }) {
+function Profile({ draft, offerings, change, changeService, isNew }) {
   const set = (key) => (value) => change({ [key]: value });
   return (
     <>
@@ -108,7 +107,7 @@ function Profile({ draft, change, changeService, isNew }) {
           value={draft.service}
           onChange={(event) => changeService(event.target.value)}
         >
-          {serviceTypes.map((service) => (
+          {offerings.map(({ service }) => (
             <option key={service} value={service}>
               {serviceLabels[service]}
             </option>
@@ -350,6 +349,7 @@ export function CaseDrawer({
         {draft && tab === 0 && (
           <Profile
             draft={draft}
+            offerings={offerings}
             change={change}
             changeService={changeService}
             isNew={!item}

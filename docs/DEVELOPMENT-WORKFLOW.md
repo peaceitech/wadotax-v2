@@ -9,7 +9,12 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. The customer welcome page is at http://localhost:3000/welcome and the component showcase at http://localhost:3000/dev/components.
+| Address                               | Screen                               |
+| ------------------------------------- | ------------------------------------ |
+| http://localhost:3000/staff/dashboard | Staff workspace                      |
+| http://localhost:3000/welcome         | Customer welcome page                |
+| http://localhost:3000                 | Original staff prototype             |
+| http://localhost:3000/dev/components  | Component showcase, development only |
 
 Before the first browser test run, install the test browser with `npx playwright install chromium`.
 

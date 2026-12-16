@@ -14,10 +14,11 @@ const isEmpty = (data) => Array.isArray(data?.items) && data.items.length === 0;
  * status: "loading", "success", "empty" (a list without records) or "error".
  * Data stays available during reload(), so lists do not flash. It is cleared
  * when the key changes, so one customer's data never shows under another.
- * Include the record's ID in the key.
+ * Include the record's ID in the key. For a list that staff are filtering, pass
+ * { keepPrevious: true } to keep showing the old rows until the new ones come.
  * A response that arrives after a newer request is ignored.
  */
-export function useRequest(load, key = "") {
+export function useRequest(load, key = "", { keepPrevious = false } = {}) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState({ id: null, key: null });
   const id = `${key}#${attempt}`;
@@ -32,7 +33,8 @@ export function useRequest(load, key = "") {
     const settle = (values) => {
       if (!controller.signal.aborted)
         setResult((previous) => ({
-          data: previous.key === key ? previous.data : undefined,
+          data:
+            keepPrevious || previous.key === key ? previous.data : undefined,
           ...values,
           id,
           key,
@@ -45,7 +47,7 @@ export function useRequest(load, key = "") {
       },
     );
     return () => controller.abort();
-  }, [id, key]);
+  }, [id, key, keepPrevious]);
 
   const status =
     result.id !== id
@@ -58,7 +60,7 @@ export function useRequest(load, key = "") {
 
   return {
     status,
-    data: result.key === key ? result.data : undefined,
+    data: keepPrevious || result.key === key ? result.data : undefined,
     error: status === "error" ? result.error : null,
     reload: () => setAttempt((current) => current + 1),
   };

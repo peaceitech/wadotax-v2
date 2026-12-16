@@ -32,7 +32,7 @@ import {
   serviceLabels,
   staffRoleLabels,
 } from "@/lib/labels";
-import { resetFictionalData } from "@/services";
+import { resetFictionalData } from "@/services/prototype";
 import { CaseDrawer } from "./case-drawer";
 import { loadQueue } from "./case-records";
 import { StatusPill } from "./status-pill";

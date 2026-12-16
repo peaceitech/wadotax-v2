@@ -6,9 +6,9 @@ Update this file after each completed milestone. Keep the current state accurate
 
 ## Current state
 
-The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. There are two product screens: the customer welcome page at `/welcome`, and the single-page staff prototype at `/` with in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
+The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. The product screens are the staff workspace at `/staff/dashboard`, the customer welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
 
-Checked on 2026-12-16 with Node.js 26.13.1: 29 of 29 unit and integration tests, 101 of 101 applicable browser tests (7 more are skipped where they do not apply to the device), formatting and the production build pass. ESLint reports no errors or warnings.
+Checked on 2026-12-16 with Node.js 26.13.1: 52 of 52 unit and integration tests, 191 of 191 applicable browser tests in Chromium (13 more are skipped where they do not apply to the device), formatting and the production build pass. ESLint reports no errors or warnings.
 
 ### Foundation
 
@@ -30,6 +30,31 @@ Checked on 2026-12-16 with Node.js 26.13.1: 29 of 29 unit and integration tests,
 - The staff prototype now runs on these services, with the same appearance
 
 See [ARCHITECTURE.md](ARCHITECTURE.md#services-and-providers).
+
+### Staff workspace
+
+Built to the approved Dashboard V3 design, at desktop, tablet and mobile sizes:
+
+- Shell: navy sidebar with one open section at a time, icon-only mode, drawer on small screens, customer search with Ctrl+K, priority alerts, and light and dark themes
+- Dashboard: four summary cards, trend over 7, 14 or 30 days, work by service, work by access mode, and the work queue. Every number opens the list it counts
+- Customize: reorder cards and sections by dragging, touch, buttons or keyboard, and hide charts. The layout is saved in the browser
+- Work lists at `/staff/work`: search, sorting, filters, pages, and All work, My tasks and Due today. Urgent work comes first, then the earliest deadline
+- Customer directory at `/staff/customers`, a customer summary, and an engagement panel for owner, deadline, priority and simple progress steps
+- Start service: choose or add a customer, with a duplicate warning and the confirmed engagement rules
+- Profile: photo, display name, work phone, appearance, list length and alert indicator. Email and role are read-only
+
+Limits: the signed-in person and role are a demonstration, the trend history is invented, and everything except display preferences resets on refresh.
+
+These need a later module and are not in the menu, so that no menu item leads nowhere:
+
+| Destination                                    | Module it waits for                 |
+| ---------------------------------------------- | ----------------------------------- |
+| Full customer record                           | Customer 360                        |
+| Engagement page with intake, files and notes   | Dynamic intake, document management |
+| Full registration with contact details         | Customer registration               |
+| Message centre and real notifications          | Communications                      |
+| Task list separate from engagements            | Tasks and follow-ups                |
+| Appointments, invoices, reports and user admin | The modules of those names          |
 
 ### Welcome page
 
@@ -59,33 +84,34 @@ The approved customer landing page, in English and French, with no backend behin
 
 ## Module status
 
-| Module                | Status                               |
-| --------------------- | ------------------------------------ |
-| Dashboard             | Prototype (work queue counts)        |
-| Dynamic intake        | Prototype                            |
-| Service engagements   | Prototype                            |
-| Document management   | Prototype (checklist only)           |
-| Invoices and payments | Prototype (sample invoice)           |
-| CRA authorization     | Prototype (one status field)         |
-| Customer registration | Prototype (name and contact channel) |
-| Customer 360          | Not started                          |
-| Family relationships  | Not started                          |
-| Corporate management  | Not started                          |
-| Appointments          | Not started                          |
-| Tasks and follow-ups  | Not started                          |
-| Support tickets       | Not started                          |
-| Communications        | Not started                          |
-| Bookkeeping           | Not started (service type only)      |
-| Loyalty and referrals | Not started                          |
-| Reports               | Not started                          |
-| User administration   | Not started                          |
-| Customer portal       | Welcome page only                    |
-| Guest access          | Welcome page only                    |
+| Module                | Status                              |
+| --------------------- | ----------------------------------- |
+| Dashboard             | Built on fictional data             |
+| Dynamic intake        | Prototype                           |
+| Service engagements   | Started (work lists and side panel) |
+| Document management   | Prototype (checklist only)          |
+| Invoices and payments | Prototype (sample invoice)          |
+| CRA authorization     | Prototype (one status field)        |
+| Customer registration | Started (basic details only)        |
+| Customer 360          | Started (summary panel only)        |
+| Family relationships  | Not started                         |
+| Corporate management  | Not started                         |
+| Appointments          | Not started                         |
+| Tasks and follow-ups  | Started (filtered engagement lists) |
+| Support tickets       | Not started                         |
+| Communications        | Not started                         |
+| Bookkeeping           | Not started (service type only)     |
+| Loyalty and referrals | Not started                         |
+| Reports               | Not started                         |
+| User administration   | Not started                         |
+| Customer portal       | Welcome page only                   |
+| Guest access          | Welcome page only                   |
 
 ## Next step
 
-1. Build the staff application shell: sidebar, top bar and page header, using the approved logo.
-2. Rebuild the staff-assisted path as separate routes: customer search and registration, engagement, intake, documents.
+1. Step 8: customer directory and Customer 360.
+2. Build the engagement page, with intake, documents and notes, and then full customer registration and Customer 360.
+3. Agree the open contract questions with Developer 1.
 
 ## Confirmed decisions
 
@@ -100,26 +126,35 @@ Confirmed by the owner on 2026-12-16:
 - The office address is written "Suite 300". The website footer still says "Unit 300"
 - The `WadoTax_Welcome` design as the visual direction for the customer landing page
 - Reuse of the website's two logos and browser icons
+- WadoTax Dashboard V3 as the visual reference for the staff workspace
+- One original T1 per customer and tax year. Self-employment and rideshare belong in that T1
+- A T2 belongs to a corporation and its fiscal period
+- GST/HST and bookkeeping belong to a reporting or service period
+- A customer may have several CRA letters and forms
+- Sample prices and intake requirements stay provisional
+- `package.json` is not changed to `"type": "module"` for now
 
 ## Open decisions
 
-| #   | Decision                                                                   | Recommendation                            | Who          |
-| --- | -------------------------------------------------------------------------- | ----------------------------------------- | ------------ |
-| 2   | Keep the prototype during the rebuild                                      | Keep as a reference, remove once replaced | Owner        |
-| 5   | Which languages follow English, and when                                   | French first                              | Owner        |
-| 6   | Staff roles and their permissions                                          | Start from the four prototype roles       | Owner, Dev 1 |
-| 7   | Module phases in [ARCHITECTURE.md](ARCHITECTURE.md#business-modules)       | Accept as listed                          | Owner        |
-| 8   | Where the API runs, and the sign-in method                                 | Developer 1 to propose                    | Dev 1        |
-| 9   | Fees, intake questions and document lists, which are samples for now       | Owner review before customer use          | Owner        |
-| 10  | Build with webpack or Turbopack. `dev` and `build` use different bundlers  | Use one for both                          | Dev 1        |
-| 11  | Wording of the French welcome page                                         | Review by a French speaker                | Owner        |
-| 13  | Public address of the welcome page, and whether `/` should open it         | Decide with sign-in                       | Owner, Dev 1 |
-| 14  | Reuse terms for the source the welcome illustration was adapted from       | Confirm before public launch              | Owner        |
-| 15  | Assumptions in the mock server, listed in API-CONTRACT.md                  | Review together before API work           | Dev 1        |
-| 16  | May two engagements share a customer, service and year?                    | Allow, with a warning                     | Owner        |
-| 17  | Add `"type": "module"` to `package.json` to remove a harmless test warning | Add it                                    | Dev 1        |
+| #   | Decision                                                                  | Recommendation                            | Who          |
+| --- | ------------------------------------------------------------------------- | ----------------------------------------- | ------------ |
+| 2   | Keep the prototype during the rebuild                                     | Keep as a reference, remove once replaced | Owner        |
+| 5   | Which languages follow English, and when                                  | French first                              | Owner        |
+| 6   | Staff roles and their permissions                                         | Start from the four prototype roles       | Owner, Dev 1 |
+| 7   | Module phases in [ARCHITECTURE.md](ARCHITECTURE.md#business-modules)      | Accept as listed                          | Owner        |
+| 8   | Where the API runs, and the sign-in method                                | Developer 1 to propose                    | Dev 1        |
+| 9   | Fees, intake questions and document lists, which are samples for now      | Owner review before customer use          | Owner        |
+| 10  | Build with webpack or Turbopack. `dev` and `build` use different bundlers | Use one for both                          | Dev 1        |
+| 11  | Wording of the French welcome page                                        | Review by a French speaker                | Owner        |
+| 13  | Public address of the welcome page, and whether `/` should open it        | Decide with sign-in                       | Owner, Dev 1 |
+| 14  | Reuse terms for the source the welcome illustration was adapted from      | Confirm before public launch              | Owner        |
+| 15  | Assumptions in the mock server, listed in API-CONTRACT.md                 | Review together before API work           | Dev 1        |
+| 18  | How to record an adjustment to a T1 that was already filed                | A linked engagement of its own type       | Owner, Dev 1 |
+| 19  | Who may start, reassign or mark work urgent                               | Decide with staff permissions             | Owner, Dev 1 |
+| 20  | Statuses for preparation, approval and filing                             | See question 5 in API-CONTRACT.md         | Owner, Dev 1 |
+| 21  | Whether the staff workspace replaces the prototype at `/`                 | After the engagement page exists          | Owner        |
 
-The README cites a project blueprint (pages 5 and 14–15) that is not in this repository. Intake questions and roles should be checked against it.
+The project blueprint is confidential and is kept in `docs/reference/`, which Git ignores. Sample intake questions still need an owner review against it.
 
 ## Milestone log
 
@@ -132,3 +167,4 @@ The README cites a project blueprint (pages 5 and 14–15) that is not in this r
 | 2026-12-16 | Step 5.2: customer welcome page                                         |
 | 2026-12-16 | Step 5.3: language preference saved and frontend work committed locally |
 | 2026-12-16 | Step 6: frontend data and service layer                                 |
+| 2026-12-16 | Step 7: staff workspace and dashboard                                   |

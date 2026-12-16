@@ -28,14 +28,74 @@ export const serviceLabels = {
   gst_hst: "GST/HST",
   bookkeeping: "Bookkeeping",
   cra_letter: "CRA letter",
+  form: "Forms",
 };
 
+export const customerTypeLabels = {
+  individual: "Individual",
+  corporation: "Corporation",
+};
+
+export const priorityLabels = { normal: "Normal", urgent: "Urgent" };
+
 export const engagementStatusLabels = {
+  inquiry: "New inquiry",
   intake: "Intake",
   follow_up: "Follow-up",
   missing_documents: "Missing files",
   review: "Review",
   ready: "Ready",
+  in_progress: "In progress",
+  awaiting_reply: "Awaiting reply",
+};
+
+// In a list of work, "Review" alone does not say what to review.
+export const workStatusLabels = {
+  ...engagementStatusLabels,
+  review: "File review",
+};
+
+export const workViewLabels = {
+  all: "All work",
+  active: "Active engagements",
+  inquiries: "New inquiries",
+  review: "Files to review",
+  urgent: "Urgent cases",
+  my_tasks: "My tasks",
+  due_today: "Due today",
+  follow_ups: "Follow-ups",
+  alerts: "Priority alerts",
+};
+
+export const dueWindowLabels = {
+  overdue: "Overdue",
+  today: "Today",
+  tomorrow: "Tomorrow",
+  later: "Later",
+};
+
+// The next action, and what staff should check first. See getNextAction().
+export const nextActionLabels = {
+  review_notice: "Review notice",
+  inquiry: "Review inquiry",
+  intake: "Continue intake",
+  follow_up: "Resolve answers",
+  missing_documents: "Follow up",
+  review: "Review files",
+  ready: "Start preparation",
+  in_progress: "Open case",
+  awaiting_reply: "Check status",
+};
+export const nextActionHelp = {
+  review_notice: "Confirm the notice deadline, then assign a preparer.",
+  inquiry: "Confirm the requested service and arrange the next step.",
+  intake: "Verify the customer’s identity before confirming intake details.",
+  follow_up: "Resolve the open answers or the hold before continuing.",
+  missing_documents: "Review the checklist and agree on a follow-up time.",
+  review: "Check the source and confirm the document belongs to this case.",
+  ready: "Confirm the preparer and the next review date.",
+  in_progress: "Review the case with the assigned preparer.",
+  awaiting_reply: "Review the last contact before following up.",
 };
 
 export const craAuthorizationLabels = {
