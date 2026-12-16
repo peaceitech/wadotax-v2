@@ -3,6 +3,7 @@
 This is a separate frontend prototype. Use fictitious records only. The public site and V1 are untouched. No API, login, secure storage, real uploads, payment or filing is connected. Changes last until refresh. Role preview only changes the display. The server must enforce every permission.
 
 ## Run locally
+
 Use the team's Node.js 26 and npm. The build here was tested using Node 24.24.0. In the extracted folder run:
 
     npm ci
@@ -12,9 +13,11 @@ Use the team's Node.js 26 and npm. The build here was tested using Node 24.24.0.
 Open http://localhost:3000. For a production-style local test run npm run build then npm start.
 
 ## First walkthrough
+
 Open Selam Bekele. Simulate an identity check with the checkbox. Click Next. Set self-employment and vehicle use to Yes. The Documents tab will add two items. Change the service route under Profile without replacing the case. Save and reopen it. Preview another role in the sidebar. Only admin sees the sample invoice. Refresh resets the fixtures.
 
 ## Share with Developer 1
+
 For a new repository use this folder as the starter on a feature branch. For an existing app merge the components and styles deliberately. Preserve its existing layout, workflows and package lock. Agree dependency changes with Developer 1. Do not copy into the production marketing site.
 
 - Developer 2 owns src/components/Workspace.jsx, UI styles, labels, fixtures and display tests. The layout uses bundled Lexend and a temporary text wordmark. Substitute the existing public/brand/wadotax-logo.svg from your local website project after checking the background. Buttons currently use Base UI. Adopt the shared shadcn/ui wrapper when the team configures it.

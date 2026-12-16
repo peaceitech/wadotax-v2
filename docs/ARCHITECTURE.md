@@ -4,24 +4,26 @@ Status: the target structure below is **proposed**. What exists today is in [PRO
 
 ## Ownership
 
-| Area                                                   | Owner       |
-| ------------------------------------------------------ | ----------- |
-| Frontend, customer experience, admin portal, UI components | Developer 2 |
-| Backend APIs and Azure SQL Database                    | Developer 1 |
-| Authentication and authorization                       | Developer 1 |
-| Business logic and automation                          | Developer 1 |
-| External integrations and cloud infrastructure         | Developer 1 |
-| API contracts, shared dependencies, root config        | Agreed together |
+| Area                                                       | Owner           |
+| ---------------------------------------------------------- | --------------- |
+| Frontend, customer experience, admin portal, UI components | Developer 2     |
+| Backend APIs and Azure SQL Database                        | Developer 1     |
+| Authentication and authorization                           | Developer 1     |
+| Business logic and automation                              | Developer 1     |
+| External integrations and cloud infrastructure             | Developer 1     |
+| API contracts, shared dependencies, root config            | Agreed together |
 
 The frontend may calculate values for display, such as a checklist preview. The server's result is always authoritative.
 
+Azure SQL is the primary operational database. Only Developer 1's backend connects to it; the frontend never does.
+
 ## Access modes
 
-| Mode           | Who uses the screen                       | Entry point                 |
-| -------------- | ----------------------------------------- | --------------------------- |
-| Staff-assisted | Staff, on behalf of 65–70% of customers   | Staff workspace             |
-| Guest          | Customer, without an account              | Secure temporary link       |
-| Registered     | Customer, with an account                 | Full customer portal        |
+| Mode           | Who uses the screen                     | Entry point           |
+| -------------- | --------------------------------------- | --------------------- |
+| Staff-assisted | Staff, on behalf of 65–70% of customers | Staff workspace       |
+| Guest          | Customer, without an account            | Secure temporary link |
+| Registered     | Customer, with an account               | Full customer portal  |
 
 All three work on the same customer and engagement records through the same workflow. The mode changes the screens, permitted actions and wording. It does not change the record, its ID, its status rules or its required documents. Changing a customer's mode must not create a new case.
 
@@ -43,28 +45,28 @@ Customer and engagement IDs are separate. The prototype merges them into one cas
 
 Phases are a recommendation based on the staff-first rule. The owner has not confirmed them.
 
-| Module                   | Staff | Guest   | Portal | Phase |
-| ------------------------ | ----- | ------- | ------ | ----- |
-| Dashboard                | Yes   |         | Yes    | 1     |
-| Customer 360             | Yes   |         |        | 1     |
-| Customer registration    | Yes   |         | Yes    | 1     |
-| Dynamic intake           | Yes   | Yes     | Yes    | 1     |
-| Service engagements      | Yes   | Limited | Yes    | 1     |
-| Document management      | Yes   | Limited | Yes    | 1     |
-| Tasks and follow-ups     | Yes   |         |        | 1     |
-| Family relationships     | Yes   |         | View   | 2     |
-| Corporate management     | Yes   |         | View   | 2     |
-| CRA authorization        | Yes   | Limited | Yes    | 2     |
-| Appointments             | Yes   | Limited | Yes    | 2     |
-| Communications           | Yes   |         | Yes    | 2     |
-| Invoices and payments    | Yes   | Limited | Yes    | 2     |
-| Guest access             | Manage | Yes    |        | 3     |
-| Customer portal          | Manage |        | Yes    | 3     |
-| Support tickets          | Yes   |         | Yes    | 3     |
-| Bookkeeping              | Yes   |         | View   | 4     |
-| Loyalty and referrals    | Yes   |         | Yes    | 4     |
-| Reports                  | Yes   |         |        | 4     |
-| User administration      | Admin |         |        | 4     |
+| Module                | Staff  | Guest   | Portal | Phase |
+| --------------------- | ------ | ------- | ------ | ----- |
+| Dashboard             | Yes    |         | Yes    | 1     |
+| Customer 360          | Yes    |         |        | 1     |
+| Customer registration | Yes    |         | Yes    | 1     |
+| Dynamic intake        | Yes    | Yes     | Yes    | 1     |
+| Service engagements   | Yes    | Limited | Yes    | 1     |
+| Document management   | Yes    | Limited | Yes    | 1     |
+| Tasks and follow-ups  | Yes    |         |        | 1     |
+| Family relationships  | Yes    |         | View   | 2     |
+| Corporate management  | Yes    |         | View   | 2     |
+| CRA authorization     | Yes    | Limited | Yes    | 2     |
+| Appointments          | Yes    | Limited | Yes    | 2     |
+| Communications        | Yes    |         | Yes    | 2     |
+| Invoices and payments | Yes    | Limited | Yes    | 2     |
+| Guest access          | Manage | Yes     |        | 3     |
+| Customer portal       | Manage |         | Yes    | 3     |
+| Support tickets       | Yes    |         | Yes    | 3     |
+| Bookkeeping           | Yes    |         | View   | 4     |
+| Loyalty and referrals | Yes    |         | Yes    | 4     |
+| Reports               | Yes    |         |        | 4     |
+| User administration   | Admin  |         |        | 4     |
 
 "Limited" means only the items a specific guest link permits.
 
@@ -81,9 +83,12 @@ src/
       customers/[customerId]/page.js
       engagements/[engagementId]/page.js
     (portal)/portal/      Registered customers; portal layout
+    welcome/page.js       Customer landing page, for all access modes
+    dev/components/       Component showcase, development only
     (guest)/guest/        Guest links; minimal layout
   components/
     ui/                   shadcn/ui components
+    motion/               Reusable animated artwork
     layout/               Sidebar, top bar, page header
     shared/               Status badge, data table, empty state, form fields
   features/               One folder per module
@@ -125,6 +130,6 @@ Checked against the documentation bundled with Next.js 16.5.2. Recheck after an 
 
 - Anything passed to a Client Component is visible in the browser. Pass only the fields the screen displays, never a complete customer record or list.
 - Keep secrets on the server. Variables prefixed `NEXT_PUBLIC_` are public.
-- Do not store customer data or tokens in `localStorage` or `sessionStorage`.
+- Do not store customer data or tokens in `localStorage` or `sessionStorage`. The language choice is the only value stored there.
 - Do not put personal information in URLs, page titles, analytics or logs.
 - The prototype's role selector is a display preview and provides no protection.

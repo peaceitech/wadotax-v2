@@ -37,18 +37,18 @@ The server searches, filters and paginates. The browser never receives the full 
 }
 ```
 
-| Status | Meaning                | Frontend behaviour                             |
-| ------ | ---------------------- | ---------------------------------------------- |
-| 400    | Malformed request      | General error                                  |
-| 401    | Not signed in          | Go to sign-in                                  |
-| 403    | Not permitted          | No-permission message                          |
-| 404    | Not found or not visible | Not-found message                            |
-| 409    | Duplicate or invalid status change | Explain and reload                 |
-| 410    | Guest link expired or revoked | Explain how to get a new link           |
-| 412    | Record changed since it was loaded | Keep input and offer to reload     |
-| 422    | Validation failed      | Show errors on the fields                      |
-| 429    | Too many requests      | Ask the user to wait                           |
-| 5xx    | Server failure         | Error with retry                               |
+| Status | Meaning                            | Frontend behaviour             |
+| ------ | ---------------------------------- | ------------------------------ |
+| 400    | Malformed request                  | General error                  |
+| 401    | Not signed in                      | Go to sign-in                  |
+| 403    | Not permitted                      | No-permission message          |
+| 404    | Not found or not visible           | Not-found message              |
+| 409    | Duplicate or invalid status change | Explain and reload             |
+| 410    | Guest link expired or revoked      | Explain how to get a new link  |
+| 412    | Record changed since it was loaded | Keep input and offer to reload |
+| 422    | Validation failed                  | Show errors on the fields      |
+| 429    | Too many requests                  | Ask the user to wait           |
+| 5xx    | Server failure                     | Error with retry               |
 
 Error messages must not contain personal information.
 
@@ -146,27 +146,27 @@ The rules are checked in that order, and review takes priority over missing docu
 
 ## Phase 1 endpoints (Proposed)
 
-| Method and path                                | Purpose                                   |
-| ---------------------------------------------- | ----------------------------------------- |
-| `GET /me`                                      | Current user and permissions              |
-| `GET /dashboard/summary`                       | Counts by status and tasks due            |
-| `GET /customers`                               | Search customers                          |
-| `POST /customers`                              | Register a customer                       |
-| `GET /customers/{id}`                          | Customer 360 summary                      |
-| `PATCH /customers/{id}`                        | Update a customer or their access mode    |
-| `POST /customers/duplicate-check`              | Find possible duplicates before creating  |
-| `GET /engagements`                             | Work queue                                |
-| `POST /engagements`                            | Open an engagement                        |
-| `GET /engagements/{id}`                        | Engagement details                        |
-| `PATCH /engagements/{id}`                      | Assignment or staff hold                  |
-| `GET /engagements/{id}/intake`                 | Question definitions and saved answers    |
-| `PUT /engagements/{id}/intake/draft`           | Save incomplete answers                   |
-| `POST /engagements/{id}/intake/submit`         | Validate and confirm answers              |
-| `GET /engagements/{id}/document-requirements`  | Document checklist                        |
-| `PATCH /document-requirements/{id}`            | Accept or mark as not needed              |
-| `POST /document-requirements/{id}/uploads`     | Start a secure upload                     |
-| `GET /documents/{id}/download`                 | Short-lived, authorized access to a file  |
-| `GET /tasks`, `POST /tasks`, `PATCH /tasks/{id}` | Tasks and follow-ups                    |
+| Method and path                                  | Purpose                                  |
+| ------------------------------------------------ | ---------------------------------------- |
+| `GET /me`                                        | Current user and permissions             |
+| `GET /dashboard/summary`                         | Counts by status and tasks due           |
+| `GET /customers`                                 | Search customers                         |
+| `POST /customers`                                | Register a customer                      |
+| `GET /customers/{id}`                            | Customer 360 summary                     |
+| `PATCH /customers/{id}`                          | Update a customer or their access mode   |
+| `POST /customers/duplicate-check`                | Find possible duplicates before creating |
+| `GET /engagements`                               | Work queue                               |
+| `POST /engagements`                              | Open an engagement                       |
+| `GET /engagements/{id}`                          | Engagement details                       |
+| `PATCH /engagements/{id}`                        | Assignment or staff hold                 |
+| `GET /engagements/{id}/intake`                   | Question definitions and saved answers   |
+| `PUT /engagements/{id}/intake/draft`             | Save incomplete answers                  |
+| `POST /engagements/{id}/intake/submit`           | Validate and confirm answers             |
+| `GET /engagements/{id}/document-requirements`    | Document checklist                       |
+| `PATCH /document-requirements/{id}`              | Accept or mark as not needed             |
+| `POST /document-requirements/{id}/uploads`       | Start a secure upload                    |
+| `GET /documents/{id}/download`                   | Short-lived, authorized access to a file |
+| `GET /tasks`, `POST /tasks`, `PATCH /tasks/{id}` | Tasks and follow-ups                     |
 
 ### Intake definition
 
@@ -205,14 +205,29 @@ A file counts as `received` only after the server confirms it. Developer 1 decid
 
 ## Guest access (Proposed)
 
-| Method and path                    | Purpose                                       |
-| ---------------------------------- | --------------------------------------------- |
+| Method and path                      | Purpose                                     |
+| ------------------------------------ | ------------------------------------------- |
 | `POST /engagements/{id}/guest-links` | Staff create a link with scope and expiry   |
-| `DELETE /guest-links/{id}`         | Staff revoke a link                           |
-| `POST /guest/sessions`             | Exchange a link token for a limited session   |
-| `GET /guest/engagement`            | Only what the link permits                    |
+| `DELETE /guest-links/{id}`           | Staff revoke a link                         |
+| `POST /guest/sessions`               | Exchange a link token for a limited session |
+| `GET /guest/engagement`              | Only what the link permits                  |
 
 Requested safeguards: high-entropy tokens stored hashed, short expiry, revocation, a second verification step, rate limiting, an audit record, and removal of the token from the URL after the exchange. Guest screens reuse the intake and document shapes above.
+
+## Welcome page (Proposed)
+
+`/welcome` is public and makes no API calls. It reads no tokens and sends no customer data. Its settings are in `src/features/welcome/links.js`.
+
+| Action           | Now                                      | Needed from Developer 1                                             |
+| ---------------- | ---------------------------------------- | ------------------------------------------------------------------- |
+| Talk to our team | Phone, WhatsApp and directions           | Optional: an approved booking address for `bookingHref`             |
+| Send documents   | Asks the team for an upload link         | Guest links, as described above. Customers open them from a message |
+| Sign in          | Notice that sign-in is not yet available | The sign-in address for `signInHref`                                |
+| Check status     | Asks the team for a personal status link | A guest link whose scope is limited to viewing status               |
+
+- While a value is `null`, the page shows the behaviour in the "Now" column.
+- Use fixed, trusted addresses. Never take a redirect address from the URL.
+- Status must never be available from a name, email or reference number alone.
 
 ## Later modules
 
@@ -231,6 +246,7 @@ Contracts will be proposed before each module's screens are built: family relati
 
 ## Change log
 
-| Date       | Change                  | Agreed by Developer 1 |
-| ---------- | ----------------------- | --------------------- |
-| 2026-12-16 | First proposal drafted  | No                    |
+| Date       | Change                                | Agreed by Developer 1 |
+| ---------- | ------------------------------------- | --------------------- |
+| 2026-12-16 | First proposal drafted                | No                    |
+| 2026-12-16 | Welcome page integration points added | No                    |

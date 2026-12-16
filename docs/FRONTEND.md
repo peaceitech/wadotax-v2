@@ -4,37 +4,94 @@ Rules for UI work. See [ARCHITECTURE.md](ARCHITECTURE.md) for folder layout.
 
 ## Brand
 
-| Token          | Value     | Use                                             |
-| -------------- | --------- | ----------------------------------------------- |
-| `navy`         | `#0C1B38` | Text, sidebar, strong surfaces                  |
-| `yellow`       | `#FFCC00` | Main emphasis, always with navy text            |
-| `yellow-light` | `#FFD41D` | Hover on yellow                                 |
-| `gold`         | `#C4A630` | Decorative accents only                         |
-| `white`        | `#FFFFFF` | Cards and panels                                |
-| `surface`      | `#F4F6FB` | Page background                                 |
-| `surface-muted` | `#E9ECF5` | Secondary background, dividers                 |
+| Token           | Value     | Use                                  |
+| --------------- | --------- | ------------------------------------ |
+| `navy`          | `#0C1B38` | Text, sidebar, strong surfaces       |
+| `yellow`        | `#FFCC00` | Main emphasis, always with navy text |
+| `yellow-light`  | `#FFD41D` | Hover on yellow                      |
+| `gold`          | `#C4A630` | Decorative accents only              |
+| `white`         | `#FFFFFF` | Cards and panels                     |
+| `surface`       | `#F4F6FB` | Page background                      |
+| `surface-muted` | `#E9ECF5` | Secondary background, dividers       |
 
 - **Font:** Lexend only, self-hosted through `@fontsource-variable/lexend`. Its licence is in `Lexend-LICENSE.txt`.
 - Yellow and gold do not have enough contrast for text or essential icons on white. Use navy.
-- Define these once as CSS variables in `src/app/globals.css`, expose them with Tailwind's `@theme`, and map shadcn/ui semantic tokens to them. Components use the tokens, not hex values.
-- Extra colours are for status only: success, warning, error and information. Always pair a status colour with a text label.
-- The prototype uses a text wordmark. The website has `public/brand/wadotax-logo.svg`, which can be copied once the owner approves it. Copy from the website project, never edit it there.
+- These are defined once in `src/app/globals.css` and mapped to Tailwind and shadcn/ui tokens. Components use the tokens, not hex values.
+- Yellow is reserved for primary actions, through `bg-primary`. Checked boxes, default badges and links use navy.
+- Extra colours are for status only: `success`, `warning`, `info`, `review` and `destructive`. Always pair a status colour with a text label.
+- Logos are in `public/brand/`, copied unchanged from the website: `wadotax-logo.svg` for light backgrounds and `wadotax-logo-footer.svg` for navy. Do not redraw or recolour them. The prototype still uses a text wordmark.
 
 ## Styling
 
 Tailwind CSS v4 is configured in CSS; there is no `tailwind.config.js`.
 
-**Known conflict:** `src/app/globals.css` currently styles bare elements (`button`, `input`, `select`, `section`, `header`, `aside`, `main`, `dialog`, `small`, `em`) outside any cascade layer. Unlayered CSS overrides Tailwind utilities whatever their specificity, so shadcn/ui components and utility classes will render incorrectly on those elements. Before building new screens, scope the prototype rules to its `.shell` wrapper and its `dialog`, or remove them as it is replaced. Put any new global element styles in `@layer base`.
+Unlayered CSS overrides Tailwind utilities whatever their specificity. Put any global element style in `@layer base`, and prefer utilities or a component over global CSS.
+
+The prototype's styles live in `src/components/workspace.css`, scoped to `.shell` in the `components` layer, so they cannot affect other screens. Do not extend that file.
+
+Useful semantic tokens: `bg-surface` for the page, `bg-card` for panels, `bg-muted` for neutral fills, `text-muted-foreground` for supporting text.
 
 ## Components
 
-- Use shadcn/ui for buttons, inputs, dialogs, tabs, tables and menus. Configure it with `tsx: false`. The website uses the `base-nova` style on Base UI, which matches the `@base-ui/react` package already installed here.
+- Use the shadcn/ui components in `src/components/ui`. They use the `base-nova` style on Base UI, like the website. Compose with the `render` prop; Radix's `asChild` does not exist.
+- Review every component at `/dev/components` while `npm run dev` is running. The page returns 404 in production. Add new shared components to it.
+- The generated files were adapted for WadoTax: brand colours, 40px default controls (44px on touch), status variants and higher-contrast borders. Do not rerun `shadcn add` with `--overwrite` on them without restoring these changes.
+- `Alert` has `role="alert"` by default, which interrupts screen readers. Pass `role="note"` or `role="status"` for anything not urgent.
+- Give `Select` an `items` list so that it displays labels rather than stored codes.
 - Check `components/ui` and `components/shared` before creating a component.
 - Extract a shared component when a second real use appears.
 - Use Lucide React for icons. Icon-only buttons need an `aria-label`.
 - Name component files in kebab-case, such as `status-badge.jsx`, matching shadcn/ui. Export components in PascalCase.
 
 Shared components the first modules will need: app shell, page header, data table with a mobile layout, status badge, search and filter bar, form field wrappers, document checklist, activity timeline, confirm dialog, and empty, loading and error states.
+
+### Shared patterns
+
+| Need                  | Use                                                                                                                        |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Action in progress    | `<Button loading>`. It blocks clicks and submits and keeps focus. Change the label too, such as "Saving…"                  |
+| Status                | `<Badge dot variant="…">` with a text label                                                                                |
+| List of records       | `DataTable` in `components/shared`. A table from 768px and cards below it. Supply `columns`, `renderCard` and `empty`      |
+| Person or company     | `Identity`: initials, name and reference                                                                                   |
+| Search field          | `SearchInput`, with a required `label`                                                                                     |
+| No records or results | `EmptyState`, with a way forward such as "Clear filters"                                                                   |
+| Sections of a record  | `<TabsList variant="underline">` with Lucide icons. The default variant is for small switches                              |
+| Loading               | `DataTable loading`, `CardSkeleton` or `FormSkeleton`. Wrap custom skeletons in `LoadingRegion` so they are announced once |
+
+- Use one primary button per view.
+- Make the next action visible in each row. Its accessible name includes the customer, such as "Review files for Noah Tesfaye".
+- In tabs, arrow keys move focus and Enter or Space opens the tab.
+- `shadcn/tailwind.css` defines its own utilities, including `shimmer`. Check it before naming a custom utility, because two with the same name merge.
+
+## Welcome page
+
+`/welcome` is the customer landing page. Its code is in `src/features/welcome`:
+
+| File                 | Holds                                                     |
+| -------------------- | --------------------------------------------------------- |
+| `welcome-page.jsx`   | Page layout, language, and which panel or guide is open   |
+| `process-guide.jsx`  | Illustration, five steps, and hover, tap and keyboard use |
+| `access-dialog.jsx`  | Panels for help, sending documents, status and sign-in    |
+| `copy.js`            | All text, in English and French                           |
+| `links.js`           | Contact details and Developer 1's integration points      |
+| `welcome.module.css` | Layout and proportions of the approved design             |
+
+- Talk to our team and Send documents are the main actions, and Talk to our team is the only yellow one. Sign in stays in the header at every size. The owner chose this over a third main button.
+- Hovering previews the guide and it closes when the mouse leaves. A click, tap or key press keeps it open until it is closed or Escape is pressed.
+- Do not add play or pause buttons. The orbits turn on their own and stop with reduced motion.
+
+### Motion components
+
+The animations in `src/components/motion` know nothing about the page and need no library:
+
+| Component    | Purpose                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `GoldenGrid` | Background grid with a ripple that follows the mouse. It draws only while it is rippling |
+| `LayerStack` | Five-layer illustration with orbits and icons. Set `open` and the highlighted `step`     |
+
+- Animate `transform` and `opacity` on whole elements, so that the browser does not repaint the artwork.
+- The artwork's shading uses fixed colours. This is the exception to the token rule and does not extend to interface elements.
+- Use these for customer-facing pages. Staff screens stay still and simple.
 
 ## Screen states
 
@@ -51,13 +108,27 @@ Every screen that loads data handles: loading, empty, no search results, error w
 
 Canadian formats: dates as `YYYY-MM-DD`, currency in CAD, province codes, postal codes as `A1A 1A1`.
 
+## Languages
+
+The interface launches in English and must be ready for other languages:
+
+- Store and send stable codes, such as `missing_documents`, never display labels.
+- Keep a feature's text together in one place, not scattered through its logic.
+- Do not build sentences by joining fragments. Allow about 30% extra length.
+- Format dates, numbers and currency with `Intl` and an explicit locale.
+- Use logical utilities such as `ms-` and `text-start` where practical.
+
+The welcome page is the first screen in two languages. Its text is in one `copy.js`, and it sets the page's `lang`. `useLocale` in `src/hooks/use-locale.js` remembers the choice in the browser; reuse it on other customer screens. When adding text, update both languages.
+
+No translation library is installed. The website uses `next-intl`, which is the likely choice when more screens are translated.
+
 ## Responsive design
 
-| Size    | Width        | Expectation                                       |
-| ------- | ------------ | ------------------------------------------------- |
-| Mobile  | from 360px   | One column, menu drawer, tables become cards      |
-| Tablet  | from 768px   | Collapsible navigation, two columns where useful  |
-| Desktop | from 1024px  | Fixed sidebar, full tables                        |
+| Size    | Width       | Expectation                                      |
+| ------- | ----------- | ------------------------------------------------ |
+| Mobile  | from 360px  | One column, menu drawer, tables become cards     |
+| Tablet  | from 768px  | Collapsible navigation, two columns where useful |
+| Desktop | from 1024px | Fixed sidebar, full tables                       |
 
 Staff screens are designed for desktop first but must work at every size. Guest and portal screens are designed for mobile first. Avoid horizontal page scrolling, and make touch targets at least 44px.
 
@@ -88,11 +159,13 @@ Fictional data rules:
 
 ## Testing
 
-| Type       | Tool         | Covers                                                |
-| ---------- | ------------ | ----------------------------------------------------- |
-| Unit       | `node:test`  | Schemas, question logic, formatting, mock services    |
-| End-to-end | Playwright   | Main workflows at desktop, tablet and mobile sizes    |
+| Type       | Tool        | Covers                                             |
+| ---------- | ----------- | -------------------------------------------------- |
+| Unit       | `node:test` | Schemas, question logic, formatting, mock services |
+| End-to-end | Playwright  | Main workflows at desktop, tablet and mobile sizes |
 
+- Playwright runs against the development server, because the showcase does not exist in production. It reuses a server already running on port 3000; set `PORT` to use another.
+- Import `test` from `tests/e2e/fixtures.js`, which also fails a test on any browser console error.
 - `node --test` does not understand the `@/` import alias. Modules under unit test need relative imports with file extensions.
 - In Playwright, find elements by role and label.
 - The staff-assisted intake path is the first end-to-end test to write.

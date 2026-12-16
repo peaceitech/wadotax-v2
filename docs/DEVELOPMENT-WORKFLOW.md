@@ -9,17 +9,19 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. The customer welcome page is at http://localhost:3000/welcome and the component showcase at http://localhost:3000/dev/components.
 
-| Command         | Purpose                       | Available          |
-| --------------- | ----------------------------- | ------------------ |
-| `npm run dev`   | Development server            | Yes                |
-| `npm run build` | Production build (webpack)    | Yes                |
-| `npm start`     | Serve the production build    | Yes                |
-| `npm test`      | Unit tests with `node:test`   | Yes                |
-| `npm run lint`  | ESLint                        | Not configured yet |
-| `npm run format`, `npm run format:check` | Prettier | Not configured yet |
-| `npm run test:e2e` | Playwright                 | Not configured yet |
+Before the first browser test run, install the test browser with `npx playwright install chromium`.
+
+| Command                                  | Purpose                                        | Available |
+| ---------------------------------------- | ---------------------------------------------- | --------- |
+| `npm run dev`                            | Development server                             | Yes       |
+| `npm run build`                          | Production build (webpack)                     | Yes       |
+| `npm start`                              | Serve the production build                     | Yes       |
+| `npm test`                               | Unit tests with `node:test`                    | Yes       |
+| `npm run lint`                           | ESLint                                         | Yes       |
+| `npm run format`, `npm run format:check` | Prettier                                       | Yes       |
+| `npm run test:e2e`                       | Playwright at desktop, tablet and mobile sizes | Yes       |
 
 ## Working on a change
 

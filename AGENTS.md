@@ -22,12 +22,12 @@ WadoTax V2 is the tax management system for Wado Tax Service Inc., a Canadian ta
 
 ## Read before working
 
-| Document                                                     | Use it for                                       |
-| ------------------------------------------------------------ | ------------------------------------------------ |
-| [docs/PROGRESS.md](docs/PROGRESS.md)                         | Current state, next step, open decisions         |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                 | Ownership, access modes, modules, folder layout  |
-| [docs/FRONTEND.md](docs/FRONTEND.md)                         | Brand tokens, components, forms, mocks, testing  |
-| [docs/API-CONTRACT.md](docs/API-CONTRACT.md)                 | Proposed contracts for Developer 1               |
+| Document                                                     | Use it for                                        |
+| ------------------------------------------------------------ | ------------------------------------------------- |
+| [docs/PROGRESS.md](docs/PROGRESS.md)                         | Current state, next step, open decisions          |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                 | Ownership, access modes, modules, folder layout   |
+| [docs/FRONTEND.md](docs/FRONTEND.md)                         | Brand tokens, components, forms, mocks, testing   |
+| [docs/API-CONTRACT.md](docs/API-CONTRACT.md)                 | Proposed contracts for Developer 1                |
 | [docs/DEVELOPMENT-WORKFLOW.md](docs/DEVELOPMENT-WORKFLOW.md) | Setup, commands, Git, dependencies, done criteria |
 
 ## Our role
@@ -40,7 +40,9 @@ We are **Developer 2**: frontend development, customer experience, admin portal 
 
 JavaScript only (no TypeScript), Next.js App Router, React, Tailwind CSS v4, shadcn/ui, Lucide React, React Hook Form, Zod, npm, ESLint, Prettier, Playwright.
 
-Not all of these are installed. Check `package.json` and `docs/PROGRESS.md` before importing a package, and do not install dependencies without the user's approval.
+All of these are installed and configured. Do not add or upgrade dependencies without the user's approval. shadcn/ui uses Base UI primitives, not Radix.
+
+Azure SQL is the primary operational database. It belongs to Developer 1.
 
 ## Rules
 
@@ -55,13 +57,16 @@ Code:
 
 - Design reusable components. Do not add features to the prototype `src/components/Workspace.jsx`; build new work in the structure in `docs/ARCHITECTURE.md`.
 - Keep mock data separate from UI components.
-- Use brand tokens, not raw hex values, in components.
+- Use brand tokens, not raw hex values, in components. Yellow (`primary`) is for primary actions only, with navy text.
+- Never style bare HTML elements outside `@layer base`. Unlayered CSS overrides Tailwind and shadcn/ui.
+- English first, but keep the code ready for other languages. See `docs/FRONTEND.md`.
 
 Data and security:
 
 - Use fictional data until backend integration. Never put real taxpayer information in code, mocks, tests, screenshots, logs or prompts.
 - Never put a SIN in mock data, not even an invented one.
 - Never hardcode credentials.
+- `docs/reference/` is for confidential project documents and is ignored by Git. Never commit or quote its contents in tracked files.
 - Hiding or disabling UI is not access control. The server must enforce every permission.
 
 Boundaries:
@@ -76,6 +81,6 @@ Git:
 
 ## Finishing work
 
-1. Run `npm test` and `npm run build`, plus lint, format and end-to-end checks once they are configured.
+1. Run `npm test`, `npm run lint`, `npm run format:check`, `npm run build` and `npm run test:e2e`.
 2. Update `docs/PROGRESS.md` after each completed milestone, and any other document the change made inaccurate.
 3. Report what was and was not verified.
