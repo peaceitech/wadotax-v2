@@ -197,7 +197,8 @@
 }
 .scene {
   position: relative;
-  width: 100%;
+  width: 78%;
+  margin: 0 auto;
   aspect-ratio: 1000 / 850;
   perspective: 1200px;
 }
@@ -341,30 +342,20 @@
   display: none;
 }
 
-/* The artwork keeps its full size and scales down as the layers spread, so
-   nothing jumps when the guide opens. */
-@media (min-width: 1161px) {
+/* Beside the text, the space for the step description is always reserved, so
+   the page does not change height. Until it is needed, the artwork rests lower,
+   in the middle of that space. */
+@media (min-width: 901px) {
   .visual {
     display: flex;
     flex-direction: column;
-    justify-content: center;
     min-height: clamp(555px, 45.5vw, 804px);
   }
-  .visual[data-open="true"] .scene {
-    width: 78%;
-    margin: auto;
+  .scene {
+    transition: translate 0.7s cubic-bezier(0.19, 0.86, 0.18, 1);
   }
-  .scene .art {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    width: 100cqw;
-    height: 85cqw;
-    transform-origin: 50% 0;
-    translate: -50% 0;
-  }
-  .visual[data-open="true"] .art {
-    transform: scale(0.78);
+  .visual[data-open="false"] :is(.scene, .controls) {
+    translate: 0 76px;
   }
 }
 @media (min-width: 901px) and (max-width: 1160px) {
@@ -387,10 +378,7 @@
     display: none;
   }
   .visual {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-height: calc(42vw + 178px);
+    min-height: calc(34vw + 186px);
   }
 }
 @media (max-width: 900px) {
@@ -402,6 +390,7 @@
   }
   .hero {
     grid-template-columns: 1fr;
+    align-content: start;
     padding: 54px 0 28px;
     text-align: center;
   }
@@ -503,6 +492,9 @@
     width: 100%;
     margin: 0;
   }
+  .scene {
+    width: 84%;
+  }
   .stage {
     width: 32%;
     min-height: 44px;
@@ -528,6 +520,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .scene,
   .art,
   .stage,
   .detail,
