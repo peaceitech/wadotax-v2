@@ -1,30 +1,11 @@
 import { createServices } from "./create-services.js";
 import { ServiceError } from "./errors.js";
+import { loadProvider } from "./source.js";
 
 /*
- * The only way for screens to read or write data.
- *
- * To connect the real API: write a provider with the operations listed in
- * create-services.js, add it here, and change `source`. Screens do not change.
- * An unknown source fails. It never falls back to fictional data.
+ * The only way for staff screens to read or write data. Customer pages use
+ * customer.js. source.js chooses the provider for both.
  */
-const source = "mock";
-
-const providers = {
-  mock: () => import("../mocks/provider.js").then((mocks) => mocks.provider),
-};
-
-function loadProvider() {
-  if (!providers[source])
-    throw new ServiceError("not_configured", {
-      message: `There is no "${source}" data provider.`,
-    });
-  return providers[source]();
-}
-
-// While true, screens must show a "Fictional data" notice.
-export const isFictional = source === "mock";
-
 export const {
   customers,
   engagements,
@@ -37,7 +18,10 @@ export const {
   activity,
   notes,
   communications,
+  conversations,
   followUps,
+  appointments,
+  guestLinks,
   relationships,
   tickets,
   serviceOfferings,
@@ -69,3 +53,4 @@ export async function previewPerson(id = null) {
 }
 
 export { ServiceError } from "./errors.js";
+export { isFictional } from "./source.js";

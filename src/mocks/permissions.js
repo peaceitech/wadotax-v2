@@ -25,6 +25,8 @@ const roles = {
     "intake.manage",
     "documents.request",
     "follow_ups.manage",
+    "appointments.manage",
+    "guest_links.manage",
     "notes.create",
   ],
   document_reviewer: [

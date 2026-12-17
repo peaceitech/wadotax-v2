@@ -6,9 +6,9 @@ Update this file after each completed milestone. Keep the current state accurate
 
 ## Current state
 
-The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Steps 5 to 11 are committed locally; Step 11, document management, is `a4833ea`. Step 12, case preparation and review, and Step 13, invoicing and payments, are accepted and committed locally. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
+The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Steps 5 to 11 are committed locally; Step 11, document management, is `a4833ea`. Steps 12 and 13, case preparation and invoicing, are accepted and committed as `8eda674`. Steps 14 to 17, the inbox, the portal and guest links, and tasks and appointments, are built as one batch. They are not committed and wait for review. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer portal at `/portal`, guest links at `/guest`, the welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
 
-The scheduled full browser regression ran on 2026-12-17 after Step 12, at three screen sizes: 517 passed and 2 failed, for one cause in the new workspace, which was fixed and passed again. Step 13 was then checked with targeted tests: its own browser tests at three sizes, and the customer, staff, preparation and prototype tests on desktop. All 151 unit and integration tests, lint, formatting and the build pass. The next full regression is due before the branch is merged.
+The scheduled full browser regression ran on 2026-12-17 after Step 12, at three screen sizes: 517 passed and 2 failed, for one cause in the new workspace, which was fixed and passed again. Later steps were checked with targeted tests. For Steps 14 to 17 these are their own browser tests on desktop and phone, with one walkthrough from a note to a cancelled visit, and the customer, staff, intake, preparation and document tests on desktop. All 172 unit and integration tests, lint, formatting and the build pass. The next full regression, at three sizes, is due before the branch is merged.
 
 ### Foundation
 
@@ -144,6 +144,48 @@ Limits of both:
 | A payment belongs to one invoice                               | Owner decision       |
 | Records reset on refresh                                       | The API              |
 
+### Inbox
+
+Built to the approved connected-work design, at `/staff/inbox`:
+
+- One list of conversations for the team, with search and an unread filter. Phones show the list, then one conversation with a way back
+- WhatsApp, SMS, email, calls and private notes of a customer in one history. The case stays chosen when staff return from a task
+- Each message names the recipient, a masked address and the permission to use it. Private notes stay possible when contact is restricted
+- A draft belongs to one customer, case and channel, and never moves to another
+- WhatsApp accepts approved templates only when the customer last wrote more than 24 hours ago
+- A failed save keeps the text, and trying again records it once
+- New task, booking, document receipt and guest link start from the conversation with its case
+
+### Portal and guest links
+
+- `/portal`: the next action, progress, missing documents, appointments, issued invoices and intake of a registered customer. Nothing staff-only is in the answer
+- `/guest`: a link is for one purpose, either one missing document or the status of one service. The secret leaves the address at once
+- Staff create a link on the case page or in the inbox, for 1, 3, 7 or 14 days, copy it once and can revoke it. An expired, revoked or wrong link explains how to reach the office
+- A document from either waits for review and makes one review task. Using a link never changes the access mode
+- `/dev/customer` shows both with sample sessions on the same records as the staff workspace. It does not exist in production
+
+### Tasks and appointments
+
+- One store for every task at `/staff/tasks`: staff tasks, uncertain intake answers, corrections from Step 12, document reviews and appointment preparation. None is copied
+- Open, Today, Overdue, Done and Reminders, with search and a filter for the owner. Each task links to the work behind it
+- A review task ends when the document is decided, and cannot be ticked off
+- `/staff/appointments`: one day at a time, in Toronto time. Office and phone appointments of 30 minutes, booked from the page, the inbox, the customer or the case
+- A time that is taken by the staff member or the customer cannot be chosen, and is checked again when saving
+- Booking makes one preparation task. Moving changes it, and cancelling ends only that task and its reminder. Finishing it does not complete the visit
+
+Limits of Steps 14 to 17:
+
+| Limit                                                        | Waits for            |
+| ------------------------------------------------------------ | -------------------- |
+| No message, invitation or reminder is sent, and none arrives | Developer 1          |
+| No phone or SMS system. Staff log what they did              | Owner, Developer 1   |
+| `/portal` says that sign-in is not available                 | Sign-in, Developer 1 |
+| A guest link works only in the tab that made it              | The API              |
+| Opening hours, length of visit and templates are samples     | Owner                |
+| The portal never offers a download                           | Owner decision       |
+| Customers cannot book, move or cancel                        | Owner decision       |
+| Records reset on refresh                                     | The API              |
+
 ### Customer directory and Customer 360
 
 Built to the approved Customer 360 V2 design:
@@ -163,10 +205,9 @@ These need a later module and are not in the menu, so that no menu item leads no
 | Destination                                          | Module it waits for        |
 | ---------------------------------------------------- | -------------------------- |
 | Editing a customer's name, phone and email           | Customer registration      |
-| Message centre, sending and notifications            | Communications             |
+| Sending messages and notifications                   | Communications provider    |
 | Adding and editing tickets, family and company links | The modules of those names |
-| List of every follow-up                              | Tasks and follow-ups       |
-| Appointments, reports and user admin                 | The modules of those names |
+| Reports and user admin                               | The modules of those names |
 
 ### Welcome page
 
@@ -202,29 +243,30 @@ The approved customer landing page, in English and French, with no backend behin
 | Dynamic intake        | Built for staff on fictional data            |
 | Service engagements   | Started (work lists and case page)           |
 | Document management   | Built for staff on fictional data            |
-| Case preparation      | Built for staff on fictional data, in review |
-| Invoices and payments | Built for staff on fictional data, in review |
+| Case preparation      | Built for staff on fictional data            |
+| Invoices and payments | Built for staff on fictional data            |
 | CRA authorization     | Started (approval of a return, status)       |
 | Customer registration | Built for staff on fictional data            |
 | Customer 360          | Built on fictional data                      |
 | Family relationships  | Started (view only)                          |
 | Corporate management  | Started (view only)                          |
-| Appointments          | Not started                                  |
-| Tasks and follow-ups  | Started (follow-ups for a customer)          |
+| Appointments          | Built for staff on fictional data, in review |
+| Tasks and follow-ups  | Built on fictional data, in review           |
 | Support tickets       | Started (view only)                          |
-| Communications        | Started (demonstration, nothing is sent)     |
+| Communications        | Inbox built, in review. Nothing is sent      |
 | Bookkeeping           | Not started (service type only)              |
 | Loyalty and referrals | Started (view only)                          |
 | Reports               | Not started                                  |
 | User administration   | Not started                                  |
-| Customer portal       | Welcome page, intake and uploads as previews |
-| Guest access          | Welcome page, intake and uploads as previews |
+| Customer portal       | Home built, in review. No sign-in            |
+| Guest access          | Upload and status links built, in review     |
 
 ## Next step
 
-1. Review Steps 12 and 13, and commit them when accepted.
-2. Settle the owner's decisions 31 to 34 before either module is used with real work.
-3. Agree the open contract questions with Developer 1.
+1. Review Steps 14 to 17, and commit them when accepted.
+2. Run the full browser regression before the branch is merged.
+3. Settle the owner's decisions 31 to 41 before these modules are used with real work.
+4. Agree the open contract questions with Developer 1.
 
 ## Confirmed decisions
 
@@ -285,25 +327,33 @@ Confirmed by the owner on 2026-12-16 and 2026-12-17:
 | 32  | What counts as a customer's authorization, and for which services         | T1, T2 and GST/HST, for one revision, with its evidence    | Owner, Dev 1 |
 | 33  | Tax rates, invoice numbers, who is billed for a company, payment terms    | Set on the server, not typed by staff                      | Owner        |
 | 34  | Refunds, credit notes, cancelled invoices and corrections of payments     | New linked records. Never change an issued invoice         | Owner, Dev 1 |
+| 35  | Opening hours, holidays, length of a visit and who can be booked          | Samples: weekdays 09:00 to 17:00, 30 minutes, all staff    | Owner        |
+| 36  | Late cancellation, missed visits, and booking by customers                | Staff book for now                                         | Owner        |
+| 37  | When reminders go to customers, on which channel and with what consent    | Staff reminders only for now                               | Owner, Dev 1 |
+| 38  | Wording and approval of WhatsApp templates                                | Samples as built, approved with the provider               | Owner, Dev 1 |
+| 39  | Who makes guest links, how long they last, and a second check             | Admin, preparer and reception. At most 14 days             | Owner, Dev 1 |
+| 40  | What the portal shows, and who releases a file for download               | As built: issued invoices, no downloads                    | Owner, Dev 1 |
+| 41  | Who may give a task to someone else, and whether unread is for the team   | Everyone with tasks, and one state for the team            | Owner        |
 | 27  | Whether "Appointment" and "Referral" become contact channels              | Keep them separate: a visit type and a source              | Owner, Dev 1 |
 
 The project blueprint is confidential and is kept in `docs/reference/`, which Git ignores. Sample intake questions still need an owner review against it.
 
 ## Milestone log
 
-| Date       | Milestone                                                               |
-| ---------- | ----------------------------------------------------------------------- |
-| 2026-12-16 | Initial commit of the staff workspace prototype                         |
-| 2026-12-16 | Project documentation and AI instructions written                       |
-| 2026-12-16 | Step 5: frontend foundation and branding                                |
-| 2026-12-16 | Step 5.1: refined buttons, tables, tabs and loading states              |
-| 2026-12-16 | Step 5.2: customer welcome page                                         |
-| 2026-12-16 | Step 5.3: language preference saved and frontend work committed locally |
-| 2026-12-16 | Step 6: frontend data and service layer                                 |
-| 2026-12-16 | Step 7: staff workspace and dashboard                                   |
-| 2026-12-16 | Step 8: customer directory, Customer 360 and case page                  |
-| 2026-12-16 | Step 9: customer registration and service creation                      |
-| 2026-12-17 | Step 10: dynamic customer intake                                        |
-| 2026-12-17 | Step 11: document management                                            |
-| 2026-12-17 | Step 12: case preparation and review (in review)                        |
-| 2026-12-17 | Step 13: invoicing and payments (in review)                             |
+| Date       | Milestone                                                                      |
+| ---------- | ------------------------------------------------------------------------------ |
+| 2026-12-16 | Initial commit of the staff workspace prototype                                |
+| 2026-12-16 | Project documentation and AI instructions written                              |
+| 2026-12-16 | Step 5: frontend foundation and branding                                       |
+| 2026-12-16 | Step 5.1: refined buttons, tables, tabs and loading states                     |
+| 2026-12-16 | Step 5.2: customer welcome page                                                |
+| 2026-12-16 | Step 5.3: language preference saved and frontend work committed locally        |
+| 2026-12-16 | Step 6: frontend data and service layer                                        |
+| 2026-12-16 | Step 7: staff workspace and dashboard                                          |
+| 2026-12-16 | Step 8: customer directory, Customer 360 and case page                         |
+| 2026-12-16 | Step 9: customer registration and service creation                             |
+| 2026-12-17 | Step 10: dynamic customer intake                                               |
+| 2026-12-17 | Step 11: document management                                                   |
+| 2026-12-17 | Step 12: case preparation and review                                           |
+| 2026-12-17 | Step 13: invoicing and payments                                                |
+| 2026-12-17 | Steps 14 to 17: inbox, portal, guest links, tasks and appointments (in review) |

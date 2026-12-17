@@ -1,5 +1,6 @@
 import {
   BriefcaseBusiness,
+  CalendarCheck,
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
@@ -10,8 +11,10 @@ import {
   FolderPlus,
   Folders,
   History,
+  Inbox,
   LayoutDashboard,
   ListChecks,
+  ListTodo,
   MessagesSquare,
   PanelsTopLeft,
   PhoneCall,
@@ -52,6 +55,25 @@ export const documentHref = (id) => documentsHref(id);
 export const folderHref = (engagementId) =>
   documentsHref(`folders/${engagementId}`);
 
+// The shared inbox. The address holds IDs only: the customer, and the case
+// ("general" for none) that new messages and tasks belong to.
+export const inboxHref = (customerId, engagementId) => {
+  const query = new URLSearchParams();
+  if (customerId) query.set("customer", customerId);
+  if (customerId && engagementId) query.set("case", engagementId);
+  return `/staff/inbox${query.size ? `?${query}` : ""}`;
+};
+export const tasksHref = "/staff/tasks";
+export const appointmentsHref = (date) =>
+  `/staff/appointments${date ? `?date=${date}` : ""}`;
+
+// The portal as one customer sees it, for demonstrations. There is no such
+// page in production, so there is no link either.
+export const portalPreviewHref =
+  process.env.NODE_ENV === "production"
+    ? null
+    : (customerId) => `/dev/customer?view=portal&customer=${customerId}`;
+
 export const invoicesHref = "/staff/invoices";
 export const paymentsHref = "/staff/payments";
 export const invoiceHref = (id) => `${invoicesHref}/${id}`;
@@ -70,6 +92,9 @@ const places = [
   [dashboardHref, "dashboard"],
   [preparationQueueHref, "preparation"],
   ["/staff/work", "work list"],
+  [inboxHref(), "inbox"],
+  [tasksHref, "tasks"],
+  [appointmentsHref(), "appointments"],
   ["/staff/engagements/", "case"],
   [`${documentsHref("folders")}/`, "folder"],
   [documentsHref("folders"), "folders"],
@@ -105,14 +130,15 @@ const work = (label, icon, view) => ({
   label,
   icon,
   view,
+  count: ["views", view],
   href: workHref({ view }),
 });
 
 // Each item opens a page. With `forOpenCustomer` it instead starts a service
-// for the customer whose page is open. `view` names a list of work and the
-// count beside the label, `files` a count of documents and `prepared` one of
-// preparation work. `panel` opens a form instead. A `permission` limits who
-// sees an item or a whole group.
+// for the customer whose page is open. `view` names a list of work. The count
+// beside a label comes from the dashboard summary: `count` says where, and a
+// list of work has its own. `panel` opens a form instead. A `permission`
+// limits who sees an item or a whole group.
 export const navigation = [
   {
     id: "workspace",
@@ -120,6 +146,24 @@ export const navigation = [
     icon: PanelsTopLeft,
     items: [
       { label: "Dashboard", icon: LayoutDashboard, href: dashboardHref },
+      {
+        label: "Inbox",
+        icon: Inbox,
+        href: inboxHref(),
+        count: ["inbox", "unread"],
+      },
+      {
+        label: "Tasks",
+        icon: ListTodo,
+        href: tasksHref,
+        count: ["tasks", "open"],
+      },
+      {
+        label: "Appointments",
+        icon: CalendarCheck,
+        href: appointmentsHref(),
+        count: ["appointments", "today"],
+      },
       work("My tasks", ListChecks, "my_tasks"),
       work("Due today", CalendarDays, "due_today"),
     ],
@@ -144,7 +188,7 @@ export const navigation = [
         label: "Preparation",
         icon: ClipboardCheck,
         href: preparationQueueHref,
-        prepared: "all",
+        count: ["preparations", "all"],
       },
       work("File review", Files, "review"),
       work("Urgent cases", ShieldAlert, "urgent"),
@@ -165,7 +209,7 @@ export const navigation = [
         label: "Missing items",
         icon: ClipboardList,
         href: documentsHref("missing"),
-        files: "missing",
+        count: ["documents", "missing"],
       },
       { label: "Requests", icon: Send, href: documentsHref("requests") },
       {
@@ -177,7 +221,7 @@ export const navigation = [
         label: "On hold",
         icon: ShieldEllipsis,
         href: `${documentsHref()}?view=on_hold`,
-        files: "on_hold",
+        count: ["documents", "on_hold"],
       },
     ],
   },

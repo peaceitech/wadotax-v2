@@ -27,6 +27,7 @@ import {
   DIRECTORY,
   emptyDirectory,
 } from "@/features/customers/directory-state";
+import { Booked } from "@/features/appointments/booked";
 import { Documents } from "@/features/documents/documents";
 import { FileEntries } from "@/features/documents/file-entries";
 import { customerHref, customersHref } from "@/features/staff-shell/navigation";
@@ -181,6 +182,7 @@ function Record({ customer, work }) {
                     items={openWork}
                     onMore={() => showTab("services")}
                   />
+                  <Booked customer={customer} openWork={openWork} />
                   <Activity {...shared} />
                 </>
               )}
@@ -206,8 +208,11 @@ function Record({ customer, work }) {
                   channel={channel}
                   onChannel={setChannel}
                   drafts={drafts}
-                  onDraft={(text) =>
-                    setDrafts((current) => ({ ...current, [channel]: text }))
+                  onDraft={(draft) =>
+                    setDrafts((current) => ({
+                      ...current,
+                      [channel]: { ...current[channel], ...draft },
+                    }))
                   }
                 />
               )}

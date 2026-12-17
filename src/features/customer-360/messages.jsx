@@ -1,9 +1,8 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { LockKeyhole, Mail, Send } from "lucide-react";
+import { Inbox, LockKeyhole, Mail } from "lucide-react";
 import { cn } from "cn";
-import { ErrorNotice } from "@/components/shared/error-notice";
 import {
   Entry,
   EntryNote,
@@ -13,11 +12,10 @@ import {
   SectionAction,
 } from "@/components/shared/section";
 import { SegmentedControl } from "@/components/shared/segmented-control";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { MessageForm } from "@/features/inbox/message-form";
+import { inboxHref } from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { useRequest } from "@/hooks/use-request";
-import { useSave } from "@/hooks/use-save";
 import { contactChannels, messageChannels } from "@/lib/constants";
 import { formatMoment } from "@/lib/dates";
 import {
@@ -26,7 +24,7 @@ import {
   toOptions,
 } from "@/lib/labels";
 import { getContactBlock } from "@/lib/workflow/contact";
-import { activity, communications } from "@/services";
+import { activity, conversations } from "@/services";
 import { describeActivity } from "./activity-text";
 import { RelatedWork, useRelatedWork } from "./related-work";
 import styles from "./customer.module.css";
@@ -58,12 +56,21 @@ export function Messages({
         title="Messages"
         className="overflow-hidden"
         action={
-          <SegmentedControl
-            label="Channel"
-            value={channel}
-            onChange={onChannel}
-            options={toOptions(messageChannels, contactChannelLabels)}
-          />
+          <div className="flex items-center gap-3">
+            <SectionAction
+              href={inboxHref(customer.id)}
+              className="mr-0 max-[480px]:hidden"
+            >
+              <Inbox data-icon="inline-start" />
+              Open in inbox
+            </SectionAction>
+            <SegmentedControl
+              label="Channel"
+              value={channel}
+              onChange={onChannel}
+              options={toOptions(messageChannels, contactChannelLabels)}
+            />
+          </div>
         }
       >
         <Loaded request={request} label="Loading messages">
@@ -90,8 +97,8 @@ export function Messages({
             customer={customer}
             openWork={openWork}
             channel={channel}
-            text={drafts[channel] ?? ""}
-            onText={onDraft}
+            draft={drafts[channel]}
+            onDraft={onDraft}
           />
         )}
       </Section>
@@ -179,58 +186,40 @@ function Thread({ name, customer, items }) {
   );
 }
 
-function Composer({ customer, openWork, channel, text, onText }) {
-  const { refresh, notify } = useStaff();
-  const { saving, error, save } = useSave();
+function Composer({ customer, openWork, channel, draft, onDraft }) {
+  const { revision } = useStaff();
   const related = useRelatedWork(openWork);
+  const request = useRequest(
+    (signal) => conversations.get({ customerId: customer.id }, { signal }),
+    `${customer.id} ${revision}`,
+    { keepPrevious: true },
+  );
   const name = contactChannelLabels[channel];
-
-  async function submit(event) {
-    event.preventDefault();
-    const { engagementId } = related;
-    const saved = await save((options) =>
-      communications.create(
-        { customerId: customer.id, engagementId, channel, body: text },
-        options,
-      ),
-    );
-    if (!saved) return;
-    onText("");
-    refresh();
-    notify("Logged in the demo. Nothing was sent.");
-  }
-
   return (
-    <form onSubmit={submit} noValidate className="space-y-3 py-3.5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          To {customer.displayName}
-          <span className="block text-[13px] text-foreground">
-            {customer.phone}
-          </span>
-          Verified · Agreed to {name}
-        </p>
-        <RelatedWork {...related} className="w-full min-[571px]:w-60" />
-      </div>
-      <Textarea
-        aria-label={`${name} message`}
-        aria-invalid={Boolean(error?.fields.body) || undefined}
-        placeholder={`Write a ${name} message…`}
-        maxLength={550}
-        readOnly={saving}
-        value={text}
-        onChange={(event) => onText(event.target.value)}
-      />
-      {error && <ErrorNotice error={error} />}
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
-          Preview only. Nothing is sent.
-        </p>
-        <Button type="submit" loading={saving} disabled={!text.trim()}>
-          <Send data-icon="inline-start" />
-          Log message
-        </Button>
-      </div>
-    </form>
+    <Loaded request={request} label="Loading the message form">
+      {({ channels }) => (
+        <MessageForm
+          customerId={customer.id}
+          engagementId={related.engagementId}
+          channel={channel}
+          templates={
+            channels.find((item) => item.channel === channel).templates
+          }
+          draft={{ subject: "", body: "", ...draft }}
+          onDraft={onDraft}
+        >
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              To {customer.displayName}
+              <span className="block text-[13px] text-foreground">
+                {customer.phone}
+              </span>
+              Verified · Agreed to {name}
+            </p>
+            <RelatedWork {...related} className="w-full min-[571px]:w-60" />
+          </div>
+        </MessageForm>
+      )}
+    </Loaded>
   );
 }

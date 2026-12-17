@@ -3,19 +3,16 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CircleCheck, FileUp, ShieldCheck } from "lucide-react";
+import { FileUp, ShieldCheck } from "lucide-react";
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { CardSkeleton } from "@/components/shared/loading";
 import { Notice } from "@/components/shared/section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { describePeriod } from "@/features/engagements/period";
-import { settleDraft } from "@/features/intake/draft-store";
-import { IntakeForm } from "@/features/intake/intake-form";
-import { IntakeSummary } from "@/features/intake/summary";
+import { CustomerIntake } from "@/features/customer-access/customer-intake";
 import { useRequest } from "@/hooks/use-request";
 import { useSave } from "@/hooks/use-save";
-import { intakeTitles, rejectionLabels } from "@/lib/labels";
+import { rejectionLabels } from "@/lib/labels";
 import {
   documentRequirements,
   documents,
@@ -24,6 +21,7 @@ import {
 } from "@/services/customer-preview";
 import styles from "@/features/intake/intake.module.css";
 
+const services = { intake, documentRequirements };
 const views = {
   guest: "Guest link",
   portal: "Portal",
@@ -73,102 +71,22 @@ export function CustomerPreview({ view }) {
 }
 
 function Session({ view }) {
-  const [paused, setPaused] = useState(false);
-  const [submitted, setSubmitted] = useState(null);
-  const [round, setRound] = useState(0);
-  const openAgain = () => setRound(round + 1);
   const { data, error, reload } = useRequest(async (signal) => {
     const { engagementId, scope } = await openPreview(view);
-    await settleDraft(engagementId);
-    const [record, requirements] = await Promise.all([
-      scope === "intake" ? intake.get({ engagementId }, { signal }) : null,
-      documentRequirements.list({ engagementId }, { signal }),
-    ]);
-    return { engagementId, record, requirements: requirements.items };
-  }, `${view} ${round}`);
+    if (scope === "intake") return { engagementId };
+    const { items } = await documentRequirements.list(
+      { engagementId },
+      { signal },
+    );
+    return { engagementId, requirements: items };
+  }, view);
 
   if (error) return <ErrorNotice error={error} onRetry={reload} />;
   if (!data) return <CardSkeleton label="Loading" />;
-  const { requirements } = data;
-  if (!data.record)
-    return (
-      <UploadOnly
-        engagementId={data.engagementId}
-        requirements={requirements}
-        onDone={reload}
-      />
-    );
-
-  const record = submitted ?? data.record;
-  const { subject } = record;
-  const header = (action) => (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight min-[721px]:text-[28px]">
-          {intakeTitles[subject.service]} intake{" "}
-          <span className={styles.chip}>{describePeriod(subject)[1]}</span>
-        </h1>
-        <p className="mt-1.5 text-[13px] text-muted-foreground">
-          {subject.displayName} · Private intake
-        </p>
-      </div>
-      {action}
-    </div>
-  );
-  if (record.state === "submitted")
-    return (
-      <div className={styles.page}>
-        {header()}
-        <IntakeSummary
-          record={record}
-          requirements={requirements}
-          next="Our team reviews your answers and contacts you."
-        />
-      </div>
-    );
-  if (paused)
-    return (
-      <div className={styles.page}>
-        {header()}
-        <div className={styles.summary}>
-          <section className={styles.finish}>
-            <CircleCheck aria-hidden="true" />
-            <h2>Draft saved</h2>
-            <p>Continue when you are ready. This demo forgets on refresh.</p>
-            <div>
-              <Button
-                onClick={() => {
-                  setPaused(false);
-                  openAgain();
-                }}
-              >
-                Resume intake
-                <ArrowRight data-icon="inline-end" />
-              </Button>
-            </div>
-          </section>
-        </div>
-      </div>
-    );
-  return (
-    <IntakeForm
-      key={record.version}
-      record={record}
-      requirements={requirements}
-      audience="customer"
-      services={intake}
-      onExit={() => setPaused(true)}
-      onReload={openAgain}
-      onSubmitted={setSubmitted}
-    >
-      {({ progress, exit, form }) => (
-        <div className={`${styles.page} ${styles.alone}`}>
-          {header(exit)}
-          {progress("bar")}
-          {form}
-        </div>
-      )}
-    </IntakeForm>
+  return data.requirements ? (
+    <UploadOnly {...data} onDone={reload} />
+  ) : (
+    <CustomerIntake engagementId={data.engagementId} services={services} />
   );
 }
 

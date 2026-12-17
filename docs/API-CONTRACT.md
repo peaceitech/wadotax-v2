@@ -112,6 +112,8 @@ The four roles are those of the prototype. The owner has not confirmed who may d
 | `documents.receive`        | Yes            | Yes          |           | Yes               |
 | `intake.manage`            | Yes            | Yes          | Yes       |                   |
 | `follow_ups.manage`        | Yes            | Yes          | Yes       | Yes               |
+| `appointments.manage`      | Yes            | Yes          | Yes       |                   |
+| `guest_links.manage`       | Yes            | Yes          | Yes       |                   |
 | `notes.create`             | Yes            | Yes          | Yes       | Yes               |
 | `cases.prepare`            | Yes            | Yes          |           |                   |
 | `cases.review`             | Yes            | Yes          |           |                   |
@@ -124,8 +126,9 @@ Gaps to settle:
 - `documents.receive` covers recording paper and simulated arrivals. Reception does not have it, so reception cannot record paper handed in at the desk. The owner must approve that first.
 - `documents.review` covers opening, matching, scanning, verifying, rejecting and reopening a document. Every role may see the lists, but not open a file.
 - When creating an engagement, choosing another owner needs `engagements.reassign`, and marking it urgent needs `engagements.set_priority`, except for a CRA letter. Anyone who may create it can assign it to themselves or leave it unassigned.
-- `intake.manage` covers saving, submitting and correcting an intake. Every role may read one. Reception has it because most customers answer by phone or at the desk. Completing a follow-up about an answer also needs `engagements.update`, so reception cannot settle it. When reception corrects such an answer, the follow-up stays open for a preparer or admin. Confirmed by the owner on 2026-12-17.
+- `intake.manage` covers saving, submitting and correcting an intake. Every role may read one. Reception has it because most customers answer by phone or at the desk. Completing a follow-up about an answer also needs `engagements.update`, so reception cannot settle it. The same applies to a correction from a preparation check. When reception corrects such an answer, the follow-up stays open for a preparer or admin. Confirmed by the owner on 2026-12-17.
 
+- `appointments.manage` covers booking, moving, completing and cancelling. Every role may read the schedule. `guest_links.manage` covers making and revoking a link.
 - `cases.prepare` covers decisions about checks, the working file, sending to review and the customer's authorization. `cases.review` covers approving, returning and reopening. Having both never allows someone to approve their own work. Every role may read a preparation.
 - `billing.view` covers reading, printing and downloading. `billing.manage` covers drafts, issuing and recording payments. Without `billing.view`, billing entries are left out of a customer's activity too.
 
@@ -486,11 +489,20 @@ One history for each customer. The newest entry comes first.
 }
 ```
 
-- `kind`: `preparation_submitted`, `preparation_returned`, `preparation_approved`, `authorization_requested`, `authorization_recorded`, `invoice_issued`, `payment_recorded`, `intake_started`, `intake_submitted`, `intake_reopened`, `note`, `phone`, `email`, `whatsapp`, `sms`, `file_request`, `document_received`, `document_reviewed`, `engagement_opened`, `engagement_assigned`, `engagement_updated`, `preferences_updated`, `access_changed`, `follow_up_scheduled`, `follow_up_completed`
+- `kind`: `preparation_submitted`, `preparation_returned`, `preparation_approved`, `authorization_requested`, `authorization_recorded`, `invoice_issued`, `payment_recorded`, `intake_started`, `intake_submitted`, `intake_reopened`, `note`, `phone`, `email`, `whatsapp`, `sms`, `file_request`, `document_received`, `document_reviewed`, `engagement_opened`, `engagement_assigned`, `engagement_updated`, `preferences_updated`, `access_changed`, `follow_up_scheduled`, `follow_up_updated`, `follow_up_completed`, `follow_up_reopened`, `appointment_booked`, `appointment_moved`, `appointment_completed`, `appointment_cancelled`, `guest_link_created`, `guest_link_revoked`
 - Billing entries name the invoice and never an amount. Only people with `billing.view` receive them.
 - The server writes the entry as part of the change itself. Screens create only notes and communications.
 - This is a working history for staff. The audit log is separate and belongs to Developer 1.
-- A message needs a delivery status (queued, sent, delivered, failed) once a real provider is connected.
+- An outbound message has `delivery`. It is always `not_sent` for now. A real provider needs queued, sent, delivered and failed.
+
+### Conversation (Proposed)
+
+A conversation is a customer's messages, calls and notes. It is read from the activity and stores nothing except how far the team has read.
+
+- `GET /conversations` takes `search` and `unread`. Each item has the `customer` summary, the `latest` entry and the number of `unread` messages. `counts` has `all` and `unread`.
+- `GET /conversations/{customerId}` returns what is needed to answer: `channels`, each with its `block` reason, a masked `destination` and `templates`; the open `work` with its `missing` documents; `unread`, `openTasks` and `appointments`.
+- `templates` is a list when WhatsApp allows approved templates only, which is 24 hours after the customer last wrote. Otherwise it is `null`. A message then has `templateKey` and no `body`, and the server writes the text. The server checks the window again when sending.
+- `POST /conversations/{customerId}/read` has the newest `activityId` that was shown, so a message that arrives meanwhile stays unread. Unread is one state for the whole team, and only someone with `customers.contact` changes it.
 
 ### Follow-up
 
@@ -500,8 +512,14 @@ One history for each customer. The newest entry comes first.
   "customerId": "cus_example",
   "engagementId": null,
   "task": "Confirm the new address",
+  "source": "manual",
   "questionKey": null,
+  "checkKey": null,
+  "requirementKey": null,
+  "appointmentId": null,
   "dueOn": "2026-12-18",
+  "priority": "normal",
+  "remind": true,
   "status": "open",
   "assignedTo": "usr_example",
   "ownerName": "Example Staff",
@@ -511,8 +529,40 @@ One history for each customer. The newest entry comes first.
 ```
 
 - `questionKey`: set when the follow-up is about an intake answer. The task names the question and never the answer.
-- `status`: `open`, `done`. The date is today or later. The owner is the person who creates it.
-- These are reminders. The dashboard's `follow_ups` view still counts engagements with the status `follow_up`, which is a different thing. Decide whether to join or rename them.
+- This is the only store of tasks. `source` is calculated from the other fields: `manual`, `intake`, `preparation`, `document` or `appointment`. A task points to the work and never copies it.
+- `status`: `open`, `done`, `cancelled`. The date is today or later. Without `assignedTo`, the owner is the person who creates it.
+- `mayComplete`, `mayReopen` and `mayEdit` come from the server, for the person who asks.
+- A file that arrives makes one `document` task for its item, with no second one while the first is open. It ends when the item is decided, and cannot be completed by hand.
+- An `appointment` task follows its appointment. Completing it does not complete the appointment.
+- `remind` is for staff, on the due date. Nothing is sent to the customer.
+- `GET /follow-ups` takes `view` (`open`, `today`, `overdue`, `done`, `reminders`), `ownerId`, `search`, `customerId` and `engagementId`, and returns `viewCounts` for every view.
+- The dashboard's `follow_ups` view still counts engagements with the status `follow_up`, which is a different thing. Decide whether to join or rename them.
+
+### Appointment (Proposed)
+
+```json
+{
+  "id": "apt_example",
+  "customerId": "cus_example",
+  "engagementId": "eng_example",
+  "assignedTo": "usr_example",
+  "kind": "office",
+  "startsAt": "2026-12-18T14:30:00Z",
+  "date": "2026-12-18",
+  "time": "09:30",
+  "minutes": 30,
+  "status": "booked",
+  "mayComplete": false,
+  "version": 1
+}
+```
+
+- `kind`: `office`, `phone`. `status`: `booked`, `completed`, `cancelled`. A request has `date` and `time` in Toronto, and the server stores `startsAt`.
+- `GET /appointments/availability` takes `date`, `assignedTo`, `customerId` and `exceptId`. Each time has a `reason`: `null`, `past`, `staff_busy` or `customer_busy`. It names nobody.
+- The list is a hint. The server must check again in one transaction, and answers 409 `conflict` with the reason in `fields.time`. Two people who book at once must not both succeed.
+- Booking and its preparation task are saved together, as are moving and cancelling. A repeated request must not book twice.
+- A phone appointment follows the [contact rules](#when-staff-may-contact-a-customer) for calls. An office visit is allowed for a restricted customer.
+- It can be completed on its day or later. Opening hours and length are samples.
 
 ### Relationships and organizations
 
@@ -646,8 +696,16 @@ Intake, work, filing and billing are separate facts about an engagement. Prepara
 | `POST /customers/{id}/communications`         | Record or send a message, email or call             |
 | `GET /customers/{id}/relationships`           | Family links and companies                          |
 | `GET /customers/{id}/tickets`                 | Support tickets                                     |
-| `GET /follow-ups`, `POST /follow-ups`         | Reminders, by customer or engagement                |
-| `POST /follow-ups/{id}/complete`              | Finish a reminder                                   |
+| `GET /follow-ups`, `POST /follow-ups`         | Every staff task, by view, owner or customer        |
+| `PATCH /follow-ups/{id}`                      | Change the owner, date, priority or reminder        |
+| `POST /follow-ups/{id}/complete`, `…/reopen`  | Finish a task, or open it again                     |
+| `GET /conversations`                          | The shared inbox                                    |
+| `GET /conversations/{customerId}`             | Channels, templates and open work of one customer   |
+| `POST /conversations/{customerId}/read`       | Read up to one message                              |
+| `GET /appointments`, `POST /appointments`     | The schedule, and a new booking                     |
+| `GET /appointments/availability`              | Free times of one day                               |
+| `PATCH /appointments/{id}`                    | Another time, person or kind                        |
+| `POST /appointments/{id}/{action}`            | complete or cancel                                  |
 
 ### Dashboard
 
@@ -672,6 +730,7 @@ Intake, work, filing and billing are separate facts about an engagement. Prepara
 ```
 
 - `metrics` has `active`, `inquiries`, `review` and `urgent`. `views` has every `view`. `byService` and `byAccessMode` have every code, including zeros, and each adds up to `views.all`.
+- For the menu, it also has `inbox.unread` (conversations), `tasks.open`, `tasks.reminders` and `appointments.today`.
 - "Today" is the date in Toronto.
 
 `GET /dashboard/trends` returns at least 60 days for each metric, oldest first: `{ "metrics": { "active": [{ "date": "2026-12-16", "value": 24 }] } }`. The last value equals the count in the summary. The server needs to store a count each day, because past counts cannot be worked out from current records.
@@ -808,14 +867,21 @@ The frontend already works against these operations, using fictional data. This 
 | `invoices.create`, `update`, `issue`                     | `POST /invoices`, `PATCH /invoices/{id}`, `POST /invoices/{id}/issue`    |
 | `invoices.recordPayment`, `payments.list`                | `POST /invoices/{id}/payments`, `GET /payments`                          |
 | `activity.list`, `notes.create`, `communications.create` | `/customers/{id}/activity`, `…/notes`, `…/communications`                |
-| `followUps.list`, `create`, `complete`                   | `/follow-ups`, `/follow-ups/{id}/complete`                               |
+| `followUps.list`, `create`, `update`                     | `/follow-ups`, `/follow-ups/{id}`                                        |
+| `followUps.complete`, `reopen`                           | `POST /follow-ups/{id}/complete`, `…/reopen`                             |
+| `conversations.list`, `get`, `markRead`                  | `/conversations`, `/conversations/{customerId}`, `…/read`                |
+| `appointments.list`, `get`, `getDay`                     | `/appointments`, `/appointments/{id}`, `/appointments/availability`      |
+| `appointments.create`, `move`, `complete`, `cancel`      | `POST /appointments`, `PATCH /appointments/{id}`, `POST …/{action}`      |
+| `guestLinks.list`, `create`, `revoke`                    | `/engagements/{id}/guest-links`, `DELETE /guest-links/{id}`              |
 | `relationships.list`, `tickets.list`                     | `/customers/{id}/relationships`, `…/tickets`                             |
 | `serviceOfferings.list`                                  | `GET /service-offerings` (new): services and fees. A fee may be `null`   |
 | `staffUsers.list`                                        | `GET /staff-users` (new): for assigning work                             |
 | `currentUser.get`, `update`                              | `GET /me`, `PATCH /me`                                                   |
 | `dashboard.getSummary`, `getTrends`                      | `/dashboard/summary`, `/dashboard/trends`                                |
 
-Not built yet: real uploads, downloads and guest links. `sample` in `receive` and `upload` stands in for a file and has no place in the API.
+Customers use a separate set, in `src/services/customer.js`. See [Guest access and the portal](#guest-access-and-the-portal-proposed).
+
+Not built yet: real uploads, downloads and links that work outside the tab that made them. `sample` in `receive` and `upload` stands in for a file and has no place in the API.
 
 ### Registering a customer
 
@@ -881,19 +947,39 @@ The mock server had to choose a behaviour for these. None is decided.
 29. Whoever reopens approved work needs `cases.review`, and may be the person who approved it.
 30. Invoices can be created and paid for completed work, and contact restrictions do not affect them.
 31. Case numbers and invoice numbers are separate series. In the fictional data they often look alike.
+32. Anyone with `follow_ups.manage` may give a task to any active colleague.
+33. Opening a conversation reads it for the whole team.
+34. Guest links are refused for a customer whose contact is restricted, and for a completed case. An upload link needs a document that is missing.
+35. An upload link keeps working after the file arrives, and then shows only that it was received. If the file is rejected, the same link accepts another.
+36. The portal shows issued invoices and never a draft. It offers no downloads, because nobody has decided who releases a file.
+37. Review tasks are made for files that arrive from now on, not for older ones.
 
-## Guest access (Proposed)
+## Guest access and the portal (Proposed)
 
-| Method and path                      | Purpose                                     |
-| ------------------------------------ | ------------------------------------------- |
-| `POST /engagements/{id}/guest-links` | Staff create a link with scope and expiry   |
-| `DELETE /guest-links/{id}`           | Staff revoke a link                         |
-| `POST /guest/sessions`               | Exchange a link token for a limited session |
-| `GET /guest/engagement`              | Only what the link permits                  |
+| Method and path                      | Service operation                   | Purpose                                     |
+| ------------------------------------ | ----------------------------------- | ------------------------------------------- |
+| `GET /engagements/{id}/guest-links`  | `guestLinks.list`                   | Links of a case, without their secrets      |
+| `POST /engagements/{id}/guest-links` | `guestLinks.create`                 | Staff create a link with scope and expiry   |
+| `DELETE /guest-links/{id}`           | `guestLinks.revoke`                 | Staff revoke a link                         |
+| `POST /guest/sessions`               | `access.openLink`                   | Exchange a link token for a limited session |
+| `GET /guest/engagement`              | `access.getLink`                    | Only what the link permits                  |
+| `POST /guest/uploads`                | `access.uploadToLink`               | Send the one document of the link           |
+| `GET /portal`                        | `access.getHome`                    | Everything on the portal home               |
+| `POST /portal/uploads`               | `access.uploadToCase`               | Send a missing document of an own case      |
+| `/portal/engagements/{id}/intake`    | `intake.get`, `saveDraft`, `submit` | The shared intake, for an own case          |
+
+- A link has one `scope`: `upload`, with one `requirementKey`, or `status`. It expires after 1, 3, 7 or 14 days.
+- The `token` is in the answer to creating the link, and never again. The address is `/guest#token`: the part after `#` is not sent to a server, and the page removes it at once.
+- The link decides everything. A guest never sends a customer, case or document ID. The answer has the service, the period and the item or the progress, and never a name.
+- An unknown, expired and revoked link all answer 410 `guest_link_expired`, so that nobody learns which tokens exist. Every request checks the link again.
+- No portal operation takes a customer ID. The session says who is asking. Another customer's case answers 404.
+- The portal's answer is built field by field. It never has notes, tasks, internal statuses, staff names, rejected files or draft invoices. Progress is one of five steps: intake, documents, preparation, review, completed.
+- Without a session, the answer is 401. A customer whose access mode is not `registered` gets 403.
+- A file from a guest or the portal waits for review like any other. It never changes the access mode.
 
 Requested safeguards: high-entropy tokens stored hashed, short expiry, revocation, a second verification step, rate limiting, an audit record, and removal of the token from the URL after the exchange. Guest screens reuse the intake and document shapes above.
 
-A link or portal session reaches one engagement and has one scope. The mock server enforces this for the development page `/dev/intake`:
+The development page `/dev/intake` still shows an earlier kind of session, for a whole intake or checklist. It is not offered as a guest link:
 
 | Scope    | May read                     | May change              |
 | -------- | ---------------------------- | ----------------------- |
@@ -919,7 +1005,7 @@ Any other engagement returns 404, and any other operation 403. Customers see tha
 
 ## Later modules
 
-Contracts will be proposed before each module's screens are built: CRA authorization, appointments, bookkeeping, changes to family links, companies, tickets, refunds and online payments, loyalty and referrals, reports, user administration and the customer portal.
+Contracts will be proposed before each module's screens are built: CRA authorization, bookkeeping, changes to family links, companies, tickets, refunds and online payments, loyalty and referrals, reports, user administration, booking by customers and downloads in the portal.
 
 ## Questions for Developer 1
 
@@ -940,6 +1026,9 @@ Contracts will be proposed before each module's screens are built: CRA authoriza
 15. How does the firm's CRA access to a customer relate to the authorization on each engagement?
 16. How is a working file stored and tied to a revision, and where is the signed authorization kept?
 17. Which system is the source of invoices and payments, and who sets tax rates and numbers there?
+18. Which calendar is the source of appointments, and how is a double booking prevented?
+19. Which provider carries WhatsApp, SMS and calls, how do incoming messages reach a customer, and what happens to one from an unknown number?
+20. What second check does a guest link need, and may a customer answer a whole intake through one?
 
 ## Change log
 
@@ -955,3 +1044,4 @@ Contracts will be proposed before each module's screens are built: CRA authoriza
 | 2026-12-17 | Document sources, statuses, matching, review, requests by channel and upload scope added | No                    |
 | 2026-12-17 | Preparation, independent review, authorization and filing status added                   | No                    |
 | 2026-12-17 | Invoices rewritten with lines, tax, issuing and calculated status. Payments added        | No                    |
+| 2026-12-17 | Inbox, one task store, appointments, guest links by scope and the portal home added      | No                    |

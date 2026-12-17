@@ -314,5 +314,37 @@ export function createBillingOperations({
     },
   };
 
-  return { invoices, payments };
+  // What customers may see of their own invoices. Never a draft.
+  const listIssued = (engagementIds) =>
+    store
+      .all("invoices")
+      .filter(
+        (item) =>
+          item.state !== "draft" && engagementIds.includes(item.engagementId),
+      )
+      .map(present)
+      .toSorted((a, b) => b.issuedOn.localeCompare(a.issuedOn))
+      .map(
+        ({
+          id,
+          reference,
+          status,
+          issuedOn,
+          dueOn,
+          totalCents,
+          balanceCents,
+          currency,
+        }) => ({
+          id,
+          reference,
+          status,
+          issuedOn,
+          dueOn,
+          totalCents,
+          balanceCents,
+          currency,
+        }),
+      );
+
+  return { invoices, payments, listIssued };
 }

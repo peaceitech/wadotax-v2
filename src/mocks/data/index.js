@@ -6,6 +6,7 @@ import { dailySnapshots } from "./daily-snapshots.js";
 import { details, engagements } from "./engagements.js";
 import { issuedInvoices } from "./invoices.js";
 import { preparations } from "./preparations.js";
+import * as scheduling from "./scheduling.js";
 import { serviceOfferings } from "./service-offerings.js";
 import { staffUsers } from "./staff-users.js";
 
@@ -18,6 +19,7 @@ export const tables = buildTables({
   staffUsers,
   dailySnapshots,
   ...customerRecords,
+  ...scheduling,
   documentFixtures,
   preparations,
   issuedInvoices,

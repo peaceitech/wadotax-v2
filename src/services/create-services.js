@@ -52,7 +52,18 @@ export const operations = {
   activity: ["list"],
   notes: ["create"],
   communications: ["create"],
-  followUps: ["list", "create", "complete"],
+  conversations: ["list", "get", "markRead"],
+  followUps: ["list", "create", "update", "complete", "reopen"],
+  appointments: [
+    "list",
+    "get",
+    "getDay",
+    "create",
+    "move",
+    "complete",
+    "cancel",
+  ],
+  guestLinks: ["list", "create", "revoke"],
   relationships: ["list"],
   tickets: ["list"],
   serviceOfferings: ["list"],
@@ -61,12 +72,19 @@ export const operations = {
   dashboard: ["getSummary", "getTrends"],
 };
 
+// What guests and registered customers may call. Never the staff operations.
+export const customerOperations = {
+  access: ["openLink", "getLink", "uploadToLink", "getHome", "uploadToCase"],
+  intake: ["get", "saveDraft", "submit"],
+  documentRequirements: ["list"],
+};
+
 /*
  * Wraps a provider so that screens see the same functions and the same errors
  * whether the data is fictional or comes from the API.
  * `loadProvider` returns a provider, or a promise for one.
  */
-export function createServices(loadProvider) {
+export function createServices(loadProvider, entities = operations) {
   const call =
     (entity, name) =>
     async (input = {}, options = {}) => {
@@ -84,7 +102,7 @@ export function createServices(loadProvider) {
       }
     };
   return Object.fromEntries(
-    Object.entries(operations).map(([entity, names]) => [
+    Object.entries(entities).map(([entity, names]) => [
       entity,
       Object.fromEntries(names.map((name) => [name, call(entity, name)])),
     ]),

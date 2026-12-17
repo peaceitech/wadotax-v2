@@ -45,6 +45,7 @@ export function createPreparationOperations({
   checkContact,
   presentEngagement,
   staffName,
+  tasks,
 }) {
   const recordOf = (engagementId) =>
     store
@@ -249,28 +250,18 @@ export function createPreparationOperations({
     const task = store
       .all("followUps")
       .find(({ id }) => id === decision?.followUpId);
-    if (task?.status === "open")
-      store.update("followUps", {
-        id: task.id,
-        version: task.version,
-        status: "done",
-        completedAt: new Date().toISOString(),
-      });
+    if (task?.status === "open") tasks.close(task);
   }
   function addTask(engagement, check, kind, { assignedTo, dueOn }) {
     if (dueOn < getToday()) refuse("dueOn", "Choose today or a later date.");
     checkAssignee(assignedTo);
-    const task = store.insert("followUps", {
-      id: `fol_${store.all("followUps").length + 1}`,
+    const task = tasks.add({
       customerId: engagement.customerId,
       engagementId: engagement.id,
       task: `${kind === "correction" ? "Correct" : "Follow up"}: ${check.label}`,
       checkKey: check.key,
       dueOn,
-      status: "open",
       assignedTo,
-      completedAt: null,
-      version: 1,
     });
     record("follow_up_scheduled", engagement, task.task);
     return task.id;

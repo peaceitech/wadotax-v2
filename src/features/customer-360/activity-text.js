@@ -2,10 +2,14 @@ import {
   BadgeCheck,
   BriefcaseBusiness,
   CalendarCheck,
+  CalendarClock,
   CalendarPlus,
+  CalendarX,
   ClipboardCheck,
   ClipboardList,
   FolderUp,
+  Link2,
+  Link2Off,
   Mail,
   MessageCircle,
   MessageSquareText,
@@ -86,6 +90,32 @@ const kinds = {
   follow_up_completed: [
     CalendarCheck,
     ({ subject }) => `Follow-up completed: ${subject}`,
+  ],
+  follow_up_updated: [PenLine, ({ subject }) => `Task changed: ${subject}`],
+  follow_up_reopened: [RotateCcw, ({ subject }) => `Task reopened: ${subject}`],
+  appointment_booked: [
+    CalendarPlus,
+    ({ subject }) => `Appointment booked: ${subject}`,
+  ],
+  appointment_moved: [
+    CalendarClock,
+    ({ subject }) => `Appointment moved: ${subject}`,
+  ],
+  appointment_completed: [
+    CalendarCheck,
+    ({ subject }) => `Appointment completed: ${subject}`,
+  ],
+  appointment_cancelled: [
+    CalendarX,
+    ({ subject }) => `Appointment cancelled: ${subject}`,
+  ],
+  guest_link_created: [
+    Link2,
+    ({ subject }) => `Guest link created: ${subject ?? "status only"}`,
+  ],
+  guest_link_revoked: [
+    Link2Off,
+    ({ subject }) => `Guest link revoked: ${subject ?? "status only"}`,
   ],
 };
 

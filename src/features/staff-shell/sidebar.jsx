@@ -31,7 +31,6 @@ import styles from "./shell.module.css";
 export function Sidebar({ compact = false, onExpand, onNavigate, slot }) {
   const { summary, openPanel } = useStaff();
   const counts = summary.data?.views;
-  const files = summary.data?.documents;
   const openCustomer = getOpenCustomer(usePathname());
   const open = (panel) => {
     onNavigate?.();
@@ -60,9 +59,7 @@ export function Sidebar({ compact = false, onExpand, onNavigate, slot }) {
         <>
           <Navigation
             compact={compact}
-            counts={counts}
-            files={files}
-            prepared={summary.data?.preparations}
+            summary={summary.data}
             onPanel={(kind) => open({ kind })}
             onExpand={onExpand}
             onNavigate={navigate}
@@ -120,9 +117,7 @@ export function Sidebar({ compact = false, onExpand, onNavigate, slot }) {
 // starting a service. `onStart` is there while a customer's page is open.
 function Navigation({
   compact,
-  counts,
-  files,
-  prepared,
+  summary,
   onPanel,
   onExpand,
   onNavigate,
@@ -188,15 +183,13 @@ function Navigation({
                     .filter(({ permission }) => !permission || can(permission))
                     .map((item) => {
                       const isActive = active.item === item;
+                      const [part, key] = item.count ?? [];
+                      const count = summary?.[part]?.[key];
                       const content = (
                         <>
                           <item.icon />
                           <span>{item.label}</span>
-                          {item.view && counts && <em>{counts[item.view]}</em>}
-                          {item.files && files && <em>{files[item.files]}</em>}
-                          {item.prepared && prepared && (
-                            <em>{prepared[item.prepared]}</em>
-                          )}
+                          {count !== undefined && <em>{count}</em>}
                         </>
                       );
                       return (

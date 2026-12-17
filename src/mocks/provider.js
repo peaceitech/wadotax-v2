@@ -13,7 +13,6 @@ import {
   createCommunicationSchema,
   createCustomerSchema,
   createEngagementSchema,
-  createFollowUpSchema,
   createNoteSchema,
   customerFields,
   findMatchesSchema,
@@ -68,6 +67,10 @@ import {
   createRequirement,
   createSubmission,
 } from "./records.js";
+import { createAppointmentOperations } from "./appointment-operations.js";
+import { createConversationOperations } from "./conversation-operations.js";
+import { createCustomerAccess } from "./customer-access-operations.js";
+import { createTaskOperations } from "./task-operations.js";
 import { createDocumentOperations } from "./document-operations.js";
 import { createBillingOperations } from "./billing-operations.js";
 import { createPreparationOperations } from "./preparation-operations.js";
@@ -209,12 +212,21 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     ...item,
     actorName: staffName(item.actorId),
     engagement: summaryOf(item.engagementId),
+    // No provider is connected, so nothing that staff write leaves the demo.
+    delivery: item.direction === "outbound" ? "not_sent" : null,
   });
-  const presentFollowUp = (item) => ({
-    ...item,
-    ownerName: staffName(item.assignedTo),
-    engagement: summaryOf(item.engagementId),
-  });
+  const describeTask = (item) => {
+    const { id, displayName, reference, accessMode } = store.find(
+      "customers",
+      item.customerId,
+    );
+    return {
+      ...item,
+      ownerName: staffName(item.assignedTo),
+      engagement: summaryOf(item.engagementId),
+      customer: { id, displayName, reference, accessMode },
+    };
+  };
 
   // An entry may only refer to the customer's own work.
   function checkOwnership({ customerId, engagementId }) {
@@ -544,28 +556,19 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         (!same(item.questionKey) ||
           !wanted.some(({ key }) => key === item.questionKey))
       )
-        store.update("followUps", {
-          id: item.id,
-          version: item.version,
-          status: "done",
-          completedAt: new Date().toISOString(),
-        });
+        tasks.close(item);
     const today = getToday();
     for (const { key, label } of wanted) {
       if (previous?.reviewKeys.includes(key) && same(key)) continue;
       if (openReviewsOf(id).some((item) => item.questionKey === key)) continue;
-      store.insert("followUps", {
-        id: `fol_${store.all("followUps").length + 1}`,
+      tasks.add({
         customerId,
         engagementId: id,
         // The question only. The answer stays in the intake.
         task: `Check the answer: ${label}`,
         questionKey: key,
         dueOn: dueOn && dueOn > today ? dueOn : today,
-        status: "open",
         assignedTo: assignedTo ?? getActor().actorId,
-        completedAt: null,
-        version: 1,
       });
     }
   }
@@ -758,6 +761,44 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       ),
     };
   }
+  const tasks = createTaskOperations({
+    store,
+    parse,
+    paginate,
+    includes,
+    allow,
+    mayDo,
+    log,
+    getUserId: () => userId,
+    checkOwnership,
+    checkAssignee,
+    describe: describeTask,
+  });
+  const appointmentWork = createAppointmentOperations({
+    store,
+    parse,
+    paginate,
+    allow,
+    log,
+    getUserId: () => userId,
+    checkOwnership,
+    checkAssignee,
+    checkContact,
+    checkOpen,
+    tasks,
+    staffName,
+    summaryOf,
+  });
+  const conversationWork = createConversationOperations({
+    store,
+    parse,
+    paginate,
+    includes,
+    allow,
+    presentEngagement,
+    requirementsOf,
+  });
+
   const documentWork = createDocumentOperations({
     store,
     parse,
@@ -775,6 +816,29 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       return engagement;
     },
     requirementsOf,
+    staffName,
+    tasks,
+    // The case's owner, if they may review files. Otherwise the team.
+    getReviewer({ assignedTo }) {
+      const owner = store.all("staffUsers").find(({ id }) => id === assignedTo);
+      return owner?.roles.some((role) =>
+        permissionsOf(role).includes("documents.review"),
+      )
+        ? owner.id
+        : null;
+    },
+  });
+
+  const billingWork = createBillingOperations({
+    store,
+    parse,
+    paginate,
+    includes,
+    allow,
+    log,
+    getUserId: () => userId,
+    getCase: (engagementId) => getCase(engagementId).summary,
+    nextNumber,
     staffName,
   });
 
@@ -811,6 +875,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     checkContact,
     presentEngagement,
     staffName,
+    tasks,
   });
 
   const handlers = {
@@ -1177,18 +1242,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
             }),
           },
         }
-      : createBillingOperations({
-          store,
-          parse,
-          paginate,
-          includes,
-          allow,
-          log,
-          getUserId: () => userId,
-          getCase: (engagementId) => getCase(engagementId).summary,
-          nextNumber,
-          staffName,
-        })),
+      : { invoices: billingWork.invoices, payments: billingWork.payments }),
 
     activity: {
       list(input) {
@@ -1225,11 +1279,13 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     communications: {
       create(input) {
         allow("customers.contact");
-        const { channel, customerId, engagementId, subject, body } = parse(
+        const { templateKey, ...values } = parse(
           createCommunicationSchema,
           input,
         );
+        const { channel, customerId, engagementId, subject } = values;
         checkContact(checkOwnership({ customerId, engagementId }), channel);
+        const body = conversationWork.resolveBody({ ...values, templateKey });
         return presentActivity(
           log(channel, customerId, engagementId, {
             direction: "outbound",
@@ -1239,58 +1295,9 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         );
       },
     },
-    followUps: {
-      list: ({ customerId, engagementId }) => ({
-        items: store
-          .all("followUps")
-          .filter(
-            (item) =>
-              item.status === "open" &&
-              (!customerId || item.customerId === customerId) &&
-              (!engagementId || item.engagementId === engagementId),
-          )
-          .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn))
-          .map(presentFollowUp),
-      }),
-      create(input) {
-        allow("follow_ups.manage");
-        const values = parse(createFollowUpSchema, input);
-        checkOwnership(values);
-        if (values.dueOn < getToday())
-          throw new ServiceError("validation_failed", {
-            fields: { dueOn: "Choose today or a later date." },
-          });
-        const followUp = store.insert("followUps", {
-          id: `fol_${store.all("followUps").length + 1}`,
-          ...values,
-          status: "open",
-          assignedTo: userId,
-          completedAt: null,
-          version: 1,
-        });
-        log("follow_up_scheduled", values.customerId, values.engagementId, {
-          subject: values.task,
-        });
-        return presentFollowUp(followUp);
-      },
-      complete({ id, version }) {
-        allow("follow_ups.manage");
-        // Checking an answer, or a flag of the review, is a decision about
-        // the case.
-        const { questionKey, checkKey } = store.find("followUps", id);
-        if (questionKey || checkKey) allow("engagements.update");
-        const saved = store.update("followUps", {
-          id,
-          version,
-          status: "done",
-          completedAt: new Date().toISOString(),
-        });
-        log("follow_up_completed", saved.customerId, saved.engagementId, {
-          subject: saved.task,
-        });
-        return presentFollowUp(saved);
-      },
-    },
+    followUps: tasks.operations,
+    appointments: appointmentWork.operations,
+    conversations: conversationWork.operations,
     relationships: {
       list({ customerId }) {
         store.find("customers", customerId);
@@ -1404,6 +1411,9 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         return {
           asOf: context.today,
           documents: tables.sample ? null : documentWork.summarize(),
+          inbox: conversationWork.summarize(),
+          tasks: tasks.summarize(),
+          appointments: appointmentWork.summarize(),
           preparations: tables.sample ? null : preparationWork.countViews(),
           metrics: Object.fromEntries(
             dashboardMetrics.map((view) => [view, metric(view)]),
@@ -1441,10 +1451,37 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     },
   };
 
+  const access = createCustomerAccess({
+    store,
+    parse,
+    allow,
+    log,
+    getUserId: () => userId,
+    staffName,
+    checkOpen,
+    checkAuthority,
+    requirementsOf,
+    presentEngagement,
+    organizationOf,
+    listIssuedInvoices: billingWork.listIssued,
+    handlers,
+    // Handlers run without waiting, so staff calls never see this session.
+    runAsCustomer(limits, run) {
+      const before = session;
+      session = limits;
+      try {
+        return run();
+      } finally {
+        session = before;
+      }
+    },
+  });
+  handlers.guestLinks = access.guestLinks;
+
   // Adds the delay and simulated failure, and copies everything in and out so
   // that a screen can never change a stored record directly.
   const operation =
-    (name, handler) =>
+    (name, handler, getScope = () => "") =>
     async (input, { signal, idempotencyKey } = {}) => {
       await wait(settings.latency ?? DEFAULT_LATENCY, signal);
       if (session && !customerOperations.includes(name))
@@ -1454,26 +1491,36 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         throw new ServiceError(
           failure in errorStatus ? failure : "server_error",
         );
-      const key = idempotencyKey && `${name} ${idempotencyKey}`;
+      const key = idempotencyKey && `${name} ${getScope()} ${idempotencyKey}`;
       if (completed.has(key)) return structuredClone(completed.get(key));
       const result = structuredClone(handler(structuredClone(input)));
       if (key) completed.set(key, result);
       return result;
     };
 
-  const provider = Object.fromEntries(
-    Object.entries(handlers).map(([entity, group]) => [
-      entity,
-      Object.fromEntries(
-        Object.entries(group).map(([name, handler]) => [
-          name,
-          operation(`${entity}.${name}`, handler),
-        ]),
-      ),
-    ]),
-  );
+  const wrap = (groups, prefix = "", getScope) =>
+    Object.fromEntries(
+      Object.entries(groups).map(([entity, group]) => [
+        entity,
+        Object.fromEntries(
+          Object.entries(group).map(([name, handler]) => [
+            name,
+            operation(`${prefix}${entity}.${name}`, handler, getScope),
+          ]),
+        ),
+      ]),
+    );
   return {
-    ...provider,
+    ...wrap(handlers),
+    // The same records for a guest or a registered customer, with their own
+    // few operations. Failures are named "customer.access.getHome".
+    customer: wrap(access.customer, "customer.", access.getGrantKey),
+    /*
+     * Opens the portal as one customer, for demonstrations and tests. A real
+     * server decides this from the sign-in. null signs out.
+     */
+    openPortal: (customerId) =>
+      access.setGrant(customerId && { kind: "portal", customerId }),
     previewRole: (role) => {
       previewedRole = role;
     },
@@ -1494,6 +1541,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     },
     reset() {
       store.reset();
+      access.setGrant(null);
       completed.clear();
       previewedRole = null;
       userId = currentUserId;

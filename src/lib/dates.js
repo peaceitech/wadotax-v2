@@ -19,6 +19,31 @@ export function getToday(now = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
+const clockParts = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  hourCycle: "h23",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+// The practice's clock at a moment, as "HH:MM".
+export function getLocalTime(now = new Date()) {
+  const { hour, minute } = Object.fromEntries(
+    clockParts.formatToParts(now).map(({ type, value }) => [type, value]),
+  );
+  return `${hour}:${minute}`;
+}
+// The moment at which the practice's clock shows a date and time. It stays
+// right when the clocks change.
+export function toInstant(date, time) {
+  const wanted = Date.parse(`${date}T${time}:00Z`);
+  const offsetAt = (moment) => {
+    const at = new Date(moment);
+    return Date.parse(`${getToday(at)}T${getLocalTime(at)}:00Z`) - moment;
+  };
+  const guess = wanted - offsetAt(wanted);
+  return new Date(wanted - offsetAt(guess)).toISOString();
+}
+
 export const addDays = (date, days) =>
   new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
 

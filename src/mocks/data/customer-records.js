@@ -13,7 +13,13 @@ const activity = (
   engagement,
   kind,
   days,
-  { actor = "maya", direction = null, subject = null, body = null } = {},
+  {
+    actor = "maya",
+    direction = null,
+    subject = null,
+    body = null,
+    occurredAt = at(days),
+  } = {},
 ) => ({
   id: `act_${index}`,
   customerId: `cus_${customer}`,
@@ -23,8 +29,10 @@ const activity = (
   subject,
   body,
   actorId: direction === "inbound" ? null : `usr_${actor}`,
-  occurredAt: at(days),
+  occurredAt,
 });
+// A moment ago, so that WhatsApp still allows free text.
+const recently = new Date(Date.now() - 95 * 60_000).toISOString();
 const inbound = (body, subject) => ({ direction: "inbound", subject, body });
 const outbound = (body, subject, actor) => ({
   direction: "outbound",
@@ -40,10 +48,34 @@ export const activities = [
     1042,
     3202,
     "whatsapp",
-    -1,
-    inbound("Can I finish the rest of my intake by phone?"),
+    0,
+    {
+      ...inbound("Can I finish the rest of my intake by phone?"),
+      occurredAt: recently,
+    },
   ],
   [1041, 3207, "sms", -1, inbound("I dropped off my slips this morning.")],
+  [
+    1036,
+    3212,
+    "email",
+    -1,
+    inbound("Where do I add my investment slips?", "My slips"),
+  ],
+  [
+    1040,
+    3203,
+    "email",
+    -1,
+    inbound("Can I use the link from my phone?", "Upload link"),
+  ],
+  [
+    1037,
+    3201,
+    "note",
+    -1,
+    { body: "Contact paused. A supervisor reviews this file first." },
+  ],
   [
     1040,
     3203,
@@ -56,24 +88,17 @@ export const activities = [
     ),
   ],
   [1039, 3227, "phone", -2, outbound("Confirmed who signs.", null, "aman")],
+  [
+    1034,
+    3208,
+    "whatsapp",
+    -3,
+    inbound("Thanks, I will look for the receipts."),
+  ],
   [1042, 3225, "engagement_assigned", -4, { subject: "Daniel K." }],
   [1041, 3207, "engagement_opened", -6],
   [1039, 3204, "engagement_opened", -9],
 ].map((values, index) => activity(index + 1, ...values));
-
-export const followUps = [
-  {
-    id: "fol_1",
-    customerId: "cus_1041",
-    engagementId: "eng_3207",
-    task: "Confirm the new address",
-    dueOn: addDays(today, 1),
-    status: "open",
-    assignedTo: "usr_nora",
-    completedAt: null,
-    version: 1,
-  },
-];
 
 // Companies have their own ID. `customerId` is set when WadoTax also has a
 // customer record for the company.

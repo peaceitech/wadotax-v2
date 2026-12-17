@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { CircleCheck, FolderSearch } from "lucide-react";
+import {
+  CircleCheck,
+  FolderSearch,
+  ListPlus,
+  MessageSquareText,
+} from "lucide-react";
+import { ButtonLink } from "@/components/shared/button-link";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { CardSkeleton } from "@/components/shared/loading";
@@ -14,16 +20,20 @@ import {
   Section,
 } from "@/components/shared/section";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Booked } from "@/features/appointments/booked";
 import { CaseBilling } from "@/features/billing/parts";
 import { describeActivity } from "@/features/customer-360/activity-text";
 import { FollowUps } from "@/features/customer-360/follow-ups";
 import { Documents } from "@/features/documents/documents";
 import { FileEntries } from "@/features/documents/file-entries";
+import { GuestLinks } from "@/features/guest-links/guest-links";
 import {
   customerHref,
   folderHref,
   getBack,
+  inboxHref,
   workHref,
 } from "@/features/staff-shell/navigation";
 import { PageHeader } from "@/features/staff-shell/page-header";
@@ -58,7 +68,7 @@ export function EngagementPage({ engagementId }) {
 }
 
 function EngagementRecord({ engagementId }) {
-  const { revision, previousHref } = useStaff();
+  const { revision, previousHref, can, openPanel } = useStaff();
   const { data, error, reload } = useRequest(
     async (signal) => {
       const engagement = await engagements.get(
@@ -101,6 +111,12 @@ function EngagementRecord({ engagementId }) {
     );
 
   const { engagement, customer, staff } = data;
+  // What a new task or booking from this page belongs to.
+  const context = {
+    customer,
+    openWork: engagement.closedAt ? [] : [engagement],
+    engagementId: engagement.closedAt ? null : engagement.id,
+  };
   const back = getBack(previousHref, {
     href: customerHref(customer.id),
     label: "Back to Customer 360",
@@ -122,7 +138,24 @@ function EngagementRecord({ engagementId }) {
         }
         back={back}
         start={false}
-      />
+      >
+        <ButtonLink
+          variant="outline"
+          href={inboxHref(customer.id, engagement.id)}
+        >
+          <MessageSquareText data-icon="inline-start" />
+          Conversation
+        </ButtonLink>
+        {can("follow_ups.manage") && (
+          <Button
+            variant="outline"
+            onClick={() => openPanel({ kind: "task", ...context })}
+          >
+            <ListPlus data-icon="inline-start" />
+            New task
+          </Button>
+        )}
+      </PageHeader>
       <div className="grid items-start gap-4 min-[901px]:grid-cols-[minmax(0,1.7fr)_minmax(290px,1fr)] min-[901px]:gap-[18px]">
         <div className="min-w-0 space-y-4 min-[901px]:space-y-[18px]">
           <Section title="Case details">
@@ -151,7 +184,9 @@ function EngagementRecord({ engagementId }) {
         <div className="min-w-0 space-y-4 min-[901px]:space-y-[18px]">
           <Status engagement={engagement} />
           <FollowUps customerId={customer.id} engagementId={engagement.id} />
+          {engagement.closedAt ? null : <Booked {...context} />}
           <CaseBilling engagementId={engagement.id} />
+          <GuestLinks engagement={engagement} />
           <CaseNotes engagement={engagement} />
         </div>
       </div>

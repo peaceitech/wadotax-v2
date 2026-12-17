@@ -7,9 +7,9 @@ import { getWorkLabel } from "@/lib/labels";
 const GENERAL = "general";
 
 // Which of the customer's services an entry is about. It starts with the most
-// urgent open one. Spread the result into <RelatedWork />.
-export function useRelatedWork(openWork) {
-  const [chosen, setChosen] = useState(openWork[0]?.id ?? GENERAL);
+// urgent open one, or with `first`: a case, or null for none. Spread the result into <RelatedWork />.
+export function useRelatedWork(openWork, first = openWork[0]?.id) {
+  const [chosen, setChosen] = useState(first ?? GENERAL);
   return {
     openWork,
     chosen,

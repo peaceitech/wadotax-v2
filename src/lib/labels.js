@@ -294,6 +294,64 @@ export const filingStatusLabels = {
   not_filed: "Not filed",
   ready_to_file: "Ready to file",
 };
+
+export const taskViewLabels = {
+  open: "Open",
+  today: "Today",
+  overdue: "Overdue",
+  done: "Done",
+  reminders: "Reminders",
+};
+// Where a task came from. See getTaskSource().
+export const taskSourceLabels = {
+  manual: "Staff",
+  intake: "Intake",
+  preparation: "Preparation",
+  document: "Document",
+  appointment: "Appointment",
+};
+export const appointmentKindLabels = { office: "In office", phone: "Phone" };
+export const appointmentStatusLabels = {
+  booked: "Booked",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+// Why a time cannot be chosen. See appointments.getDay.
+export const slotLabels = {
+  past: "Past",
+  staff_busy: "Staff member booked",
+  customer_busy: "Customer booked",
+};
+export const guestScopeLabels = {
+  upload: "Upload one document",
+  status: "Check status",
+};
+export const guestLinkStateLabels = {
+  active: "Active",
+  expired: "Expired",
+  revoked: "Revoked",
+};
+
+// Progress in the customer's words. It never describes work inside the team.
+export const customerStepLabels = {
+  intake: "Intake",
+  documents: "Documents",
+  preparation: "Preparation",
+  review: "Review",
+  completed: "Completed",
+};
+export const customerStatusLabels = {
+  needs_information: "Waiting for your information",
+  checking_information: "Checking your information",
+  needs_documents: "Waiting for documents",
+  checking_documents: "Checking your documents",
+  preparing: "In preparation",
+  needs_reply: "Waiting for your reply",
+  reviewing: "In review",
+  needs_approval: "Waiting for your approval",
+  reviewed: "Reviewed",
+  completed: "Completed",
+};
 // The history of a preparation. `detail` depends on the event.
 export const preparationEventLabels = {
   started: () => "Preparation started",

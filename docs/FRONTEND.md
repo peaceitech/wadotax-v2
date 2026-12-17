@@ -94,6 +94,9 @@ The owner approved Customer 360 V2 as the design reference. Choose the pattern b
 | Phone call                                 | Small confirmation, then the outcome                        |
 | Email, file request, customer search       | Centred form                                                |
 | Follow-up                                  | Calendar popover beside the button                          |
+| Conversation                               | A page with the list beside it. On a phone, one at a time   |
+| Task, booking, guest link                  | Centred form, with the customer and case already chosen     |
+| Moving or cancelling an appointment        | Centred form, and a confirmation before cancelling          |
 | Start service, new customer                | A page, with the service and review steps in a centred form |
 | Case, settings                             | A page of its own, with a way back                          |
 | Intake                                     | A page with five steps, opened from the case                |
@@ -117,6 +120,8 @@ The owner approved Customer 360 V2 as the design reference. Choose the pattern b
 - Keep search, filters and pages of a list in `useListState`. It lasts until the page is refreshed, and never reaches the address or the browser's storage, because search text can be a name.
 - Use `getContactBlock` before offering a call or message. The preferred channel and the access mode never mean that contact is allowed.
 - Lists show masked phone numbers and emails. Only the customer's own page shows them in full.
+- Keep an unsent message with `useDraft`, keyed by customer, case and channel. It lasts until the page is refreshed. Never carry text to another key.
+- Say when nothing was sent. A logged message, booking or link never suggests that the customer was notified.
 - Show money with `formatMoney` and read it with `parseMoney`. Never multiply or divide dollars.
 - After a save, wait for the new version before offering the next change on the same record. `CheckDeck` shows how.
 - Add display settings to `lib/preferences.js`, with a default and a validation rule. Never add customer data, names, search text or filters.

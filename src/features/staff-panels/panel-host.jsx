@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import { FormDialog } from "@/components/shared/form-dialog";
+import { AppointmentForm } from "@/features/appointments/appointment-form";
+import { ManageAppointment } from "@/features/appointments/manage-appointment";
+import { GuestLinkForm } from "@/features/guest-links/guest-link-form";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { ReceiveForm } from "@/features/documents/receive-form";
 import { RequestPanel } from "@/features/documents/request-form";
 import { StartForCustomer } from "@/features/start-service/start-for-customer";
+import { TaskForm } from "@/features/tasks/task-form";
 import { CustomerPicker } from "./customer-picker";
 import { HelpPanel } from "./help-panel";
 
@@ -16,6 +20,18 @@ const panels = {
   start: { Dialog: StartForCustomer },
   "receive-document": { title: "Receive documents", Content: ReceiveForm },
   "request-documents": { title: "Request documents", Content: RequestPanel },
+  // { task } changes one. Otherwise { customer, openWork, engagementId }, or
+  // nothing to choose a case first.
+  task: {
+    title: ({ task }) => (task ? "Edit task" : "New task"),
+    Content: TaskForm,
+  },
+  appointment: { title: "Book an appointment", Content: AppointmentForm },
+  "manage-appointment": {
+    title: "Manage appointment",
+    Content: ManageAppointment,
+  },
+  "guest-link": { title: "Create a guest link", Content: GuestLinkForm },
   help: { title: "Help & shortcuts", Content: HelpPanel },
 };
 
@@ -38,7 +54,11 @@ export function PanelHost({ panel }) {
       />
     );
   return (
-    <FormDialog open={Boolean(panel)} title={title} onClose={closePanel}>
+    <FormDialog
+      open={Boolean(panel)}
+      title={typeof title === "function" ? title(shown.panel) : title}
+      onClose={closePanel}
+    >
       {Content && <Content key={shown.count} {...shown.panel} />}
     </FormDialog>
   );

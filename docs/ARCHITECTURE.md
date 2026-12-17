@@ -84,6 +84,9 @@ src/
     staff/                Staff workspace and admin; shared staff layout
       dashboard/page.js
       work/page.js        Any filtered list of open work
+      inbox/page.js       Conversations of the whole team
+      tasks/page.js       Every staff task
+      appointments/page.js   The schedule, one day at a time
       start/page.js       Start a service and register a customer
       customers/page.js
       customers/[customerId]/page.js          Customer 360
@@ -97,11 +100,13 @@ src/
       documents/[documentId]/page.js          Review of one document
       documents/folders/[engagementId]/page.js   Files of one engagement
       settings/page.js    Own profile and display settings
-    (portal)/portal/      Registered customers; portal layout
+    portal/page.js        Home of a registered customer
+    guest/page.js         What a guest link opens
     welcome/page.js       Customer landing page, for all access modes
     dev/components/       Component showcase, development only
     dev/intake/           Intake as customers see it, development only
-    (guest)/guest/        Guest links; minimal layout
+    dev/customer/         Portal and guest links with sample sessions,
+                          development only
   components/
     ui/                   shadcn/ui components
     motion/               Reusable animated artwork
@@ -121,11 +126,18 @@ src/
                           shared by the two pages above
     preparation/          Queue, check cards, review and authorization
     billing/              Invoices, payments, the editor and the paper invoice
+    inbox/                Conversations, message form and drafts
+    tasks/                Task list and form, and choosing a case
+    appointments/         Schedule, booking and changes
+    guest-links/          Making and revoking links, for staff
+    customer-access/      Portal and guest pages
     profile/              Settings page
     staff-prototype/      The original prototype, until it is replaced
     welcome/
   services/               Only place that reads or writes data
-    index.js              What screens import, and the choice of provider
+    index.js              What staff screens import
+    customer.js           What the portal and guest pages import
+    source.js             The choice of provider
     prototype.js          The same services with the prototype's own records
     customer-preview.js   Limited customer sessions, for /dev/intake only
     create-services.js    The operations every provider must supply
@@ -174,10 +186,10 @@ screen ─> useRequest ─> services (one interface, one error type) ─> provid
 - Screens import functions such as `engagements.list()` from `@/services`. They cannot tell which provider answers.
 - A provider is an object with the operations listed in `create-services.js`. Each takes `(input, { signal })` and returns a promise.
 - The provider validates, calculates status and checks versions, as the server will. Forms may validate first with the same schemas, to help the user.
-- `services/index.js` selects the provider. An unknown provider or missing operation fails with `not_configured`. Nothing falls back to fictional data.
+- `services/source.js` selects the provider. An unknown provider or missing operation fails with `not_configured`. Nothing falls back to fictional data.
 - The mock provider is loaded on demand, in the browser. Never call it from server code: its records would be shared by all visitors.
 
-To connect the API: write `src/services/api-provider.js`, which turns each operation into a request and each failure into a `ServiceError`. Register it in `services/index.js` and change `source`. If the agreed API differs from the proposal, convert the shapes in that file, not in the screens.
+To connect the API: write `src/services/api-provider.js`, which turns each operation into a request and each failure into a `ServiceError`. Register it in `services/source.js` and change `source`. If the agreed API differs from the proposal, convert the shapes in that file, not in the screens.
 
 ### Staff workspace
 
@@ -220,6 +232,23 @@ To connect the API: write `src/services/api-provider.js`, which turns each opera
 - `Paper` in `features/billing` is the invoice on screen, in the preview and in print.
 - `mocks/billing-operations.js` cannot reach the stage, the preparation or the filing of a case, and `mocks/preparation-operations.js` cannot reach billing. Keep it that way.
 - The prototype keeps its own, older invoice shape (`createSampleInvoice`).
+
+### Inbox, tasks and appointments
+
+- A conversation is not a record. `mocks/conversation-operations.js` reads it from the activity and stores only how far the team has read.
+- `MessageForm` writes every message, call and note, in the inbox and in Customer 360.
+- `followUps` is the only store of tasks. `mocks/task-operations.js` owns it, and the intake, preparation, document and appointment operations add and close tasks through it. Do not give a module its own tasks.
+- `lib/workflow/tasks.js` holds what a task belongs to, who may complete it, and its lists. `getTaskHref` is the only link to the work behind it.
+- `lib/workflow/appointments.js` holds the opening hours. Times are Toronto times on screen and instants in storage, through `toInstant`.
+- An appointment finds its preparation task by `appointmentId`, never by its text.
+- Shared forms: `openPanel({ kind: "task" | "appointment", customer, openWork, engagementId })`, `"manage-appointment"` and `"guest-link"`.
+
+### Portal and guest pages
+
+- These pages import `services/customer.js` only, never the staff services. No operation there takes a customer ID.
+- `mocks/customer-access-operations.js` builds the answers for customers field by field. Never pass on a staff record.
+- `/portal` and `/guest` have no sample session. Only `/dev/customer` can open one, with `previewPortal`.
+- `CustomerIntake` shows the shared intake to customers, in the portal and at `/dev/intake`.
 
 ## Next.js conventions
 

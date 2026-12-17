@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   accessModes,
   activityKinds,
+  appointmentKinds,
   authorizationMethods,
   channels,
   contactChannels,
@@ -15,6 +16,8 @@ import {
   engagementStages,
   engagementStatuses,
   followUpReasons,
+  guestLinkDays,
+  guestScopes,
   intakeSteps,
   invoiceFilters,
   invoiceSorts,
@@ -29,11 +32,13 @@ import {
   requirementStatuses,
   sampleFiles,
   serviceTypes,
+  taskViews,
   taxModes,
   workScopes,
   workSorts,
   workViews,
 } from "./constants.js";
+import { appointmentTimes, isWorkday } from "./workflow/appointments.js";
 import { MAX_LINES } from "./workflow/billing.js";
 import { getUnanswered } from "./workflow/intake.js";
 
@@ -205,17 +210,122 @@ export const createCommunicationSchema = z
     ...entry,
     channel: z.enum(contactChannels),
     subject: nameOf("Enter a subject.", 90).nullable().default(null),
-    body: nameOf("Write the message first.", 1000),
+    body: nameOf("Write the message first.", 1000).optional(),
+    // An approved text, for WhatsApp. The server fills in the words.
+    templateKey: z.string().min(1).optional(),
+  })
+  .refine(({ body, templateKey }) => body || templateKey, {
+    path: ["body"],
+    message: "Write the message first.",
   })
   .refine(({ channel, subject }) => channel !== "email" || subject, {
     path: ["subject"],
     message: "Enter a subject.",
   });
-export const createFollowUpSchema = z.strictObject({
-  ...entry,
+export const listConversationsSchema = z.strictObject({
+  search: z.string().default(""),
+  unread: z.boolean().default(false),
+  ...page,
+});
+export const markReadSchema = z.strictObject({
+  customerId: id,
+  // The newest entry that was on screen.
+  activityId: id,
+});
+
+/* Tasks and appointments */
+
+const taskFields = {
   task: nameOf("Describe what needs following up.", 180),
   dueOn: z.iso.date("Choose a date."),
+  assignedTo: id,
+  priority: z.enum(priorities, "Select a priority."),
+  remind: z.boolean(),
+};
+export const createFollowUpSchema = z.strictObject({
+  ...entry,
+  ...taskFields,
+  assignedTo: id.optional(),
+  priority: taskFields.priority.default("normal"),
+  remind: taskFields.remind.default(true),
 });
+export const updateFollowUpSchema = z
+  .strictObject(taskFields)
+  .partial()
+  .extend({ id, version });
+export const changeFollowUpSchema = z.strictObject({ id, version });
+export const listFollowUpsSchema = z.strictObject({
+  search: z.string().default(""),
+  customerId: id.optional(),
+  engagementId: id.optional(),
+  ownerId: id.optional(),
+  view: z.enum(taskViews).default("open"),
+  ...page,
+  limit: page.limit.default(100),
+});
+
+const appointmentFields = {
+  assignedTo: z.string("Select a staff member.").min(1),
+  kind: z.enum(appointmentKinds, "Choose a visit type."),
+  date: z.iso
+    .date("Choose a date.")
+    .refine(isWorkday, "Choose a weekday. The office is closed on weekends."),
+  time: z.enum(appointmentTimes, "Choose a time."),
+};
+export const bookAppointmentSchema = z.strictObject({
+  ...entry,
+  ...appointmentFields,
+});
+export const moveAppointmentSchema = z.strictObject({
+  id,
+  version,
+  ...appointmentFields,
+});
+export const changeAppointmentSchema = z.strictObject({ id, version });
+export const listAppointmentsSchema = z
+  .strictObject({
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    customerId: id.optional(),
+    engagementId: id.optional(),
+    // "booked", or "history" for completed and cancelled ones.
+    view: z.enum(["booked", "history"]).default("booked"),
+    ...page,
+    limit: page.limit.default(100),
+  })
+  .refine(({ from, to }) => !from || !to || from <= to, { path: ["to"] });
+export const appointmentDaySchema = z.strictObject({
+  date: z.iso.date(),
+  assignedTo: id,
+  customerId: id.nullable().default(null),
+  // The appointment being moved, which does not block itself.
+  exceptId: id.optional(),
+});
+
+/* Customer access */
+
+export const createGuestLinkSchema = z
+  .strictObject({
+    engagementId: id,
+    scope: z.enum(guestScopes, "Choose what the link is for."),
+    requirementKey: z.string().min(1).nullable().default(null),
+    days: z
+      .int()
+      .refine((days) => guestLinkDays.includes(days), "Choose how long.")
+      .default(7),
+  })
+  .refine(
+    ({ scope, requirementKey }) => (scope === "upload") === !!requirementKey,
+    { path: ["requirementKey"], message: "Choose the document." },
+  );
+export const revokeGuestLinkSchema = z.strictObject({ id, version });
+export const customerUploadSchema = z.strictObject({
+  engagementId: id,
+  requirementKey: z.string().min(1),
+  sample: z.enum(["pdf", "photo", "unsupported"]).default("pdf"),
+});
+export const guestUploadSchema = customerUploadSchema.pick({ sample: true });
+
 export const requestDocumentsSchema = z.strictObject({
   engagementId: id,
   keys: z.array(z.string()).min(1, "Choose at least one document."),

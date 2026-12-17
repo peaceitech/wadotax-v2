@@ -190,7 +190,18 @@ export const invoiceSorts = [
 ];
 export const taxModes = ["added", "included", "none"];
 export const paymentMethods = ["e_transfer", "card", "cash", "cheque"];
-export const followUpStatuses = ["open", "done"];
+
+// A follow-up is a staff task. "cancelled" is for tasks whose reason is gone.
+// The rules are in lib/workflow/tasks.js.
+export const followUpStatuses = ["open", "done", "cancelled"];
+export const taskViews = ["open", "today", "overdue", "done", "reminders"];
+
+export const appointmentKinds = ["office", "phone"];
+export const appointmentStatuses = ["booked", "completed", "cancelled"];
+
+// What a guest link permits. See lib/workflow/customer-access.js.
+export const guestScopes = ["upload", "status"];
+export const guestLinkDays = [1, 3, 7, 14];
 
 // Entries of the history that need the right to see billing.
 export const billingKinds = ["invoice_issued", "payment_recorded"];
@@ -223,7 +234,15 @@ export const activityKinds = [
   "preferences_updated",
   "access_changed",
   "follow_up_scheduled",
+  "follow_up_updated",
   "follow_up_completed",
+  "follow_up_reopened",
+  "appointment_booked",
+  "appointment_moved",
+  "appointment_completed",
+  "appointment_cancelled",
+  "guest_link_created",
+  "guest_link_revoked",
 ];
 
 // Proposed. The server decides and checks them; see docs/API-CONTRACT.md.
@@ -242,6 +261,8 @@ export const permissions = [
   "cases.prepare",
   "cases.review",
   "follow_ups.manage",
+  "appointments.manage",
+  "guest_links.manage",
   "notes.create",
   "billing.view",
   "billing.manage",

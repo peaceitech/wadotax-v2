@@ -1,9 +1,11 @@
 "use client";
 
-import { CalendarPlus, Check } from "lucide-react";
+import { CalendarPlus, Check, PenLine } from "lucide-react";
+import { ButtonLink } from "@/components/shared/button-link";
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { Button } from "@/components/ui/button";
 import { useStaff } from "@/features/staff-shell/staff-context";
+import { getTaskHref } from "@/features/tasks/task-links";
 import { getDuePhrase } from "@/features/work-queue/due-date";
 import { useRequest } from "@/hooks/use-request";
 import { useSave } from "@/hooks/use-save";
@@ -31,12 +33,7 @@ export function FollowUps({ customerId, engagementId }) {
 }
 
 function FollowUp({ item }) {
-  const { refresh, notify, can } = useStaff();
-  // Checking an intake answer, or a flag of the review, is a decision about
-  // the case.
-  const mayComplete =
-    can("follow_ups.manage") &&
-    (!(item.questionKey || item.checkKey) || can("engagements.update"));
+  const { refresh, notify, openPanel } = useStaff();
   const { saving, error, save } = useSave();
   async function complete() {
     const { id, version } = item;
@@ -66,7 +63,27 @@ function FollowUp({ item }) {
               .join(" · ")}
           </p>
         </div>
-        {mayComplete && (
+        {item.source === "document" && (
+          <ButtonLink
+            size="sm"
+            variant="outline"
+            aria-label={`Open: ${item.task}`}
+            href={getTaskHref(item)}
+          >
+            Open
+          </ButtonLink>
+        )}
+        {item.mayEdit && (
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={`Edit: ${item.task}`}
+            onClick={() => openPanel({ kind: "task", task: item })}
+          >
+            <PenLine />
+          </Button>
+        )}
+        {item.mayComplete && (
           <Button
             size="sm"
             variant="outline"

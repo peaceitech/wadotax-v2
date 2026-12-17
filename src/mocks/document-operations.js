@@ -34,6 +34,8 @@ export function createDocumentOperations({
   openCase,
   requirementsOf,
   staffName,
+  tasks,
+  getReviewer,
 }) {
   const sameItem = (a, b) =>
     a.engagementId === b.engagementId && a.requirementKey === b.requirementKey;
@@ -89,14 +91,17 @@ export function createDocumentOperations({
 
   // Changes one document, and keeps what happened before.
   function change(document, version, event, changes) {
-    return presentFull(
-      store.update("documents", {
-        ...changes,
-        id: document.id,
-        version,
-        history: [...document.history, event],
-      }),
-    );
+    const { engagementId, requirementKey } = document;
+    const saved = store.update("documents", {
+      ...changes,
+      id: document.id,
+      version,
+      history: [...document.history, event],
+    });
+    // The item it was filed under, and the one it belongs to now.
+    syncReview({ engagementId, requirementKey });
+    syncReview(saved);
+    return presentFull(saved);
   }
   // For a change by a reviewer: the right to review, the latest version, a
   // status that allows it and a case that is still open.
@@ -122,6 +127,25 @@ export function createDocumentOperations({
   }
   const record = (kind, { customerId, id }, subject) =>
     log(kind, customerId, id, { subject });
+
+  // Keeps the review task of one checklist item in step with its files.
+  function syncReview({ engagementId, requirementKey }) {
+    if (!engagementId) return;
+    const engagement = store.find("engagements", engagementId);
+    tasks.syncReview({
+      engagement,
+      requirementKey,
+      label: labelOf({ engagementId, requirementKey }),
+      waiting: store
+        .all("documents")
+        .some(
+          (item) =>
+            sameItem(item, { engagementId, requirementKey }) &&
+            isInDocumentView("needs_review", item),
+        ),
+      owner: getReviewer(engagement),
+    });
+  }
 
   function arrive({ source, sample, eventId, ...values }, target) {
     const { engagementId, requirementKey } = values;
@@ -184,6 +208,7 @@ export function createDocumentOperations({
     );
     if (target && !held)
       record("document_received", target.engagement, target.requirement.label);
+    syncReview(document);
     return document;
   }
 
