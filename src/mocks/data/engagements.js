@@ -1,3 +1,4 @@
+import { periodServices } from "../../lib/constants.js";
 import { addDays, getToday } from "../../lib/dates.js";
 import { createEngagement } from "../records.js";
 import { customers } from "./customers.js";
@@ -73,6 +74,11 @@ const closed = [
   [1042, "personal_t1", "2023-04-20", { taxYear: 2022 }],
 ];
 
+// A company's own organization, for the services that belong to a company.
+const companies = { 1039: "org_027", 1027: "org_031" };
+const organizationOf = (customer, service) =>
+  (periodServices.includes(service) && companies[customer]) || null;
+
 const firstChannels = Object.fromEntries(
   customers.map(({ id, firstChannel }) => [id, firstChannel]),
 );
@@ -80,6 +86,7 @@ const stages = ["inquiry", "in_progress", "awaiting_reply"];
 const openEngagements = open.map(
   ([customer, service, goal, owner, due, values], index) =>
     createEngagement(3201 + index, `cus_${customer}`, service, {
+      organizationId: organizationOf(customer, service),
       intakeChannel: firstChannels[`cus_${customer}`],
       assignedTo: `usr_${owner}`,
       dueOn: addDays(today, due),
@@ -93,6 +100,7 @@ export const engagements = [
   ...openEngagements,
   ...closed.map(([customer, service, date, values], index) =>
     createEngagement(3101 + index, `cus_${customer}`, service, {
+      organizationId: organizationOf(customer, service),
       closedAt: `${date}T15:00:00Z`,
       ...values,
     }),

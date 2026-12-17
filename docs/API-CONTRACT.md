@@ -117,10 +117,10 @@ Gaps to settle:
 
 - These limit actions, not records. The mock shows every customer to every role. The server should also limit preparers to authorized cases and reviewers to approved queues.
 - Marking a document as received needs `documents.review`, so reception cannot record paper handed in at the desk.
-- Creating an engagement may set its owner and priority without the two permissions above.
+- When creating an engagement, choosing another owner needs `engagements.reassign`, and marking it urgent needs `engagements.set_priority`, except for a CRA letter. Anyone who may create it can assign it to themselves or leave it unassigned.
 - Saving intake has no permission yet.
 
-**Escalation (Proposed, not built):** staff who cannot reassign or change priority send a request with a reason. A supervisor with the permission approves it or makes the change directly. Either way the server records who, when, the old and new values, and the reason. This needs something like `POST /engagements/{id}/escalations` and a required `reason` on those changes.
+**Escalation (Proposed, not built):** staff who cannot reassign or change priority send a request with a reason. Only a supervisor with the permission approves it or makes the change. The server records the requester, approver, target, reason, old and new values, outcome and time. This needs something like `POST /engagements/{id}/escalations` and a required `reason` on those changes.
 
 ## Main records (Proposed)
 
@@ -188,6 +188,8 @@ A SIN is never part of this response. If staff must view or enter one, it needs 
   "id": "eng_example",
   "reference": "E-3201",
   "customerId": "cus_example",
+  "organizationId": null,
+  "organization": null,
   "service": "personal_t1",
   "taxYear": 2026,
   "periodStart": null,
@@ -242,7 +244,7 @@ Confirmed by the owner. The server must enforce these and return 409 with the ex
 | Service              | Only one for each                                                    |
 | -------------------- | -------------------------------------------------------------------- |
 | `personal_t1`        | Customer and tax year. Individuals only. Self-employment is included |
-| `corporate_t2`       | Corporation and fiscal period                                        |
+| `corporate_t2`       | Organization and fiscal period                                       |
 | `gst_hst`            | Customer and reporting period                                        |
 | `bookkeeping`        | Customer and service period                                          |
 | `cra_letter`, `form` | No limit                                                             |
@@ -385,7 +387,19 @@ One history for each customer. The newest entry comes first.
 
 - An organization has its own ID and is independent of its people. `customerId` is set when the company also has a customer record. `company` is filled on that record, with its members.
 - `verified` means that staff confirmed the membership. `authorized` means that staff recorded permission to discuss each other's file. Neither shares any data by itself.
-- The T2 rule currently uses the company's customer record. It should use the organization and its fiscal period once question 10 is answered.
+
+**Work for a company.** An engagement for a T2, GST/HST or bookkeeping can name an `organizationId`. Two engagements are the same work when the organization, service and period match, whoever asked for it.
+
+| Customer                                              | Result                                                                            |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
+| A corporation                                         | The server fills in the corporation's own organization                            |
+| A person with a verified membership                   | Accepted, and the work stays on that person's record                              |
+| The same, but the company has its own customer record | 422: start it on the company's record                                             |
+| A person whose membership is missing or not verified  | 422 on `organizationId`. The answer is the same for a company that does not exist |
+
+- A person's T2 always needs `organizationId` and both fiscal dates. The same work under another person returns 409 without naming that person or their engagement.
+- Registering a corporation also creates its organization. Who may act for a new company is not verified at that point.
+- Not decided: which membership roles give authority, and who verifies a membership.
 
 ### Ticket
 
@@ -439,7 +453,7 @@ Intake, work and filing are three separate facts about an engagement. The fronte
 | `POST /customers`                             | Register a customer                              |
 | `GET /customers/{id}`                         | Customer 360 summary                             |
 | `PATCH /customers/{id}`                       | Update a customer or their access mode           |
-| `POST /customers/duplicate-check`             | Find possible duplicates before creating         |
+| `POST /customers/duplicate-check`             | Find [possible matches](#registering-a-customer) |
 | `GET /engagements`                            | Work queue                                       |
 | `POST /engagements`                           | Open an engagement                               |
 | `GET /engagements/{id}`                       | Engagement details                               |
@@ -540,6 +554,7 @@ The frontend already works against these operations, using fictional data. This 
 | -------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `customers.list`, `get`, `create`, `update`              | `/customers`, `/customers/{id}`                                          |
 | `customers.getPosition`                                  | `GET /customers/{id}/position`                                           |
+| `customers.findMatches`                                  | `POST /customers/duplicate-check`                                        |
 | `engagements.list`, `get`, `create`, `update`            | `/engagements`, `/engagements/{id}`                                      |
 | `intake.get`, `saveDraft`, `submit`                      | `/engagements/{id}/intake`, `…/draft`, `…/submit`                        |
 | `documentRequirements.list`, `update`                    | `/engagements/{id}/document-requirements`, `/document-requirements/{id}` |
@@ -554,7 +569,26 @@ The frontend already works against these operations, using fictional data. This 
 | `currentUser.get`, `update`                              | `GET /me`, `PATCH /me`                                                   |
 | `dashboard.getSummary`, `getTrends`                      | `/dashboard/summary`, `/dashboard/trends`                                |
 
-Not built yet: the duplicate check, uploads, downloads and guest links. The staff screens look for the same name, phone or email with `customers.list` and only warn.
+Not built yet: uploads, downloads and guest links.
+
+### Registering a customer
+
+`POST /customers/duplicate-check` takes `displayName`, `phone` and `email` in the body, never in the address. It returns the masked customers of `GET /customers`, each with `matchedOn`: `displayName`, `phone` or `email`. A match is a question for staff. It is not proof of identity, because relatives share phones.
+
+`POST /customers` accepts `reviewedMatches`: the IDs that staff compared and ruled out. The server looks again when saving and returns 409 with `fields.matches` if it finds anyone else. In the mock this check runs only when the field is sent. The real server should require it.
+
+- Choosing `guest` or `registered` records how the customer wants to continue. It creates no link, account or access to earlier records.
+- `identityVerified` and `contactVerified` start as false, and every consent as `unknown`.
+- `firstChannel` is how the customer first came, `intakeChannel` how they asked for this service, and `preferredChannel` how they like to be contacted. The form asks for the address that the preferred contact needs.
+- The form asks for a first and last name and sends one `displayName`. Decide whether to store them separately.
+
+**Safe retries.** Starting a service for a new customer is two requests with one `Idempotency-Key`, so the server must keep keys apart by operation. It should also:
+
+- return the first result for a repeated key, and refuse the key when the body is different;
+- decide how long keys are kept, and for whom;
+- enforce the uniqueness rules in the database, so that two people saving at once cannot both succeed.
+
+One combined request for the customer and the engagement would remove the half-finished state.
 
 ### Error codes
 
@@ -586,6 +620,8 @@ The mock server had to choose a behaviour for these. None is decided.
 14. A file request goes by email, so it needs a verified address, and may list only documents that are still missing.
 15. Documents show the checklists of open work. Completed work keeps its own on the case page.
 16. Any role may read a customer's activity, relationships and tickets.
+17. The year of an engagement with a period is the year in which the period ends.
+18. Contact restrictions do not stop staff from starting a service.
 
 ## Guest access (Proposed)
 
@@ -644,3 +680,4 @@ Contracts will be proposed before each module's screens are built: CRA authoriza
 | 2026-12-16 | Documents, invoices, staff users, service operations and assumptions added               | No                    |
 | 2026-12-16 | Dashboard, current user, work lists, periods and uniqueness rules added                  | No                    |
 | 2026-12-16 | Customer 360, permissions, contact rules, activity, follow-ups and filing proposal added | No                    |
+| 2026-12-16 | Registration, possible matches, work for a company and safe retries added                | No                    |

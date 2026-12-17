@@ -46,18 +46,25 @@ export function Field({ label, hint, error, className, children }) {
 }
 
 // options: [{ value, label }]. See toOptions() in lib/labels.js.
-export function SelectField({ value, onChange, options, disabled, ...field }) {
+export function SelectField({
+  value,
+  onChange,
+  options,
+  placeholder,
+  disabled,
+  ...field
+}) {
   return (
     <Field {...field}>
       {(control) => (
         <Select
           items={options}
-          value={value}
+          value={value || null}
           onValueChange={onChange}
           disabled={disabled}
         >
           <SelectTrigger className="w-full" {...control}>
-            <SelectValue />
+            <SelectValue placeholder={placeholder} />
           </SelectTrigger>
           <SelectContent>
             {options.map((option) => (

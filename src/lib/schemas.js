@@ -62,6 +62,14 @@ export const createCustomerSchema = z.strictObject({
   preferredLanguage: customerFields.preferredLanguage.default("en"),
   firstChannel: z.enum(channels).optional(),
   identityVerified: customerFields.identityVerified.default(false),
+  // The possible matches that staff compared and ruled out. The server then
+  // refuses when it finds another one.
+  reviewedMatches: z.array(id).optional(),
+});
+export const findMatchesSchema = z.strictObject({
+  displayName: z.string().default(""),
+  phone: z.string().nullable().default(null),
+  email: z.string().nullable().default(null),
 });
 
 export const updateCustomerSchema = z
@@ -98,6 +106,8 @@ function checkPeriod({ periodStart, periodEnd }, issues) {
 export const createEngagementSchema = z
   .strictObject({
     customerId: id,
+    // The company the work is for, when that is not the customer.
+    organizationId: id.nullable().default(null),
     service: z.enum(serviceTypes, "Select a service."),
     taxYear: z
       .int("Select a tax year.")

@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/shared/button-link";
 import { formatDate, getToday } from "@/lib/dates";
-import { dashboardHref } from "./navigation";
+import { dashboardHref, startHref } from "./navigation";
 import { useStaff } from "./staff-context";
 import styles from "./shell.module.css";
 
@@ -26,7 +26,7 @@ export function PageHeader({
   start = true,
   children,
 }) {
-  const { openPanel, can } = useStaff();
+  const { can } = useStaff();
   return (
     <>
       {back && (
@@ -51,14 +51,10 @@ export function PageHeader({
         <div className={styles.actions}>
           {children}
           {start && can("engagements.create") && (
-            <Button
-              onClick={() =>
-                openPanel({ kind: "choose-customer", title: "Start service" })
-              }
-            >
+            <ButtonLink href={startHref()}>
               <Plus data-icon="inline-start" />
               Start service
-            </Button>
+            </ButtonLink>
           )}
         </div>
       </div>

@@ -22,6 +22,13 @@ export const channelLabels = {
   walk_in: "Walk-in",
 };
 
+// What a new customer shares with an existing one. See findSharedDetails().
+export const matchLabels = {
+  displayName: "Same name",
+  phone: "Same phone",
+  email: "Same email",
+};
+
 export const contactChannelLabels = {
   phone: "Call",
   email: "Email",
@@ -211,6 +218,13 @@ export const errorMessages = {
 export const toOptions = (codes, labels) =>
   codes.map((value) => ({ value, label: labels[value] }));
 
-// "Personal T1 · 2025". Names one engagement beside its customer.
-export const getWorkLabel = ({ service, taxYear }) =>
-  `${serviceLabels[service]} · ${taxYear}`;
+// "Personal T1 · 2025". Names one engagement beside its customer, and the
+// company too when the customer acts for one.
+export const getWorkLabel = ({ service, taxYear, organization }) =>
+  [
+    serviceLabels[service],
+    taxYear,
+    organization && !organization.customerId && organization.displayName,
+  ]
+    .filter(Boolean)
+    .join(" · ");

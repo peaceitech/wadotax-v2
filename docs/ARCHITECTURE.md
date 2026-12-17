@@ -83,6 +83,7 @@ src/
     staff/                Staff workspace and admin; shared staff layout
       dashboard/page.js
       work/page.js        Any filtered list of open work
+      start/page.js       Start a service and register a customer
       customers/page.js
       customers/[customerId]/page.js          Customer 360
       engagements/[engagementId]/page.js      One engagement, called a case
@@ -101,7 +102,8 @@ src/
       components/
       ...
     staff-shell/          Sidebar, top bar, page header, navigation list
-    staff-panels/         Centred forms: find a customer, new service, help
+    staff-panels/         Centred forms: find a customer, help
+    start-service/        Registration and the service and review steps
     dashboard/            Cards, charts and layout editing
     work-queue/           List of open work with filters
     customers/            Customer directory
@@ -171,7 +173,8 @@ To connect the API: write `src/services/api-provider.js`, which turns each opera
 - `lib/workflow/work-queue.js` holds the only definition of each work list. Counts and lists both use it, so they cannot disagree. The server must apply the same rules.
 - `/staff/work` takes `view`, `service` and `accessMode` from the address. These are codes only. Search text and names never go in the address.
 - A customer and a case each have one page, at `/staff/customers/{id}` and `/staff/engagements/{id}`. Search, the directory, the dashboard and alerts all link to them, for every access mode.
-- Shared forms, such as New service, open with `openPanel({ kind, … })`. They have no address of their own.
+- `/staff/start` takes `service` and `existing` from the address, as codes only. The service and review steps are one component, `ServiceDialog`. Customer 360 opens it with `openPanel({ kind: "start", customerId })`.
+- Shared forms open with `openPanel({ kind, … })`. They have no address of their own.
 - `can(permission)` from `useStaff()` decides whether to offer an action. The provider checks the same permission again, as the server must.
 - `previewRole` from `@/services` changes the demonstration role. Only the mock provider has it.
 - `lib/workflow/contact.js` holds the only rule for whether a customer may be contacted on a channel.

@@ -86,16 +86,17 @@ Pages inside `src/app/staff` get the sidebar, top bar and shared forms from the 
 
 The owner approved Customer 360 V2 as the design reference. Choose the pattern by the action:
 
-| Action                                            | Pattern                                                  |
-| ------------------------------------------------- | -------------------------------------------------------- |
-| Internal note, language, preferred contact        | Edit in place, with Save and Cancel                      |
-| WhatsApp and SMS                                  | Conversation inside the page, with recipient and consent |
-| Phone call                                        | Small confirmation, then the outcome                     |
-| Email, file request, new service, customer search | Centred form                                             |
-| Follow-up                                         | Calendar popover beside the button                       |
-| Case, settings                                    | A page of its own, with a way back                       |
-| Document or company preview                       | Right drawer, for reading only                           |
-| Priority alerts                                   | Dropdown under the bell                                  |
+| Action                                     | Pattern                                                     |
+| ------------------------------------------ | ----------------------------------------------------------- |
+| Internal note, language, preferred contact | Edit in place, with Save and Cancel                         |
+| WhatsApp and SMS                           | Conversation inside the page, with recipient and consent    |
+| Phone call                                 | Small confirmation, then the outcome                        |
+| Email, file request, customer search       | Centred form                                                |
+| Follow-up                                  | Calendar popover beside the button                          |
+| Start service, new customer                | A page, with the service and review steps in a centred form |
+| Case, settings                             | A page of its own, with a way back                          |
+| Document or company preview                | Right drawer, for reading only                              |
+| Priority alerts                            | Dropdown under the bell                                     |
 
 ### Rules for staff pages
 

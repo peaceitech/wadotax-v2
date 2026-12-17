@@ -8,7 +8,7 @@ import { ServiceError, isAbort } from "./errors.js";
  * Shapes are in docs/API-CONTRACT.md.
  */
 export const operations = {
-  customers: ["list", "get", "getPosition", "create", "update"],
+  customers: ["list", "get", "getPosition", "findMatches", "create", "update"],
   engagements: ["list", "get", "create", "update"],
   intake: ["get", "saveDraft", "submit"],
   documentRequirements: ["list", "update", "request"],

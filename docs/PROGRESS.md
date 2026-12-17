@@ -6,9 +6,9 @@ Update this file after each completed milestone. Keep the current state accurate
 
 ## Current state
 
-The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Step 8, the customer directory and Customer 360, is built and approved by the owner. The product screens are the staff workspace at `/staff/dashboard`, the customer welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
+The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Step 9, customer registration and service creation, is built and waits for the owner's review. It is not committed. The work is on the branch `feature/frontend-data-layer`. The product screens are the staff workspace at `/staff/dashboard`, the customer welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
 
-Checked on 2026-12-16 with Node.js 26.13.1: 65 of 65 unit and integration tests, 281 of 281 applicable browser tests in Chromium (13 more are skipped where they do not apply to the device), formatting and the production build pass. ESLint reports no errors or warnings.
+Checked on 2026-12-16 with Node.js 26.13.1: 77 of 77 unit and integration tests, 362 of 362 applicable browser tests in Chromium (13 more are skipped where they do not apply to the device), formatting and the production build pass. ESLint reports no errors or warnings.
 
 ### Foundation
 
@@ -39,9 +39,21 @@ Built to the approved Dashboard V3 design, at desktop, tablet and mobile sizes:
 - Dashboard: four summary cards, trend over 7, 14 or 30 days, work by service, work by access mode, and the work queue. Every number opens the list it counts
 - Customize: reorder cards and sections by dragging, touch, buttons or keyboard, and hide charts. The layout is saved in the browser
 - Work lists at `/staff/work`: search, sorting, filters, pages, and All work, My tasks and Due today. Urgent work comes first, then the earliest deadline
-- New service: choose or add a customer, then details and a review. It warns about similar customers and offers existing work instead of a duplicate
 - Settings at `/staff/settings`: photo, display name, work phone, appearance, list length and alert indicator. Email and role are read-only
 - Role preview in Help, marked as a demonstration. Each role sees only the actions it is allowed
+
+### Start service and registration
+
+Built to the approved Start service design:
+
+- One flow in three steps: customer, service and review. It has its own page at `/staff/start`, and opens at the service step over Customer 360
+- Returning customers are found by name, ID, phone or email and skip registration
+- New customers need a name, language, preferred contact and one address. A phone alone is enough, and no account is needed
+- Staff-assisted is the default. Guest link and registered portal use the same steps and create no link or account
+- Possible matches are shown masked. Staff choose one or confirm that this is someone else. The check runs again when saving
+- One T1 for each customer and year, filed or not. The existing case is offered instead
+- A T2 needs a company with verified authority and its own fiscal dates. GST/HST and bookkeeping can be for the person or their company
+- Nothing is saved before the review is confirmed. If only the service fails, a retry uses the customer already saved
 
 ### Customer directory and Customer 360
 
@@ -105,7 +117,7 @@ The approved customer landing page, in English and French, with no backend behin
 | Document management   | Started (checklist, review and file requests) |
 | Invoices and payments | Started (list only)                           |
 | CRA authorization     | Started (status only)                         |
-| Customer registration | Started (basic details only)                  |
+| Customer registration | Built for staff on fictional data, in review  |
 | Customer 360          | Built on fictional data                       |
 | Family relationships  | Started (view only)                           |
 | Corporate management  | Started (view only)                           |
@@ -122,7 +134,7 @@ The approved customer landing page, in English and French, with no backend behin
 
 ## Next step
 
-1. Step 9: customer registration and service creation.
+1. Owner review of Step 9.
 2. Add dynamic intake to the case page.
 3. Agree the open contract questions with Developer 1.
 
@@ -170,7 +182,9 @@ Confirmed by the owner on 2026-12-16:
 | 22  | Who confirms a fiscal or reporting period                                 | Staff enter it, a tax lead or authorized preparer confirms | Owner, Dev 1 |
 | 23  | How a customer's phone, email and consent are verified and recorded       | Decide before any message is sent                          | Owner, Dev 1 |
 | 24  | What staff see about a linked family member or company                    | Name and link only, unless authorized                      | Owner, Dev 1 |
-| 25  | Whether reception may record paper documents as received                  | Allow it, separate from review                             | Owner        |
+| 25  | Whether reception may record paper documents as received                  | Stay blocked for now. Later "received, pending review"     | Owner        |
+| 26  | Who may act for a company, and who verifies it                            | Directors first, verified by a supervisor                  | Owner, Dev 1 |
+| 27  | Whether "Appointment" and "Referral" become contact channels              | Keep them separate: a visit type and a source              | Owner, Dev 1 |
 
 The project blueprint is confidential and is kept in `docs/reference/`, which Git ignores. Sample intake questions still need an owner review against it.
 
@@ -187,3 +201,4 @@ The project blueprint is confidential and is kept in `docs/reference/`, which Gi
 | 2026-12-16 | Step 6: frontend data and service layer                                 |
 | 2026-12-16 | Step 7: staff workspace and dashboard                                   |
 | 2026-12-16 | Step 8: customer directory, Customer 360 and case page                  |
+| 2026-12-16 | Step 9: customer registration and service creation, ready for review    |

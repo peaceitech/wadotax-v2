@@ -19,6 +19,7 @@ import {
   getOpenCustomer,
   navigation,
   settingsHref,
+  startHref,
   workHref,
 } from "./navigation";
 import { useStaff } from "./staff-context";
@@ -30,13 +31,9 @@ export function Sidebar({ compact = false, onExpand, onNavigate }) {
   const { summary, openPanel } = useStaff();
   const counts = summary.data?.views;
   const openCustomer = getOpenCustomer(usePathname());
-  const open = ({ forOpenCustomer, ...panel }) => {
+  const open = (panel) => {
     onNavigate?.();
-    openPanel(
-      forOpenCustomer && openCustomer
-        ? { kind: "start", customerId: openCustomer, service: panel.service }
-        : panel,
-    );
+    openPanel(panel);
   };
   // The menu opens each list fresh. Back links return to it as it was.
   const navigate = () => {
@@ -60,7 +57,12 @@ export function Sidebar({ compact = false, onExpand, onNavigate }) {
         counts={counts}
         onExpand={onExpand}
         onNavigate={navigate}
-        openPanel={open}
+        onLeave={onNavigate}
+        onStart={
+          openCustomer &&
+          (({ service }) =>
+            open({ kind: "start", customerId: openCustomer, service }))
+        }
       />
       <div className={styles.shortcuts}>
         <p>Shortcuts</p>
@@ -103,15 +105,24 @@ export function Sidebar({ compact = false, onExpand, onNavigate }) {
   );
 }
 
-function Navigation({ compact, counts, onExpand, onNavigate, openPanel }) {
+// `onNavigate` opens lists fresh. `onLeave` keeps them, for coming back after
+// starting a service. `onStart` is there while a customer's page is open.
+function Navigation({
+  compact,
+  counts,
+  onExpand,
+  onNavigate,
+  onLeave,
+  onStart,
+}) {
   const id = useId();
   const pathname = usePathname();
-  const view = useSearchParams().get("view");
-  const active = findActive(pathname, view);
+  const searchParams = useSearchParams();
+  const active = findActive(pathname, searchParams);
 
   // Moving to another page opens its group. A group that staff opened or
   // closed stays that way until then. -1 means that all are closed.
-  const location = `${pathname} ${view}`;
+  const location = `${pathname} ${searchParams}`;
   const [choice, setChoice] = useState({ location, group: active.group });
   const openGroup = choice.location === location ? choice.group : active.group;
 
@@ -161,19 +172,20 @@ function Navigation({ compact, counts, onExpand, onNavigate, openPanel }) {
                     );
                     return (
                       <li key={item.label}>
-                        {item.href ? (
+                        {!(item.forOpenCustomer && onStart) ? (
                           <Link
                             href={item.href}
                             aria-current={isActive ? "page" : undefined}
-                            onClick={onNavigate}
+                            onClick={
+                              item.href.startsWith(startHref())
+                                ? onLeave
+                                : onNavigate
+                            }
                           >
                             {content}
                           </Link>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => openPanel(item.panel)}
-                          >
+                          <button type="button" onClick={() => onStart(item)}>
                             {content}
                           </button>
                         )}

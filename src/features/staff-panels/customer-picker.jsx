@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { UserRoundPlus, UserRoundSearch } from "lucide-react";
+import { UserRoundSearch } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { Identity } from "@/components/shared/identity";
 import { IdentitySkeleton, LoadingRegion } from "@/components/shared/loading";
 import { RecordList } from "@/components/shared/record-list";
 import { SearchInput } from "@/components/shared/search-input";
-import { Button } from "@/components/ui/button";
 import { customerHref } from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { useDebounced } from "@/hooks/use-debounced";
@@ -19,12 +18,9 @@ import { customers } from "@/services";
 
 const LIMIT = 50;
 
-/*
- * Finds a customer and then opens their record ("find-customer") or starts
- * work for them ("choose-customer").
- */
-export function CustomerPicker({ kind, service, existingOnly = false }) {
-  const { openPanel, closePanel, can } = useStaff();
+// Finds a customer and opens their record.
+export function CustomerPicker() {
+  const { closePanel } = useStaff();
   const router = useRouter();
   const [search, setSearch] = useState("");
   const term = useDebounced(search.trim());
@@ -33,9 +29,6 @@ export function CustomerPicker({ kind, service, existingOnly = false }) {
     term,
     { keepPrevious: true },
   );
-  const finding = kind === "find-customer";
-  const choose = (customer) =>
-    openPanel({ kind: "start", customerId: customer.id, service });
 
   // Enter opens the only match. It asks again, because someone who types an ID
   // and presses Enter is faster than the list.
@@ -48,10 +41,8 @@ export function CustomerPicker({ kind, service, existingOnly = false }) {
       .list({ search: wanted, limit: 2 })
       .catch(() => null); // The list below shows the problem.
     if (found?.items.length !== 1 || !form.isConnected) return;
-    const [customer] = found.items;
-    if (!finding) return choose(customer);
     closePanel();
-    router.push(customerHref(customer.id));
+    router.push(customerHref(found.items[0].id));
   }
 
   return (
@@ -69,28 +60,12 @@ export function CustomerPicker({ kind, service, existingOnly = false }) {
           onChange={(event) => setSearch(event.target.value)}
         />
       </form>
-      <div className="mb-2 flex min-h-9 items-center justify-between">
-        <p role="status" className="text-[13px] font-medium">
-          {data && `${term ? "Matches" : "Customers"} · ${data.totalCount}`}
-        </p>
-        {!finding && !existingOnly && can("customers.manage") && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              openPanel({
-                kind: "start",
-                title: "New customer",
-                name: search.trim(),
-                service,
-              })
-            }
-          >
-            <UserRoundPlus data-icon="inline-start" />
-            Create new
-          </Button>
-        )}
-      </div>
+      <p
+        role="status"
+        className="mb-2 flex min-h-9 items-center text-[13px] font-medium"
+      >
+        {data && `${term ? "Matches" : "Customers"} · ${data.totalCount}`}
+      </p>
       {status === "error" ? (
         <ErrorNotice error={error} onRetry={reload} />
       ) : !data ? (
@@ -105,8 +80,8 @@ export function CustomerPicker({ kind, service, existingOnly = false }) {
             label="Customers"
             items={data.items.map((customer) => ({
               id: customer.id,
-              href: finding ? customerHref(customer.id) : undefined,
-              onSelect: finding ? closePanel : () => choose(customer),
+              href: customerHref(customer.id),
+              onSelect: closePanel,
               content: (
                 <Identity
                   name={customer.displayName}
@@ -134,7 +109,7 @@ export function CustomerPicker({ kind, service, existingOnly = false }) {
 
 // ID and language, then part of the phone and email. Enough to tell similar
 // names apart, but not proof of who is calling.
-export function CustomerHints({ customer }) {
+function CustomerHints({ customer }) {
   return (
     <>
       {customer.reference} · {languageLabels[customer.preferredLanguage]}

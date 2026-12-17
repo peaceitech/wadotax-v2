@@ -122,6 +122,10 @@ export function WorkQueue({ title, base = {} }) {
       <small>
         {item.taxYear} · {accessModeLabels[item.customer.accessMode]}
       </small>
+      {/* A person can ask for work that belongs to their company. */}
+      {item.organization && !item.organization.customerId && (
+        <small>{item.organization.displayName}</small>
+      )}
     </div>
   );
 

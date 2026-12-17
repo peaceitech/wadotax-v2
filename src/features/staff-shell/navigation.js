@@ -20,6 +20,12 @@ import {
 export const dashboardHref = "/staff/dashboard";
 export const customersHref = "/staff/customers";
 
+// { service } chooses one in advance. { existing: 1 } is for returning
+// customers only.
+export const startHref = (query = {}) => {
+  const given = Object.entries(query).filter(([, value]) => value);
+  return `/staff/start${given.length ? `?${new URLSearchParams(given)}` : ""}`;
+};
 export const settingsHref = "/staff/settings";
 export const customerHref = (id, tab) =>
   `${customersHref}/${id}${tab ? `?tab=${tab}` : ""}`;
@@ -55,9 +61,9 @@ const work = (label, icon, view) => ({
   href: workHref({ view }),
 });
 
-// Each item opens a page (href) or a centred form (panel). With
-// `forOpenCustomer` the form starts with the customer whose page is open. `view` names a list of work
-// and the count beside the label.
+// Each item opens a page. With `forOpenCustomer` it instead starts a service
+// for the customer whose page is open. `view` names a list of work and the
+// count beside the label.
 export const navigation = [
   {
     id: "workspace",
@@ -97,27 +103,20 @@ export const navigation = [
       {
         label: "Start service",
         icon: UserRoundPlus,
-        panel: { kind: "choose-customer", title: "Start service" },
+        href: startHref(),
       },
       {
         label: "New engagement",
         icon: FolderPlus,
-        panel: {
-          kind: "choose-customer",
-          title: "Choose customer",
-          existingOnly: true,
-          forOpenCustomer: true,
-        },
+        href: startHref({ existing: 1 }),
+        forOpenCustomer: true,
       },
       {
         label: "Log CRA notice",
         icon: FileWarning,
-        panel: {
-          kind: "choose-customer",
-          title: "Log CRA notice",
-          service: "cra_letter",
-          forOpenCustomer: true,
-        },
+        href: startHref({ service: "cra_letter" }),
+        service: "cra_letter",
+        forOpenCustomer: true,
       },
     ],
   },
@@ -125,16 +124,21 @@ export const navigation = [
 
 // Where an address belongs. A list without its own menu item, such as one
 // service type, belongs to the first group.
-export function findActive(pathname, view) {
+export function findActive(pathname, searchParams) {
+  const view = searchParams.get("view");
   if (pathname.startsWith(`${customersHref}/`))
-    return findActive(customersHref, null);
+    return { group: 1, item: navigation[1].items[0] };
   if (pathname.startsWith(engagementHref(""))) return { group: 2, item: null };
-  for (const [group, { items }] of navigation.entries())
-    for (const item of items)
-      if (
-        item.href?.split("?")[0] === pathname &&
-        (!item.view || item.view === view)
-      )
-        return { group, item };
-  return { group: 0, item: null };
+  const address = [pathname, searchParams].join("?").replace(/\?$/, "");
+  const all = navigation.flatMap(({ items }, group) =>
+    items.map((item) => ({ group, item })),
+  );
+  return (
+    all.find(({ item }) => item.href === address) ??
+    all.find(
+      ({ item }) =>
+        item.href.split("?")[0] === pathname &&
+        (!item.view || item.view === view),
+    ) ?? { group: 0, item: null }
+  );
 }

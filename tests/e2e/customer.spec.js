@@ -487,39 +487,6 @@ test.describe("cases", () => {
       page.getByRole("button", { name: "Save changes" }),
     ).toHaveCount(0);
   });
-
-  test("a new service is reviewed first, and periods can repeat", async ({
-    page,
-  }) => {
-    await openCustomer(page, 1042, "Selam Bekele");
-    await page.getByRole("button", { name: "New service" }).click();
-    const review = dialog(page).getByRole("button", { name: "Review" });
-    await choose(page, "Tax year", "2023");
-    await expect(dialog(page)).toContainText(
-      "already has E-3106 for this, and it is completed",
-    );
-    await expect(review).toBeDisabled();
-
-    await choose(page, "Service", "GST/HST");
-    const start = dialog(page).getByLabel("Period start");
-    const end = dialog(page).getByLabel("Period end");
-    await start.fill("2026-07-01");
-    await end.fill("2026-09-30");
-    await expect(dialog(page)).toContainText("already has E-3225");
-    await start.fill("2026-10-01");
-    await end.fill("2026-12-31");
-    await review.click();
-    await expect(dialog(page)).toContainText("Oct 1, 2026 to Dec 31, 2026");
-    await dialog(page).getByRole("button", { name: "Change details" }).click();
-    await expect(start).toHaveValue("2026-10-01");
-    await review.click();
-    await dialog(page)
-      .getByRole("button", { name: "Create engagement" })
-      .click();
-    await expect(title(page, /^GST\/HST/)).toBeVisible();
-    await page.getByRole("link", { name: "Back to Customer 360" }).click();
-    await expect(region(page, /^Open work 3/)).toBeVisible();
-  });
 });
 
 test.describe("access modes and roles", () => {

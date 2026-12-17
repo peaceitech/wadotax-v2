@@ -30,6 +30,7 @@ export const createEngagement = (number, customerId, service, values) => ({
   id: `eng_${number}`,
   reference: `E-${number}`,
   customerId,
+  organizationId: null,
   service,
   taxYear: 2026,
   periodStart: null,

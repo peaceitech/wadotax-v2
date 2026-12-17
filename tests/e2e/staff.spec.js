@@ -649,34 +649,30 @@ test.describe("work queue", () => {
 });
 
 test.describe("start service", () => {
-  const start = (page) =>
-    main(page).getByRole("button", { name: "Start service" }).click();
-
-  test("adds a customer once the duplicate is checked", async ({ page }) => {
+  // The steps themselves are covered in start.spec.js.
+  test("adds work to every list and count", async ({ page }) => {
     await page.goto("/staff/work");
     await expect(actions(page).first()).toBeVisible();
     const before = await total(page);
-    await start(page);
-    await panel(page).getByRole("button", { name: "Create new" }).click();
-    const review = panel(page).getByRole("button", { name: "Review" });
-    await review.click();
-    const name = panel(page).getByLabel("Customer name");
-    await expect(name).toHaveAttribute("aria-invalid", "true");
-
-    await name.fill("selam  BEKELE");
-    await expect(panel(page).getByText(/Possible duplicate/)).toBeVisible();
-    await expect(review).toBeDisabled();
-    await panel(page).getByRole("checkbox").click();
-    await review.click();
-    await expect(panel(page).getByText(/· New customer$/)).toBeVisible();
-    await panel(page)
-      .getByRole("button", { name: "Create customer & engagement" })
+    await main(page).getByRole("link", { name: "Start service" }).click();
+    await main(page)
+      .getByRole("button", { name: "New customer", exact: true })
       .click();
-    await expect(page.getByText(/^E-\d+ created for WT-\d+$/)).toBeVisible();
+    await main(page).getByLabel("First name").fill("Ada");
+    await main(page).getByLabel("Last name").fill("Sample");
+    await main(page).getByLabel("Phone", { exact: true }).fill("4165550172");
+    await main(page).getByRole("button", { name: "Choose service" }).click();
+    await panel(page).getByRole("radio", { name: "Personal T1" }).check();
+    await panel(page).getByRole("button", { name: "Review service" }).click();
+    await panel(page)
+      .getByRole("button", { name: "Create customer & service" })
+      .click();
+    await main(page).getByRole("link", { name: "Open case" }).click();
     await expect(
       page.getByRole("heading", { name: "Case details" }),
     ).toBeVisible();
-    await page.getByRole("link", { name: "Back to work list" }).click();
+    await page.goBack();
+    await page.goBack();
     await expect.poll(() => total(page)).toBe(before + 1);
     // The queue, menu and cards read the same records, so they move together.
     await page.getByRole("link", { name: "Back to dashboard" }).click();
@@ -684,51 +680,6 @@ test.describe("start service", () => {
     const cards = metricCards(page).locator("strong");
     const [active, inquiries] = await cards.allTextContents();
     expect(Number(active) + Number(inquiries)).toBe(await total(page));
-  });
-
-  test("refuses a second T1 for the same year", async ({ page }) => {
-    await openDashboard(page);
-    await start(page);
-    await panel(page).getByLabel("Find a customer").fill("WT-1041");
-    await panel(page)
-      .getByRole("button", { name: /Daniel Tola/ })
-      .click();
-    await choose(page, "Tax year", "2025");
-    await expect(panel(page).getByText(/already has E-3207/)).toBeVisible();
-    await expect(
-      panel(page).getByRole("button", { name: "Review" }),
-    ).toBeDisabled();
-    await panel(page)
-      .getByRole("button", { name: "Open existing work" })
-      .click();
-    await expect(page).toHaveURL(/eng_3207$/);
-    await expect(panel(page)).toHaveCount(0);
-  });
-
-  test("offers T2 to corporations only", async ({ page }) => {
-    await openDashboard(page);
-    await start(page);
-    await panel(page).getByRole("button", { name: "Create new" }).click();
-    const service = panel(page).getByRole("combobox", {
-      name: "Service",
-      exact: true,
-    });
-    await service.click();
-    await expect(
-      page.getByRole("option", { name: "Personal T1" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("option", { name: "Corporate T2" }),
-    ).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await choose(page, "Customer type", "Corporation");
-    await service.click();
-    await expect(
-      page.getByRole("option", { name: "Corporate T2" }),
-    ).toBeVisible();
-    await expect(page.getByRole("option", { name: "Personal T1" })).toHaveCount(
-      0,
-    );
   });
 });
 

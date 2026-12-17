@@ -14,12 +14,16 @@ export const test = base.extend({
 });
 
 export async function expectNoSidewaysScroll(page) {
-  const overflow = await page.evaluate(
-    () =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
+  // The layout needs a frame to settle after the window changes size.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
 }
 
 export { expect };
@@ -55,7 +59,11 @@ export function findWeakText() {
   while (walker.nextNode()) {
     const text = walker.currentNode.textContent.trim();
     const element = walker.currentNode.parentElement;
-    if (!text || !element.checkVisibility() || element.closest("[disabled]"))
+    if (
+      !text ||
+      !element.checkVisibility() ||
+      element.closest("[disabled], svg")
+    )
       continue;
     const layers = [];
     for (let node = element; node; node = node.parentElement)

@@ -15,6 +15,7 @@ import {
   createFollowUpSchema,
   createNoteSchema,
   customerFields,
+  findMatchesSchema,
   customerPositionSchema,
   listActivitySchema,
   listCustomersSchema,
@@ -28,6 +29,7 @@ import {
   updateRequirementSchema,
 } from "../lib/schemas.js";
 import {
+  findSharedDetails,
   getContactBlock,
   maskEmail,
   maskPhone,
@@ -37,6 +39,7 @@ import {
   findDuplicate,
   getStageAction,
   isServiceFor,
+  usesPeriod,
 } from "../lib/workflow/engagements.js";
 import { getIntakeQuestions } from "../lib/workflow/intake.js";
 import { getEngagementStatus } from "../lib/workflow/status.js";
@@ -100,6 +103,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
 
   const nextNumber = (table) =>
     Math.max(
+      0,
       ...store.all(table).map(({ reference }) => +reference.split("-")[1]),
     ) + 1;
 
@@ -136,13 +140,17 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       .length,
   });
 
+  const organizationOf = (id) =>
+    store.all("organizations").find((item) => item.id === id) ?? null;
+  const ownCompanyOf = (customerId) =>
+    store.all("organizations").find((item) => item.customerId === customerId);
+
   const summaryOf = (engagementId) => {
     if (!engagementId) return null;
-    const { id, reference, service, taxYear, closedAt } = store.find(
-      "engagements",
-      engagementId,
-    );
-    return { id, reference, service, taxYear, closedAt };
+    const { id, reference, service, taxYear, closedAt, organizationId } =
+      store.find("engagements", engagementId);
+    const organization = organizationOf(organizationId);
+    return { id, reference, service, taxYear, closedAt, organization };
   };
   const staffName = (id) =>
     store.all("staffUsers").find((user) => user.id === id)?.displayName ?? null;
@@ -229,6 +237,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       .find(({ id }) => id === engagement.assignedTo);
     return {
       ...engagement,
+      organization: organizationOf(engagement.organizationId),
       owner: owner ? { id: owner.id, displayName: owner.displayName } : null,
       status: getEngagementStatus({
         stage: engagement.stage,
@@ -265,25 +274,71 @@ export function createMockProvider(settings = {}, tables = staffTables) {
   }
 
   function checkAssignee(id) {
-    if (id && !store.all("staffUsers").some((user) => user.id === id))
+    if (
+      id &&
+      !store.all("staffUsers").some((user) => user.id === id && user.active)
+    )
       throw new ServiceError("validation_failed", {
         fields: { assignedTo: "Select a staff member." },
       });
   }
 
   function checkDuplicate(candidate) {
-    const history = store
-      .all("engagements")
-      .filter((item) => item.customerId === candidate.customerId);
-    const duplicate = findDuplicate(history, candidate);
+    const duplicate = findDuplicate(store.all("engagements"), candidate);
     if (duplicate)
       throw new ServiceError("conflict", {
         fields: {
           [candidate.service === "personal_t1" ? "taxYear" : "periodStart"]:
-            `This customer already has ${duplicate.reference} for it.`,
+            // Another person's work for the same company is not described.
+            duplicate.customerId === candidate.customerId
+              ? `This customer already has ${duplicate.reference} for it.`
+              : "This company already has work for these dates. Ask a supervisor to review it.",
         },
       });
   }
+
+  /*
+   * The company that new work belongs to. A corporation works for itself. A
+   * person may only start work for a company whose membership staff verified,
+   * and not for one that has its own customer record.
+   */
+  function resolveOrganization({ customerId, organizationId, service }, type) {
+    const refuse = (message) => {
+      throw new ServiceError("validation_failed", {
+        fields: { organizationId: message },
+      });
+    };
+    const own = ownCompanyOf(customerId)?.id ?? null;
+    if (type === "corporation") {
+      if (organizationId && organizationId !== own)
+        refuse("Choose this company's own record.");
+      return usesPeriod(service) ? own : null;
+    }
+    if (!organizationId) return null;
+    if (!usesPeriod(service)) refuse("This service belongs to a person.");
+    const isMember = store
+      .all("memberships")
+      .some(
+        (item) =>
+          item.customerId === customerId &&
+          item.organizationId === organizationId &&
+          item.verified,
+      );
+    // The same answer for an unknown company, so that nothing is revealed.
+    if (!isMember) refuse("Verify this person's authority for the company.");
+    if (organizationOf(organizationId).customerId)
+      refuse("Start this service on the company's own record.");
+    return organizationId;
+  }
+
+  const findMatches = (details) =>
+    store
+      .all("customers")
+      .map((customer) => ({
+        customer,
+        matchedOn: findSharedDetails(details, customer),
+      }))
+      .filter(({ matchedOn }) => matchedOn.length);
 
   const openWork = () =>
     store
@@ -351,18 +406,53 @@ export function createMockProvider(settings = {}, tables = staffTables) {
           nextId: items[index + 1]?.id ?? null,
         };
       },
+      // Existing customers who share a name, phone or email with a new one.
+      findMatches(input) {
+        allow("customers.manage");
+        return {
+          items: findMatches(parse(findMatchesSchema, input)).map(
+            ({ customer, matchedOn }) => ({
+              ...presentListed(customer),
+              matchedOn,
+            }),
+          ),
+        };
+      },
       create(input) {
         allow("customers.manage");
-        const values = parse(createCustomerSchema, input);
-        const number = nextNumber("customers");
-        return store.insert(
+        const { reviewedMatches, ...values } = parse(
+          createCustomerSchema,
+          input,
+        );
+        // Someone else may have added the same person a moment ago.
+        if (
+          reviewedMatches &&
+          findMatches(values).some(
+            ({ customer }) => !reviewedMatches.includes(customer.id),
+          )
+        )
+          throw new ServiceError("conflict", {
+            fields: { matches: "Check the possible matches." },
+          });
+        const customer = store.insert(
           "customers",
-          createCustomer(number, values.displayName, {
+          createCustomer(nextNumber("customers"), values.displayName, {
             ...values,
             firstChannel: values.firstChannel ?? "phone",
             customerSince: Number(getToday().slice(0, 4)),
           }),
         );
+        if (customer.type === "corporation") {
+          const number = String(nextNumber("organizations")).padStart(3, "0");
+          store.insert("organizations", {
+            id: `org_${number}`,
+            reference: `ORG-${number}`,
+            displayName: customer.displayName,
+            fiscalYearEnd: null,
+            customerId: customer.id,
+          });
+        }
+        return customer;
       },
       update(input) {
         const values = parse(updateCustomerSchema, input);
@@ -433,7 +523,8 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         allow("engagements.create");
         const values = parse(createEngagementSchema, input);
         const { type } = store.find("customers", values.customerId);
-        if (!isServiceFor(values.service, type))
+        values.organizationId = resolveOrganization(values, type);
+        if (!isServiceFor(values.service, type) && !values.organizationId)
           throw new ServiceError("validation_failed", {
             fields: {
               service:
@@ -443,6 +534,12 @@ export function createMockProvider(settings = {}, tables = staffTables) {
             },
           });
         checkAssignee(values.assignedTo);
+        // Giving work to someone else, or marking it urgent, needs the same
+        // permission here as later. A CRA notice is urgent by nature.
+        if (values.assignedTo && values.assignedTo !== currentUserId)
+          allow("engagements.reassign");
+        if (values.priority === "urgent" && values.service !== "cra_letter")
+          allow("engagements.set_priority");
         checkDuplicate(values);
         const engagement = store.insert(
           "engagements",
