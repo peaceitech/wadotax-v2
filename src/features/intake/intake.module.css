@@ -1,0 +1,802 @@
+/* Proportions of the approved intake design. */
+.page {
+  max-width: 1290px;
+  margin: auto;
+}
+.chip {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--hover);
+  color: var(--info);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+
+/* Steps in the navy sidebar */
+.rail > p {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 12px 8px 0;
+  font-size: 13px;
+}
+.rail > p strong {
+  font-weight: 600;
+}
+.rail > p span {
+  color: var(--sidebar-muted);
+  font-size: 12px;
+}
+.meter {
+  height: 5px;
+  margin: 13px 8px 22px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 14%);
+}
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--brand-yellow);
+  transition: width 0.3s;
+}
+.rail button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 52px;
+  margin-bottom: 10px;
+  padding: 0 13px;
+  border-radius: 9px;
+  color: var(--sidebar-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+}
+.rail button:not(:disabled):hover,
+.rail button[aria-current] {
+  background: var(--sidebar-active);
+  color: var(--brand-white);
+}
+.rail button > span:first-child {
+  z-index: 1;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--sidebar-branch);
+  border-radius: 50%;
+  background: var(--sidebar);
+  font-size: 12px;
+}
+.rail button[data-done] > span:first-child {
+  border-color: var(--sidebar-done);
+  background: var(--sidebar-done);
+  color: var(--brand-white);
+}
+.rail button[aria-current] > span:first-child {
+  border-color: var(--brand-yellow);
+  background: var(--brand-yellow);
+  color: var(--brand-navy);
+}
+.rail button:not(:last-child)::after {
+  position: absolute;
+  top: 39px;
+  left: 25.5px;
+  height: 36px;
+  border-left: 1px dashed var(--sidebar-branch);
+  content: "";
+}
+.rail button[aria-current]::before {
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 25px;
+  border-radius: 2px;
+  background: var(--brand-yellow);
+  content: "";
+}
+.rail button svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
+}
+
+/* Steps above the questions, once the sidebar is a drawer */
+.bar {
+  display: none;
+}
+.alone .bar {
+  display: block;
+  margin: -10px 0 4px;
+}
+.bar nav {
+  display: flex;
+  gap: 6px;
+}
+.bar button {
+  position: relative;
+  flex: 1;
+  min-height: 44px;
+  border-radius: 6px;
+  outline: none;
+}
+.bar button:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.bar button::before {
+  position: absolute;
+  inset: 19px 0 auto;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--input);
+  opacity: 0.45;
+  content: "";
+}
+.bar button[data-done]::before {
+  background: var(--success);
+  opacity: 1;
+}
+.bar button[aria-current]::before {
+  background: var(--brand-yellow);
+  box-shadow: 0 0 0 1px var(--brand-gold);
+  opacity: 1;
+}
+/* The label stays for screen readers. */
+.bar button > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Questions beside the checklist */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 306px;
+  gap: 24px;
+  align-items: start;
+  font-size: 14px;
+}
+.layout[data-wide="true"] {
+  grid-template-columns: minmax(0, 870px);
+}
+.main,
+.card,
+.finish,
+.earlier {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+}
+.inner {
+  padding: 26px 29px 25px;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 11px;
+}
+.meta strong {
+  color: var(--info);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.095em;
+  text-transform: uppercase;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.status svg {
+  width: 17px;
+  height: 17px;
+}
+.status[data-status="saved"] svg {
+  color: var(--success);
+}
+.status:is([data-status="failed"], [data-status="refused"]) {
+  color: var(--destructive);
+}
+.inner h2 {
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.3;
+  outline: none;
+}
+.intro,
+.quiet,
+.hint {
+  color: var(--muted-foreground);
+  line-height: 1.6;
+}
+.intro {
+  margin-top: 5px;
+}
+.quiet {
+  font-size: 12.5px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px 20px;
+  margin-top: 19px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 13px;
+}
+.facts dt {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.facts dd {
+  margin-top: 1px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.question {
+  min-width: 0;
+  margin-top: 19px;
+  padding-top: 19px;
+  border-top: 1px solid var(--border);
+}
+.question[data-lead] {
+  margin-top: 0;
+  border-top: 0;
+}
+/* Floating takes the legend out of the border, like any other line. */
+.question:not([data-lead]) legend {
+  float: left;
+  width: 100%;
+  font-weight: 500;
+}
+.question legend ~ * {
+  clear: both;
+}
+.hint {
+  padding-top: 3px;
+  font-size: 12.5px;
+}
+.suggestion {
+  display: block;
+}
+.question[data-lead] .hint {
+  margin: -13px 0 14px;
+}
+.problem {
+  padding-top: 10px;
+  color: var(--destructive);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding-top: 12px;
+}
+.pills label,
+.unsure {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 14px;
+  border: 1px solid var(--input);
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.unsure {
+  border-color: transparent;
+  color: var(--muted-foreground);
+}
+/* The input covers its label, so that it can be clicked and focused. */
+.pills input,
+.unsure input,
+.tiles input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  outline: none;
+  cursor: pointer;
+}
+:is(.pills label, .unsure, .tiles label):hover {
+  border-color: var(--info);
+  background: var(--hover);
+}
+:is(.pills label, .unsure, .tiles label):has(:checked) {
+  border-color: var(--info);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 0.5px var(--info);
+}
+:is(.pills label, .unsure):has(:checked) {
+  color: var(--info);
+  font-weight: 500;
+}
+:is(.pills label, .unsure, .tiles label):has(:focus-visible) {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 55%, transparent);
+}
+.pills svg,
+.unsure svg {
+  width: 16px;
+  height: 16px;
+}
+.typed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  padding-top: 12px;
+}
+.typed input:not([type="checkbox"]) {
+  flex: 1 1 210px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.tiles label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 88px;
+  padding: 14px 15px;
+  border: 1px solid var(--input);
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: 600;
+  letter-spacing: -0.016em;
+}
+.tiles small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+.stamp {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--info);
+}
+.stamp svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.8;
+}
+.box {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  border: 1.5px solid var(--input);
+  border-radius: 5px;
+  color: transparent;
+}
+.box svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+.tiles label:has(:checked) :is(.stamp, .box) {
+  border-color: var(--info);
+  background: var(--info);
+  color: var(--card);
+}
+.demo {
+  margin-top: 18px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.quiet + .link {
+  margin-top: 14px;
+}
+.tiles + .unsure {
+  margin: 15px 0 -4px -14px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 17px 29px;
+  border-top: 1px solid var(--border);
+}
+.actions > button:first-child {
+  margin-left: -12px;
+}
+
+/* Beside the questions */
+.side {
+  display: grid;
+  gap: 18px;
+}
+.card {
+  padding: 21px;
+}
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 4px;
+}
+.cardTitle h3 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.cardTitle > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--info);
+}
+.cardTitle > span {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--hover);
+  color: var(--info);
+  font-size: 12px;
+  font-weight: 600;
+}
+.cardTitle + .quiet {
+  margin-bottom: 15px;
+}
+.document {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 500;
+}
+.document > span:first-child {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 38px;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--info);
+}
+.document:not([data-status="missing"]) > span:first-child {
+  background: var(--success-surface);
+  color: var(--success);
+}
+.document > span:first-child svg {
+  width: 18px;
+  height: 18px;
+}
+.document > div {
+  flex: 1;
+  min-width: 0;
+}
+.document small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.link,
+.jump {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  outline: none;
+  color: var(--info);
+  font-size: 13px;
+  font-weight: 500;
+}
+:is(.link, .jump):focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 55%, transparent);
+}
+:is(.link, .jump):hover {
+  text-decoration: underline;
+}
+:is(.link, .jump) svg {
+  width: 16px;
+  height: 16px;
+}
+.link {
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: -11px;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.jump {
+  display: none;
+  gap: 8px;
+  min-height: 44px;
+}
+.note,
+.tip {
+  padding: 17px 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.note h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+}
+.note svg,
+.tip > svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--info);
+}
+.note ul {
+  margin-top: 9px;
+  padding-left: 20px;
+  list-style: disc;
+}
+.note li + li {
+  margin-top: 6px;
+}
+.tip {
+  display: flex;
+  gap: 10px;
+}
+.tip h3 {
+  font-weight: 600;
+}
+.tip p {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+/* Review and submitted answers */
+.answers {
+  margin-bottom: 19px;
+}
+.answers section {
+  margin-top: 19px;
+  padding-top: 17px;
+  border-top: 1px solid var(--border);
+}
+.answers section > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+.answers h3 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.answers dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.answers dt {
+  color: var(--muted-foreground);
+}
+.answers dd {
+  max-width: 50%;
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.main .agree {
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 15px;
+  border-radius: 9px;
+  background: var(--soft);
+  line-height: 1.5;
+}
+.summary {
+  display: grid;
+  gap: 18px;
+  max-width: 870px;
+  font-size: 14px;
+}
+.finish {
+  padding: 34px 28px;
+  text-align: center;
+}
+.finish > svg {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 12px;
+  color: var(--success);
+}
+.finish h2 {
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  outline: none;
+}
+.finish p {
+  margin-top: 6px;
+  color: var(--muted-foreground);
+  line-height: 1.6;
+}
+.finish p strong {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.finish > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+.earlier {
+  padding: 15px 22px;
+}
+.earlier summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+.earlier summary svg {
+  width: 17px;
+  height: 17px;
+  color: var(--info);
+}
+
+@media (max-width: 1370px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 278px;
+    gap: 17px;
+  }
+  .card {
+    padding: 18px;
+  }
+  .inner {
+    padding: 23px;
+  }
+  .actions {
+    padding: 15px 23px;
+  }
+  .tiles {
+    gap: 11px;
+  }
+  .tiles label {
+    gap: 9px;
+    min-height: 84px;
+    padding: 13px 11px;
+    font-size: 13px;
+  }
+  .tiles small {
+    font-size: 11.5px;
+  }
+}
+/* The sidebar is a drawer from here, as in the staff shell. */
+@media (max-width: 1010px) {
+  .bar {
+    display: block;
+    margin: -10px 0 4px;
+  }
+}
+@media (max-width: 950px) {
+  .layout,
+  .layout[data-wide="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    align-items: start;
+  }
+  .jump {
+    display: flex;
+  }
+}
+@media (max-width: 720px) {
+  .inner {
+    padding: 18px;
+  }
+  .inner h2,
+  .finish h2 {
+    font-size: 21px;
+  }
+  .actions {
+    padding: 13px 18px;
+  }
+  .pills label,
+  .unsure {
+    min-height: 44px;
+  }
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .tiles label {
+    min-height: 72px;
+    font-size: 14px;
+  }
+  .answers dl > div {
+    display: block;
+  }
+  .answers dd {
+    max-width: none;
+    margin-top: 2px;
+    text-align: left;
+  }
+  .finish {
+    padding: 24px 16px;
+  }
+  .chip {
+    padding: 3px 7px;
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 540px) {
+  .chip {
+    display: table;
+    margin: 4px 0 0;
+  }
+}
+@media (max-width: 370px) {
+  .inner {
+    padding: 15px;
+  }
+  .actions {
+    padding: 12px 15px;
+  }
+}
+@media (max-width: 345px) {
+  .actions {
+    flex-wrap: wrap;
+  }
+}

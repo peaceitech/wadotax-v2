@@ -1,0 +1,21 @@
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 35px;
+  border-radius: 4px;
+  outline: none;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.sort:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.sort svg {
+  width: 12px;
+  height: 12px;
+}
+.sort:hover,
+.sort[data-active="true"] {
+  color: var(--foreground);
+}

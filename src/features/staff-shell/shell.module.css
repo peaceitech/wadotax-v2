@@ -1,0 +1,716 @@
+/*
+ * Staff shell: sidebar, header and page frame. Proportions follow the approved
+ * Dashboard V3 reference. Colours come from the tokens in globals.css.
+ */
+.shell {
+  --side: 231px;
+  min-height: 100dvh;
+}
+.shell[data-compact="true"] {
+  --side: 76px;
+}
+.rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  width: var(--side);
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sidebar-active) transparent;
+  background: var(--sidebar);
+  transition: width 0.24s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+:global(.dark) .rail {
+  box-shadow: inset -1px 0 var(--border);
+}
+.body {
+  margin-left: var(--side);
+  transition: margin-left 0.24s cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+/* Sidebar contents, also used in the mobile drawer */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 0 15px 14px;
+  color: var(--brand-white);
+  background: linear-gradient(
+    180deg,
+    var(--sidebar) 0 115px,
+    var(--sidebar-glow) 320px,
+    var(--sidebar) 75%
+  );
+}
+.sidebar svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+.sidebar :is(a, button) {
+  outline: none;
+}
+.sidebar :is(a, button):focus-visible {
+  box-shadow: 0 0 0 2px var(--brand-yellow);
+}
+.brand {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  height: 130px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgb(255 255 255 / 9%);
+}
+.brand a {
+  border-radius: 10px;
+  padding: 2px 10px;
+}
+.logo {
+  display: block;
+  width: 98px;
+}
+.logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.symbol {
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+}
+.symbol img {
+  width: 69px;
+  max-width: none;
+  margin: -1px 0 0 -12px;
+}
+
+/* Groups, with a yellow marker that slides to the open one */
+.tree {
+  position: relative;
+  margin-left: 6px;
+  padding-left: 9px;
+  border-left: 1px solid rgb(255 255 255 / 14%);
+}
+.tree::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  left: -2px;
+  width: 3px;
+  height: 23px;
+  border-radius: 3px;
+  background: var(--brand-yellow);
+  transform: translateY(calc(var(--at) * 46px));
+  transition:
+    transform 0.32s cubic-bezier(0.2, 0.75, 0.25, 1),
+    opacity 0.18s;
+}
+.folded::before {
+  opacity: 0;
+}
+.group,
+.branch :is(a, button),
+.shortcuts :is(a, button),
+.foot :is(a, button) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-radius: 9px;
+  color: var(--sidebar-text);
+  text-align: left;
+  white-space: nowrap;
+  transition:
+    background 0.17s,
+    color 0.17s;
+}
+.group {
+  gap: 11px;
+  min-height: 46px;
+  padding: 0 10px;
+  font-size: 13.5px;
+  font-weight: 450;
+}
+.group:hover,
+.branch :is(a, button):hover,
+.shortcuts :is(a, button):hover,
+.foot :is(a, button):hover {
+  background: rgb(255 255 255 / 6%);
+  color: var(--brand-white);
+}
+.group > svg:last-child {
+  width: 15px;
+  margin-left: auto;
+  transition: transform 0.28s;
+}
+.opened .group {
+  color: var(--brand-white);
+  font-weight: 550;
+}
+.opened .group > svg:first-child {
+  color: var(--brand-yellow);
+}
+.opened .group > svg:last-child {
+  transform: rotate(180deg);
+}
+
+/* Submenu. The row height opens it without measuring the content. */
+.branch {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.32s cubic-bezier(0.22, 0.7, 0.2, 1),
+    opacity 0.23s;
+}
+.opened .branch {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.branch ul {
+  overflow: hidden;
+  padding-left: 35px;
+}
+.branch li {
+  position: relative;
+}
+.branch :is(a, button) {
+  position: relative;
+  gap: 8px;
+  min-height: 39px;
+  margin-bottom: 2px;
+  padding: 0 9px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  white-space: normal;
+}
+.branch :is(a, button):focus-visible {
+  box-shadow: inset 0 0 0 2px var(--brand-yellow);
+}
+.branch svg {
+  width: 15px;
+  height: 15px;
+}
+/* Branch lines: a curve into each item, and the trunk down to the next one */
+.branch li::before,
+.branch li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: -16px;
+  width: 13px;
+  height: 21px;
+  border: solid var(--sidebar-branch);
+  border-width: 0 0 1.5px 1.5px;
+  border-radius: 0 0 0 9px;
+}
+.branch li:not(:last-child)::after {
+  top: 8px;
+  bottom: -3px;
+  height: auto;
+  border-width: 0 0 0 1.5px;
+  border-radius: 0;
+}
+.branch [aria-current="page"] {
+  background: var(--sidebar-active);
+  color: var(--brand-white);
+}
+.branch [aria-current="page"] svg {
+  color: var(--brand-yellow);
+}
+.branch li:has([aria-current="page"])::before {
+  z-index: 2;
+  border-color: var(--brand-yellow);
+}
+.sidebar em {
+  min-width: 21px;
+  margin-left: auto;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 8%);
+  font-size: 10.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.shortcuts {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid rgb(255 255 255 / 9%);
+}
+.shortcuts p {
+  padding: 0 13px 7px;
+  color: var(--sidebar-muted);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+.shortcuts :is(a, button),
+.foot :is(a, button) {
+  gap: 13px;
+  min-height: 39px;
+  margin: 2px 0;
+  padding: 0 13px;
+  font-size: 13px;
+}
+.foot {
+  margin-top: auto;
+  padding-top: 25px;
+}
+.foot :is(a, button) {
+  min-height: 44px;
+}
+.demo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 15px 8px 6px 14px;
+  border-top: 1px solid rgb(255 255 255 / 11%);
+  color: var(--sidebar-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.demo::before {
+  content: "";
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand-yellow);
+}
+
+/* Icons only */
+.compact .brand {
+  height: 78px;
+}
+.compact .brand a {
+  padding: 2px;
+}
+.compact .tree {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.compact .tree::before,
+.compact .branch,
+.compact .demo,
+.compact .shortcuts p,
+.compact em,
+.compact .group > svg:last-child {
+  display: none;
+}
+.compact :is(.group, .shortcuts :is(a, button), .foot :is(a, button)) {
+  justify-content: center;
+  padding: 0;
+}
+/* The label stays for screen readers. */
+.compact :is(.group, .shortcuts :is(a, button), .foot :is(a, button)) > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.compact .opened .group {
+  background: var(--sidebar-active);
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 68px;
+  padding: 0 2.35vw 0 calc(2.35vw - 10px);
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+.iconButton {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  outline: none;
+  transition:
+    background 0.17s,
+    color 0.17s;
+}
+.iconButton:hover {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.header :is(a, button):focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 55%, transparent);
+}
+.iconButton svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+}
+.mobileOnly {
+  display: none;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: min(368px, 43vw);
+  height: 41px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  background: var(--soft);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-align: left;
+  transition:
+    background 0.17s,
+    border-color 0.17s;
+}
+.search:hover {
+  border-color: color-mix(in srgb, var(--foreground) 35%, transparent);
+}
+.search svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+.search span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search kbd {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--card);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.headerEnd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.dot {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--metric-urgent);
+  box-shadow: 0 0 0 2px var(--card);
+}
+.identity {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  margin-left: 7px;
+  padding: 2px 6px 2px 19px;
+  border-left: 1px solid var(--border);
+  border-radius: 0 9px 9px 0;
+  outline: none;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+}
+.identity:hover {
+  background: var(--hover);
+}
+.identity > span {
+  max-width: 150px;
+}
+.identity > span > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.identity small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+}
+.identity > svg {
+  width: 14px;
+  color: var(--muted-foreground);
+}
+
+/* Page frame */
+.main {
+  max-width: 1600px;
+  margin: auto;
+  padding: 23px clamp(19px, 2.35vw, 42px) 38px;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 32px;
+  margin: 0 0 8px -5px;
+  padding: 0 5px;
+  border-radius: 6px;
+  color: var(--info);
+  font-size: 13px;
+  font-weight: 500;
+}
+@media (pointer: coarse) {
+  .back {
+    min-height: 44px;
+  }
+}
+.back:hover {
+  background: var(--hover);
+}
+.back svg {
+  width: 18px;
+  height: 18px;
+}
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 19px;
+}
+.title h1 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -1.1px;
+  line-height: 1.28;
+}
+.date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+}
+.date svg {
+  width: 15px;
+  height: 15px;
+}
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.toast {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: 90%;
+  padding: 13px 18px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 12px;
+  background: var(--brand-navy);
+  box-shadow: 0 4px 24px rgb(12 27 56 / 22%);
+  color: var(--brand-white);
+  font-size: 13px;
+  transform: translateX(-50%);
+  animation: toast 0.2s ease-out;
+}
+.toast svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--brand-yellow);
+}
+@keyframes toast {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+@media (max-width: 1319px) {
+  .shell:not([data-compact="true"]) {
+    --side: 217px;
+  }
+  .sidebar {
+    padding-inline: 11px;
+  }
+  .tree {
+    margin-left: 4px;
+    padding-left: 5px;
+  }
+}
+@media (max-height: 730px) {
+  .sidebar:not(.compact) .brand {
+    height: 102px;
+    margin-bottom: 8px;
+  }
+  .logo:not(.symbol) {
+    width: 83px;
+  }
+  .foot {
+    padding-top: 10px;
+  }
+  .shortcuts {
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+}
+/* The sidebar becomes a drawer */
+@media (max-width: 1010px) {
+  .shell:not([data-compact="true"]),
+  .shell[data-compact="true"] {
+    --side: 0px;
+  }
+  .rail,
+  .desktopOnly {
+    display: none;
+  }
+  .mobileOnly {
+    display: grid;
+  }
+  .header {
+    height: 62px;
+  }
+  .main {
+    padding-top: 20px;
+  }
+  .sidebar :is(.group, .branch a, .branch button, .shortcuts :is(a, button)) {
+    min-height: 44px;
+  }
+  .branch li::before {
+    height: 24px;
+  }
+  .group {
+    min-height: 46px;
+  }
+}
+@media (max-width: 760px) {
+  .header {
+    gap: 5px;
+    padding-inline: 9px;
+  }
+  .iconButton {
+    width: 44px;
+    height: 44px;
+  }
+  .search {
+    flex: 1;
+    height: 44px;
+    min-width: 0;
+  }
+  .search kbd,
+  .identity > span:not([data-avatar]),
+  .identity > svg {
+    display: none;
+  }
+  .headerEnd {
+    gap: 2px;
+  }
+  .identity {
+    margin-left: 3px;
+    padding: 2px 0 2px 8px;
+    border-radius: 0 50% 50% 0;
+  }
+  .title {
+    margin-bottom: 15px;
+  }
+  .title h1 {
+    font-size: 23px;
+  }
+  .date {
+    font-size: 11.5px;
+  }
+  .actions {
+    gap: 7px;
+  }
+}
+@media (max-width: 540px) {
+  .main {
+    padding: 14px 14px 30px;
+  }
+  .search {
+    gap: 7px;
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+  /* The date gets its own line, below the buttons. */
+  .title {
+    position: relative;
+    align-items: flex-start;
+    padding-bottom: 22px;
+  }
+  .title h1 {
+    padding-top: 6px;
+  }
+  .date {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    white-space: nowrap;
+  }
+  .title h1 {
+    font-size: 21px;
+  }
+}
+@media (max-width: 355px) {
+  .title {
+    flex-wrap: wrap;
+    padding-bottom: 0;
+  }
+  .date {
+    position: static;
+    white-space: normal;
+  }
+  .title h1 {
+    font-size: 19px;
+  }
+}
+/* The steps of an intake, in place of the menu. Icons only: just the numbers. */
+.compact .slot :is(p, [aria-hidden="true"]:not(button *)),
+.compact .slot button > span:last-child {
+  display: none;
+}
+.compact .slot button {
+  padding: 0 10px;
+}
+
+/* Two actions do not fit beside a title on a phone. */
+@media (max-width: 570px) {
+  .title:has(.actions > :nth-child(2)) {
+    flex-wrap: wrap;
+    padding-bottom: 0;
+  }
+  .title:has(.actions > :nth-child(2)) .date {
+    position: static;
+    white-space: normal;
+  }
+  .actions:has(> :nth-child(2)) {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+  .actions:has(> :nth-child(2)) > * {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+  }
+}

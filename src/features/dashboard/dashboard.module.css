@@ -1,0 +1,588 @@
+/*
+ * Dashboard cards and charts. Proportions follow the approved Dashboard V3
+ * reference. Colours come from the tokens in globals.css.
+ */
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+/* Summary cards */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.stat {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 126px;
+  padding: 17px 18px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  outline: none;
+  background: var(--card);
+  box-shadow: 0 4px 14px rgb(37 60 101 / 2%);
+  transition:
+    border-color 0.17s,
+    box-shadow 0.17s;
+}
+a.stat:hover {
+  border-color: color-mix(in srgb, var(--info) 60%, transparent);
+  box-shadow: 0 5px 18px rgb(20 40 74 / 6%);
+}
+.stat:focus-visible {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent);
+}
+.statTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.25px;
+  line-height: 19px;
+}
+.statTitle svg {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  color: var(--hue);
+}
+.statTitle svg:last-child {
+  width: 15px;
+  margin-left: auto;
+  color: var(--muted-foreground);
+  transition: transform 0.17s;
+}
+.stat:hover .statTitle svg:last-child {
+  transform: translate(1px, -1px);
+}
+.stat strong {
+  display: block;
+  margin: 11px 0 6px;
+  font-size: 33px;
+  font-weight: 600;
+  letter-spacing: -1.1px;
+  line-height: 1.1;
+}
+.stat small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.stat[data-metric="urgent"] small {
+  color: var(--hue);
+}
+.spark {
+  position: absolute;
+  right: 18px;
+  bottom: 20px;
+  width: 39%;
+  height: 39px;
+  overflow: visible;
+  color: var(--hue);
+}
+
+/* Charts */
+.charts {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.38fr) minmax(288px, 1.03fr)
+    minmax(263px, 1fr);
+  gap: 15px;
+}
+.accessFirst {
+  grid-template-columns:
+    minmax(263px, 1fr) minmax(0, 1.38fr)
+    minmax(288px, 1.03fr);
+}
+.accessFirst .access {
+  order: -1;
+}
+.trend,
+.services,
+.access {
+  container-type: inline-size;
+  min-width: 0;
+  min-height: 257px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--card);
+  box-shadow: 0 4px 14px rgb(37 60 101 / 2%);
+}
+.charts.reportCharts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.reportCharts button {
+  width: 100%;
+  cursor: pointer;
+}
+@media (max-width: 767px) {
+  .charts.reportCharts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.charts h2 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  line-height: 30px;
+}
+.charts h2 + p {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+
+/* Trend */
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+/* The card's heading is also the metric menu. */
+.cardHead .metric {
+  width: auto;
+  height: 30px;
+  min-width: 0;
+  margin-left: -6px;
+  padding: 0 4px 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+.cardHead .metric:hover {
+  background: var(--hover);
+}
+.ranges {
+  display: flex;
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--soft);
+}
+.ranges button {
+  min-height: 25px;
+  padding: 0 10px;
+  border-radius: 6px;
+  outline: none;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  transition:
+    background 0.17s,
+    color 0.17s;
+}
+.ranges button:hover {
+  color: var(--foreground);
+}
+.ranges button[aria-pressed="true"] {
+  background: var(--card);
+  box-shadow: 0 1px 4px rgb(11 32 67 / 13%);
+  color: var(--foreground);
+}
+.ranges button:focus-visible,
+.graph:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+:global(.dark) .ranges button[aria-pressed="true"] {
+  background: var(--info-surface);
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 19px;
+  margin-top: 6px;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+.key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.key span::before {
+  content: "";
+  width: 15px;
+  border-top: 2.5px solid var(--chart-line);
+  border-radius: 1px;
+}
+.key span + span::before {
+  border-top: 2.5px dashed var(--chart-compare);
+}
+.key em {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-style: normal;
+}
+.graph {
+  position: relative;
+  height: 124px;
+  margin: 18px 2px 27px 28px;
+  border-radius: 4px;
+  outline: none;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.graph:focus-visible {
+  outline-offset: 4px;
+}
+.graph svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  animation: draw 0.33s ease both;
+}
+@keyframes draw {
+  from {
+    opacity: 0.2;
+    transform: translateY(4px);
+  }
+}
+.tick {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px dashed var(--border);
+}
+.tick span {
+  position: absolute;
+  top: -9px;
+  right: calc(100% + 11px);
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.date {
+  position: absolute;
+  top: calc(100% + 8px);
+  color: var(--muted-foreground);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.marker {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--chart-line);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--chart-line) 17%, transparent);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.cursor {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px dashed var(--muted-foreground);
+  pointer-events: none;
+}
+.tooltip {
+  position: absolute;
+  top: -11px;
+  min-width: 111px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 4px 15px rgb(20 40 74 / 10%);
+  font-size: 11px;
+  pointer-events: none;
+}
+.tooltip span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tooltip span + span {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+}
+.tooltip b {
+  font-weight: 600;
+}
+@container (max-width: 415px) {
+  .date[data-optional="true"] {
+    display: none;
+  }
+  .cardHead .metric {
+    font-size: 14px;
+  }
+  .ranges button {
+    padding: 0 8px;
+  }
+}
+
+/* Service bars */
+.services ul {
+  margin: 8px -6px 0;
+}
+.services :is(a, button) {
+  display: grid;
+  grid-template-columns: 89px 1fr 20px 32px;
+  align-items: center;
+  gap: 9px;
+  min-height: 29px;
+  padding: 0 6px;
+  border-radius: 9px;
+  outline: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.services :is(a, button) span {
+  text-align: left;
+  white-space: nowrap;
+}
+.services :is(a, button) b {
+  font-weight: 600;
+}
+.services :is(a, button) small {
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+.services i {
+  display: block;
+  height: 7px;
+  border-radius: 7px;
+  background: var(--hover);
+}
+.services i i {
+  background: var(--chart-line);
+  transition: background 0.18s;
+}
+.services :is(a, button):hover,
+.legend :is(a, button):hover {
+  background: var(--hover);
+}
+.services :is(a, button):is(:hover, :focus-visible) i i {
+  background: var(--chart-compare);
+}
+.services :is(a, button):focus-visible,
+.legend :is(a, button):focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+/* Access donut */
+.distribution {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 11px;
+  min-height: 151px;
+  margin-top: 16px;
+}
+.donut {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 45%;
+  max-width: 170px;
+  aspect-ratio: 1;
+  text-align: center;
+}
+.donut svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.donut circle {
+  cursor: pointer;
+  transition: stroke-width 0.18s;
+}
+.donut div {
+  pointer-events: none;
+}
+.donut strong {
+  display: block;
+  font-size: clamp(20px, 7.8cqw, 28px);
+  font-weight: 600;
+  letter-spacing: -0.8px;
+  line-height: 1.3;
+}
+.donut small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.legend {
+  flex: 1;
+  max-width: 240px;
+}
+.legend :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 37px;
+  padding: 0 5px;
+  border-radius: 9px;
+  outline: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.legend i {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.legend b {
+  margin-left: auto;
+  color: var(--foreground);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 310px) {
+  .distribution {
+    gap: 4px;
+  }
+  .legend :is(a, button) {
+    gap: 5px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 1319px) {
+  .summary {
+    gap: 12px;
+  }
+  .stat {
+    padding-inline: 14px;
+  }
+  .statTitle {
+    font-size: 12.5px;
+  }
+  .spark {
+    right: 10px;
+    width: 35%;
+  }
+}
+@media (max-width: 1250px) and (min-width: 1011px),
+  (max-width: 992px) and (min-width: 761px) {
+  .charts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .trend {
+    grid-column: span 2;
+  }
+  /* Access and services share the first row, above the trend. */
+  .accessFirst .services {
+    order: -1;
+  }
+}
+@media (max-width: 1160px) {
+  .summary {
+    gap: 10px;
+  }
+  .statTitle svg:last-child {
+    display: none;
+  }
+  .stat {
+    padding-inline: 12px;
+  }
+  .stat strong {
+    font-size: 30px;
+  }
+  .spark {
+    bottom: 40px;
+    width: 36%;
+    height: 30px;
+  }
+}
+@media (max-width: 1010px) {
+  .sections {
+    gap: 14px;
+  }
+  .stat {
+    min-height: 113px;
+  }
+  .statTitle {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .statTitle svg {
+    width: 15px;
+  }
+}
+@media (max-width: 760px) {
+  .summary {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stat {
+    min-height: 105px;
+    padding: 13px;
+  }
+  .stat strong {
+    margin-block: 8px 4px;
+    font-size: 28px;
+  }
+  .spark {
+    bottom: 31px;
+    width: 38%;
+    height: 28px;
+  }
+  .charts,
+  .accessFirst {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .services,
+  .access,
+  .trend {
+    min-height: 0;
+  }
+  .services :is(a, button),
+  .legend :is(a, button) {
+    min-height: 44px;
+  }
+  .ranges button {
+    min-width: 40px;
+    min-height: 38px;
+  }
+  .cardHead .metric {
+    height: 44px;
+  }
+  .distribution {
+    justify-content: center;
+    gap: 6%;
+  }
+  .donut {
+    max-width: 144px;
+  }
+  /* On a phone the work comes before the charts, unless staff chose. */
+  .sections:not(.arranged) [data-section="queue"] {
+    order: 1;
+  }
+  .sections:not(.arranged) [data-section="charts"] {
+    order: 2;
+  }
+}
+@media (max-width: 385px) {
+  .stat {
+    padding-inline: 11px;
+  }
+  .statTitle svg {
+    display: none;
+  }
+  .cardHead {
+    flex-wrap: wrap;
+  }
+}

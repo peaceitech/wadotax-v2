@@ -1,0 +1,126 @@
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 8px 10px 8px 16px;
+  border-radius: 12px;
+  background: var(--info-surface);
+  font-size: 13px;
+  font-weight: 500;
+}
+.banner svg {
+  width: 17px;
+  height: 17px;
+  color: var(--info);
+}
+.panel {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--card);
+  transition: opacity 0.2s;
+}
+.panel[data-updating="true"] {
+  opacity: 0.6;
+}
+.task {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 195px 130px 84px;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 11px 16px;
+  font-size: 13px;
+}
+.task + .task {
+  border-top: 1px solid var(--border);
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--muted-foreground);
+}
+.mark svg {
+  width: 20px;
+  height: 20px;
+  opacity: 0.55;
+}
+.name {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.name a {
+  border-radius: 4px;
+  outline: none;
+}
+.name a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.name a:focus-visible {
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.task[data-done="true"] .name a {
+  color: var(--muted-foreground);
+}
+.name small,
+.owner small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.links {
+  display: flex;
+}
+.error {
+  grid-column: 1 / -1;
+}
+@media (max-width: 1010px) {
+  .task {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding: 12px;
+  }
+  .links {
+    grid-row: 1;
+    grid-column: 3;
+    justify-content: flex-end;
+  }
+  .tags {
+    grid-column: 2;
+  }
+  .owner {
+    grid-column: 3;
+    text-align: right;
+  }
+}
+@media (max-width: 480px) {
+  .task {
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+  }
+  .owner {
+    grid-column: 2;
+    text-align: left;
+    display: flex;
+    gap: 8px;
+    font-size: 12.5px;
+  }
+  .owner small {
+    margin-top: 0;
+  }
+  .links {
+    flex-direction: column;
+    grid-row: 1 / 4;
+    align-self: start;
+  }
+}

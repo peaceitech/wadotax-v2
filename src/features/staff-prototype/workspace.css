@@ -1,0 +1,557 @@
+/*
+ * Styles for the original prototype (workspace.jsx and case-drawer.jsx) only.
+ *
+ * Every selector is scoped to .shell, and the rules sit in the components
+ * layer so that Tailwind utilities and shadcn/ui components always win.
+ * Do not add new styles here. Delete this file with the prototype.
+ */
+@layer theme, base, components, utilities;
+@layer components {
+  .shell {
+    --shell-line: #dce2ee;
+    --shell-muted: #596882;
+    --shell-bg: var(--brand-surface);
+  }
+  .shell {
+    color: var(--brand-navy);
+    font:
+      14px/1.5 "Lexend Variable",
+      sans-serif;
+    background: var(--shell-bg);
+  }
+  .shell button,
+  .shell select,
+  .shell input {
+    font: inherit;
+    color: inherit;
+  }
+  .shell button,
+  .shell select {
+    cursor: pointer;
+  }
+  .shell button:disabled,
+  .shell select:disabled {
+    opacity: 0.48;
+    cursor: default;
+  }
+  .shell button,
+  .shell .contact,
+  .shell .person,
+  .shell header,
+  .shell .tools,
+  .shell .heading,
+  .shell .actions,
+  .shell .drawerTop,
+  .shell .tabs {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .shell button {
+    font-weight: 500;
+  }
+  .shell svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  .shell h1,
+  .shell h2,
+  .shell h3,
+  .shell p {
+    margin: 0;
+  }
+  .shell p,
+  .shell small {
+    color: var(--shell-muted);
+  }
+  .shell aside {
+    background: var(--brand-navy);
+    width: 224px;
+    position: fixed;
+    inset: 0 auto 0 0;
+    color: white;
+    padding: 22px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow: auto;
+    z-index: 2;
+  }
+  .shell .brand {
+    font-size: 27px;
+    font-weight: 700;
+    letter-spacing: -1.4px;
+    padding: 0 12px 30px;
+  }
+  .shell .brand span {
+    color: var(--brand-yellow);
+  }
+  .shell small {
+    font-size: 11px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+  .shell aside small {
+    display: block;
+    margin: 12px;
+    color: #adbed7;
+  }
+  .shell aside button {
+    width: 100%;
+    padding: 13px 12px;
+    border-radius: 9px;
+    color: #ccd7eb;
+  }
+  .shell aside .active,
+  .shell aside button:enabled:hover {
+    color: white;
+    background: #243655;
+  }
+  .shell .active svg {
+    color: var(--brand-yellow);
+  }
+  .shell .bottom {
+    margin-top: auto;
+    border-top: 1px solid #344664;
+    padding-top: 8px;
+  }
+  .shell .bottom select {
+    width: 100%;
+    background: #18294a;
+    border-color: #344664;
+    color: white;
+  }
+  .shell main {
+    margin-left: 224px;
+  }
+  .shell header {
+    background: white;
+    height: 66px;
+    border-bottom: 1px solid var(--shell-line);
+    padding: 0 3vw;
+    font-size: 13px;
+  }
+  .shell header span {
+    color: var(--shell-muted);
+  }
+  .shell header b {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--shell-muted);
+  }
+  .shell article {
+    max-width: 1430px;
+    margin: auto;
+    padding: 32px 3vw;
+  }
+  .shell .heading,
+  .shell .drawerTop {
+    justify-content: space-between;
+  }
+  .shell h1 {
+    font-weight: 500;
+    font-size: 30px;
+    letter-spacing: -1.1px;
+  }
+  .shell h2 {
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: -0.4px;
+  }
+  .shell .primary {
+    padding: 12px 17px;
+    background: var(--brand-yellow);
+    border-radius: 9px;
+    white-space: nowrap;
+  }
+  .shell .primary:enabled:hover {
+    background: #ffd41d;
+  }
+  .shell .cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 15px;
+    margin: 25px 0;
+  }
+  .shell .cards button {
+    border-radius: 13px;
+    background: white;
+    border: 1px solid var(--shell-line);
+    position: relative;
+    padding: 18px;
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 400;
+    gap: 7px;
+    color: var(--shell-muted);
+  }
+  .shell .cards strong {
+    grid-column: 1/3;
+    font-size: 28px;
+    line-height: 1.2;
+    font-weight: 500;
+    color: var(--brand-navy);
+  }
+  .shell .cards svg:last-child {
+    position: absolute;
+    right: 16px;
+    bottom: 17px;
+    color: #9daac0;
+  }
+  .shell .cards .chosen,
+  .shell .cards button:hover {
+    border-color: var(--brand-navy);
+    box-shadow: inset 0 0 0 1px var(--brand-navy);
+  }
+  .shell section {
+    margin: 24px 0 18px;
+    border-radius: 14px;
+    border: 1px solid var(--shell-line);
+    background: white;
+    overflow: hidden;
+  }
+  .shell .tools {
+    padding: 17px 22px;
+  }
+  .shell .tools h2 {
+    margin-right: auto;
+  }
+  .shell .tools label {
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+  .shell .tools label svg {
+    position: absolute;
+    left: 12px;
+    color: var(--shell-muted);
+  }
+  .shell input,
+  .shell select {
+    border: 1px solid var(--shell-line);
+    padding: 10px 12px;
+    background: white;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .shell .tools input {
+    padding-left: 38px;
+    width: 256px;
+  }
+  .shell em {
+    color: var(--shell-muted);
+    background: var(--shell-bg);
+    font-size: 12px;
+    font-style: normal;
+    padding: 3px 7px;
+    border-radius: 20px;
+  }
+  .shell .row {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr 1fr 1fr 1fr 18px;
+    gap: 8px;
+    align-items: center;
+    padding: 14px 22px;
+    border-top: 1px solid #e9ecf5;
+    width: 100%;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .shell .labels {
+    background: #f8f9fc;
+    color: var(--shell-muted);
+    font-size: 12px;
+    padding-block: 11px;
+  }
+  .shell .entry:hover,
+  .shell .empty:hover {
+    background: #f4f6fb;
+  }
+  .shell .person {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .shell .person i {
+    background: #e9ecf5;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    height: 36px;
+    width: 36px;
+    font-size: 12px;
+    font-style: normal;
+    flex: none;
+  }
+  .shell .row p,
+  .shell .foot {
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .shell .contact svg,
+  .shell .entry > svg {
+    color: var(--shell-muted);
+    width: 16px;
+  }
+  .shell .pill {
+    font-size: 12px;
+    border-radius: 20px;
+    background: #edf2fd;
+    color: #305084;
+    padding: 5px 10px;
+    width: max-content;
+  }
+  .shell .Missing,
+  .shell .Follow-up {
+    background: #fff3d8;
+    color: #815407;
+  }
+  .shell .Ready {
+    background: #e6f6e9;
+    color: #24623b;
+  }
+  .shell .Review {
+    background: #eee9ff;
+    color: #5c468c;
+  }
+  .shell .empty {
+    padding: 24px;
+    width: 100%;
+    justify-content: center;
+  }
+  .shell .notice {
+    padding: 24px;
+    text-align: center;
+  }
+  .shell .retry {
+    display: inline;
+    text-decoration: underline;
+  }
+  .shell .mobile {
+    display: none;
+  }
+  .shell dialog {
+    padding: 24px;
+    border: none;
+    margin: auto 0 auto auto;
+    width: 500px;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    color: var(--brand-navy);
+    background: white;
+  }
+  .shell dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .shell dialog::backdrop {
+    background: #0c1b3866;
+  }
+  .shell dialog h2 {
+    font-size: 22px;
+    overflow-wrap: anywhere;
+    margin: 10px 0;
+  }
+  .shell .tabs {
+    justify-content: space-between;
+    border-bottom: 1px solid var(--shell-line);
+  }
+  .shell .tabs button {
+    padding: 12px 0;
+    font-size: 13px;
+    border-bottom: 3px solid transparent;
+  }
+  .shell .tabs .selected {
+    border-color: var(--brand-yellow);
+  }
+  .shell .fields {
+    overflow: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+    padding: 18px 4px;
+  }
+  .shell .fields label {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .shell .fields select,
+  .shell .fields input {
+    width: 100%;
+    font-size: 15px;
+  }
+  .shell .fields .tick {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .shell .tick input {
+    width: 17px;
+    height: 17px;
+    accent-color: var(--brand-navy);
+  }
+  .shell .hint,
+  .shell [role="status"] {
+    background: #eef3fc;
+    padding: 14px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .shell [role="status"] {
+    margin: 14px 0;
+  }
+  .shell .actions {
+    padding-top: 15px;
+    border-top: 1px solid var(--shell-line);
+  }
+  .shell .actions span {
+    margin-right: auto;
+  }
+  .shell .invoice {
+    line-height: 2;
+  }
+  .shell .invoice hr {
+    border-color: currentColor;
+    margin: 20px 0;
+  }
+  .shell .invoice button {
+    margin-top: 20px;
+    text-decoration: underline;
+  }
+  @media (max-width: 1100px) {
+    .shell aside {
+      display: none;
+    }
+    .shell aside.expanded {
+      display: flex;
+    }
+    .shell .mobile {
+      display: inline-flex;
+      width: auto;
+      padding: 6px;
+    }
+    .shell .brand button {
+      float: right;
+    }
+    .shell main {
+      margin: 0;
+    }
+  }
+  @media (max-width: 810px) {
+    .shell .cards {
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+    .shell .cards button {
+      padding: 12px;
+    }
+    .shell .cards strong {
+      font-size: 23px;
+    }
+    .shell .tools {
+      flex-wrap: wrap;
+      padding: 13px;
+    }
+    .shell .tools h2 {
+      width: 100%;
+    }
+    .shell .tools label {
+      flex: 1;
+      min-width: 130px;
+    }
+    .shell .tools input {
+      width: 100%;
+      min-width: 0;
+    }
+    .shell .tools select {
+      max-width: 36%;
+    }
+    .shell .row {
+      grid-template-columns: 1fr auto 14px;
+      gap: 7px;
+      padding: 14px;
+    }
+    .shell .row > span:nth-child(2) {
+      grid-row: 2;
+      grid-column: 1;
+      font-size: 12px;
+    }
+    .shell .row > span:nth-child(2) p {
+      display: inline;
+      margin-left: 7px;
+    }
+    .shell .row > span:nth-child(3) {
+      grid-row: 2;
+      grid-column: 2;
+      font-size: 11px;
+    }
+    .shell .contact,
+    .shell .labels,
+    .shell header span,
+    .shell header > svg {
+      display: none;
+    }
+    .shell .row .pill {
+      font-size: 11px;
+    }
+    .shell .heading p {
+      font-size: 12px;
+    }
+    .shell .heading {
+      align-items: flex-start;
+    }
+    .shell h1 {
+      font-size: 23px;
+    }
+    .shell .primary {
+      font-size: 13px;
+      padding: 11px;
+    }
+    .shell .person i {
+      display: none;
+    }
+    .shell .cards button {
+      font-size: 12px;
+    }
+    .shell article {
+      padding-top: 20px;
+    }
+    .shell dialog {
+      padding: 15px;
+    }
+    .shell header b {
+      font-size: 10px;
+    }
+    .shell .tabs button {
+      font-size: 12px;
+    }
+  }
+  @media print {
+    .shell aside,
+    .shell main,
+    .shell .drawerTop,
+    .shell .tabs,
+    .shell .actions,
+    .shell dialog > h2,
+    .shell .invoice button {
+      display: none !important;
+    }
+    .shell dialog[open] {
+      position: static;
+      width: 100%;
+      height: auto;
+    }
+    .shell dialog::backdrop {
+      background: white;
+    }
+  }
+}

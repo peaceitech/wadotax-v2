@@ -1,0 +1,532 @@
+/*
+ * Layout and proportions of the approved WadoTax_Welcome design.
+ * Colours come from the brand tokens in globals.css. Illustration and grid
+ * styles live with their components in src/components/motion.
+ */
+.root {
+  --quiet: #485d79;
+  --stroke: #d4deec;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  color: var(--brand-navy);
+  background:
+    radial-gradient(ellipse 47% 63% at 77% 47%, white, transparent),
+    linear-gradient(110deg, #fff 8%, var(--brand-surface) 76%, #eef2fa);
+}
+.frame {
+  display: flex;
+  flex-direction: column;
+  width: 89%;
+  max-width: 1570px;
+  min-height: 100svh;
+  margin: auto;
+}
+
+/* Header */
+.navigation {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 2.6vw, 46px);
+  min-height: 94px;
+  border-bottom: 1px solid var(--stroke);
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-right: auto;
+}
+.logo {
+  width: 77px;
+  height: 72px;
+  object-fit: contain;
+  object-position: left;
+}
+.centre {
+  padding-left: 22px;
+  border-left: 1px solid #bfcbde;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.navLink:hover,
+.footer a:hover {
+  text-decoration: underline 2px var(--brand-yellow);
+  text-underline-offset: 6px;
+}
+.navLink:focus-visible,
+.footer a:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 4px;
+}
+.login {
+  height: auto;
+  min-height: 46px;
+  padding: 0 20px;
+  gap: 14px;
+  border-radius: 10px;
+  background: var(--brand-navy);
+  color: var(--brand-white);
+  letter-spacing: -0.02em;
+}
+.login:hover {
+  background: color-mix(in srgb, var(--brand-navy) 88%, white);
+}
+
+/* Introduction */
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: 47% 53%;
+  flex: 1;
+  align-items: center;
+  padding: 36px 0;
+}
+.copy {
+  position: relative;
+  z-index: 1;
+  padding: 12px 0 32px;
+}
+.tag {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.tag::before {
+  content: "";
+  width: 32px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--brand-yellow);
+}
+.copy h1 {
+  margin: 27px 0 42px;
+  font-size: clamp(46px, 5.3vw, 88px);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.068em;
+}
+.copy h1 span {
+  position: relative;
+  white-space: nowrap;
+}
+.copy h1 svg {
+  position: absolute;
+  bottom: -0.13em;
+  left: 0;
+  width: 99%;
+  height: 0.29em;
+  overflow: visible;
+  fill: var(--brand-yellow);
+}
+.intro {
+  max-width: 25em;
+  color: var(--quiet);
+  font-size: clamp(17px, 1.35vw, 21px);
+  line-height: 1.65;
+  letter-spacing: -0.012em;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 13px;
+  margin: 32px 0 16px;
+}
+.action {
+  height: auto;
+  min-height: 57px;
+  padding: 0 clamp(16px, 1.55vw, 28px);
+  gap: 12px;
+  border-radius: 13px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.primary {
+  border-color: transparent;
+  box-shadow:
+    0 3px 0 #d9ac0090,
+    0 8px 24px #ffce0030;
+}
+.primary:hover {
+  border-color: transparent;
+  box-shadow:
+    0 4px 0 #d9ac0090,
+    0 10px 26px #ffce0045;
+  translate: 0 -2px;
+}
+.note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #596b82;
+  font-size: 13px;
+}
+.note svg,
+.footer svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+/* Illustration and guide */
+.visual {
+  position: relative;
+  align-self: center;
+  width: 105%;
+  min-width: 0;
+  margin-left: -2%;
+  container-type: inline-size;
+}
+.scene {
+  position: relative;
+  width: 78%;
+  margin: 0 auto;
+  aspect-ratio: 1000 / 850;
+  perspective: 1200px;
+}
+.art {
+  transform: rotateX(var(--pitch, 0deg)) rotateY(var(--angle, 0deg));
+  transition: transform 0.55s ease;
+}
+.visual[data-open="true"] .art {
+  transform: none;
+}
+.core {
+  position: absolute;
+  inset: 26% 22% 19%;
+  width: 56%;
+  border-radius: 42%;
+}
+.stage {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 29%;
+  min-height: 46px;
+  padding: 9px 3px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: var(--brand-white);
+  box-shadow: 0 5px 25px #20395a10;
+  font-size: clamp(12px, 2.22cqw, 18px);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  transform: translateY(-50%);
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s;
+  animation: fade-in 0.36s 0.3s backwards;
+}
+.stage b {
+  color: var(--quiet);
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.stage:hover,
+.stage[aria-pressed="true"] {
+  border-color: var(--brand-navy);
+}
+.stage[aria-pressed="true"] {
+  background: var(--brand-navy);
+  color: var(--brand-white);
+}
+.stage[aria-pressed="true"] b {
+  color: var(--brand-yellow);
+}
+.detail {
+  position: relative;
+  isolation: isolate;
+  max-width: 470px;
+  min-height: 98px;
+  padding-top: 2px;
+  margin: clamp(27px, 4.5cqw, 38px) auto 17px;
+  font-size: 14px;
+  text-align: center;
+  animation: fade-in 0.3s;
+}
+/* Keeps the text clear of the grid. */
+.detail::before {
+  content: "";
+  position: absolute;
+  inset: -16px -12% -20px;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse closest-side,
+    #f6f8fdfc 25%,
+    #f6f8fde0 73%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+.detail strong {
+  font-size: 16px;
+  font-weight: 500;
+}
+.detail p {
+  margin-top: 2px;
+  color: var(--quiet);
+}
+.controls {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin-top: -2%;
+}
+.guide {
+  height: auto;
+  min-height: 42px;
+  padding: 0 19px;
+  gap: 10px;
+  border-color: var(--stroke);
+  border-radius: 40px;
+  background: #ffffffc4;
+  box-shadow: none;
+  font-size: 13px;
+  letter-spacing: -0.02em;
+}
+.guide:hover {
+  background: var(--brand-white);
+  box-shadow: 0 3px 16px #24345613;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Footer */
+.footer {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 3vw;
+  min-height: 87px;
+  border-top: 1px solid var(--stroke);
+  color: var(--quiet);
+}
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 13px;
+  letter-spacing: -0.02em;
+}
+.footer a:last-child {
+  margin-left: auto;
+}
+.narrow {
+  display: none;
+}
+
+/* Beside the text, the space for the step description is always reserved, so
+   the page does not change height. Until it is needed, the artwork rests lower,
+   in the middle of that space. */
+@media (min-width: 901px) {
+  .visual {
+    display: flex;
+    flex-direction: column;
+    min-height: clamp(555px, 45.5vw, 804px);
+  }
+  .scene {
+    transition: translate 0.7s cubic-bezier(0.19, 0.86, 0.18, 1);
+  }
+  .visual[data-open="false"] :is(.scene, .controls) {
+    translate: 0 76px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1160px) {
+  .frame {
+    width: 92%;
+  }
+  .action {
+    padding: 0 13px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .actions {
+    gap: 10px;
+  }
+  .intro {
+    max-width: 95%;
+  }
+  .centre,
+  .stage b {
+    display: none;
+  }
+  .visual {
+    min-height: calc(34vw + 186px);
+  }
+}
+@media (max-width: 900px) {
+  .navigation {
+    min-height: 86px;
+  }
+  .centre {
+    display: none;
+  }
+  .hero {
+    grid-template-columns: 1fr;
+    align-content: start;
+    padding: 54px 0 28px;
+    text-align: center;
+  }
+  .copy {
+    padding: 0;
+  }
+  .copy h1 {
+    margin: 20px 0 32px;
+    font-size: clamp(42px, 8vw, 62px);
+  }
+  .tag,
+  .actions,
+  .note,
+  .footer {
+    justify-content: center;
+  }
+  .intro {
+    max-width: 450px;
+    margin: auto;
+  }
+  .visual {
+    width: min(100%, 580px);
+    margin: 5px auto;
+  }
+  .detail {
+    min-height: 114px;
+    margin-top: 32px;
+    margin-bottom: 16px;
+  }
+  .footer {
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    padding: 14px 0;
+  }
+  .footer a:last-child {
+    margin-left: 0;
+  }
+}
+@media (max-width: 640px) {
+  .frame {
+    width: 90%;
+  }
+  .navigation {
+    gap: 8px;
+    min-height: 71px;
+  }
+  .wide {
+    display: none;
+  }
+  .narrow {
+    display: inline-flex;
+    margin-top: 6px;
+    gap: 10px;
+  }
+  .logo {
+    width: 57px;
+    height: 54px;
+  }
+  .navigation .navLink {
+    min-width: 44px;
+  }
+  .login {
+    min-height: 44px;
+    padding: 0 13px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .hero {
+    padding-top: 40px;
+  }
+  .copy .tag {
+    font-size: 10px;
+  }
+  .copy h1 {
+    font-size: clamp(36px, 10.4vw, 54px);
+  }
+  .intro {
+    max-width: 370px;
+    font-size: 16px;
+  }
+  .actions {
+    display: grid;
+    justify-items: stretch;
+    width: fit-content;
+    margin: 23px auto 12px;
+    gap: 10px;
+  }
+  .action {
+    min-height: 50px;
+  }
+  .note {
+    font-size: 12px;
+  }
+  .visual {
+    width: 104%;
+    margin: 0 -2%;
+  }
+  .visual[data-open="true"] {
+    width: 100%;
+    margin: 0;
+  }
+  .scene {
+    width: 84%;
+  }
+  .stage {
+    width: 32%;
+    min-height: 44px;
+    padding: 3px;
+    font-size: 11px;
+  }
+  .stage b {
+    display: none;
+  }
+  .controls {
+    margin-top: 2%;
+  }
+  .footer {
+    gap: 0 12px;
+  }
+  .footer a {
+    font-size: 12px;
+  }
+}
+@media (pointer: coarse) {
+  .guide {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .art,
+  .stage,
+  .detail,
+  .action,
+  .guide {
+    animation: none;
+    transition: none;
+  }
+}
