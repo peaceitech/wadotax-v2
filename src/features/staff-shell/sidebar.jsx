@@ -31,6 +31,7 @@ import styles from "./shell.module.css";
 export function Sidebar({ compact = false, onExpand, onNavigate, slot }) {
   const { summary, openPanel } = useStaff();
   const counts = summary.data?.views;
+  const files = summary.data?.documents;
   const openCustomer = getOpenCustomer(usePathname());
   const open = (panel) => {
     onNavigate?.();
@@ -60,6 +61,8 @@ export function Sidebar({ compact = false, onExpand, onNavigate, slot }) {
           <Navigation
             compact={compact}
             counts={counts}
+            files={files}
+            onPanel={(kind) => open({ kind })}
             onExpand={onExpand}
             onNavigate={navigate}
             onLeave={onNavigate}
@@ -117,12 +120,15 @@ export function Sidebar({ compact = false, onExpand, onNavigate, slot }) {
 function Navigation({
   compact,
   counts,
+  files,
+  onPanel,
   onExpand,
   onNavigate,
   onLeave,
   onStart,
 }) {
   const id = useId();
+  const { can } = useStaff();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const active = findActive(pathname, searchParams);
@@ -168,37 +174,47 @@ function Navigation({
                 inert={!isShown}
               >
                 <ul>
-                  {group.items.map((item) => {
-                    const isActive = active.item === item;
-                    const content = (
-                      <>
-                        <item.icon />
-                        <span>{item.label}</span>
-                        {item.view && counts && <em>{counts[item.view]}</em>}
-                      </>
-                    );
-                    return (
-                      <li key={item.label}>
-                        {!(item.forOpenCustomer && onStart) ? (
-                          <Link
-                            href={item.href}
-                            aria-current={isActive ? "page" : undefined}
-                            onClick={
-                              item.href.startsWith(startHref())
-                                ? onLeave
-                                : onNavigate
-                            }
-                          >
-                            {content}
-                          </Link>
-                        ) : (
-                          <button type="button" onClick={() => onStart(item)}>
-                            {content}
-                          </button>
-                        )}
-                      </li>
-                    );
-                  })}
+                  {group.items
+                    .filter(({ permission }) => !permission || can(permission))
+                    .map((item) => {
+                      const isActive = active.item === item;
+                      const content = (
+                        <>
+                          <item.icon />
+                          <span>{item.label}</span>
+                          {item.view && counts && <em>{counts[item.view]}</em>}
+                          {item.files && files && <em>{files[item.files]}</em>}
+                        </>
+                      );
+                      return (
+                        <li key={item.label}>
+                          {item.panel ? (
+                            <button
+                              type="button"
+                              onClick={() => onPanel(item.panel)}
+                            >
+                              {content}
+                            </button>
+                          ) : !(item.forOpenCustomer && onStart) ? (
+                            <Link
+                              href={item.href}
+                              aria-current={isActive ? "page" : undefined}
+                              onClick={
+                                item.href.startsWith(startHref())
+                                  ? onLeave
+                                  : onNavigate
+                              }
+                            >
+                              {content}
+                            </Link>
+                          ) : (
+                            <button type="button" onClick={() => onStart(item)}>
+                              {content}
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
                 </ul>
               </div>
             </div>

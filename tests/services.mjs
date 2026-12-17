@@ -146,21 +146,21 @@ for (const accessMode of accessModes)
     await services.followUps.complete(items[0]);
     assert.equal(await status(), "missing_documents");
 
-    for (const [next, expected] of [
-      ["received", "review"],
-      ["accepted", "ready"],
-    ]) {
-      const { items } = await services.documentRequirements.list({
+    // A document for every item, and a person who checks each one.
+    const { items: needed } = await services.documentRequirements.list({
+      engagementId,
+    });
+    for (const { key } of needed)
+      await services.documents.receive({
+        source: "email",
         engagementId,
+        requirementKey: key,
       });
-      for (const { id, version } of items)
-        await services.documentRequirements.update({
-          id,
-          version,
-          status: next,
-        });
-      assert.equal(await status(), expected);
-    }
+    assert.equal(await status(), "review");
+    const { items: files } = await services.documents.list({ engagementId });
+    for (const { id, version } of files)
+      await services.documents.verify({ id, version, confirmed: true });
+    assert.equal(await status(), "ready");
   });
 
 test("changing the access mode keeps the same records", async () => {
@@ -305,10 +305,10 @@ test("document progress survives a changed answer", async () => {
   await answer(["employment", "rideshare"]);
   const record = await find();
   assert.equal(record.suggested, true);
-  await services.documentRequirements.update({
-    id: record.id,
-    version: record.version,
-    status: "received",
+  await services.documents.receive({
+    source: "email",
+    engagementId,
+    requirementKey: record.key,
   });
   // The file stays in the list, and only staff decide what happens to it.
   await answer(["employment"]);

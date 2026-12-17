@@ -344,7 +344,9 @@ test.describe("actions", () => {
     );
   });
 
-  test("a document is reviewed in the side preview", async ({ page }) => {
+  test("a document is opened from the checklist and verified", async ({
+    page,
+  }) => {
     await page.goto("/staff/customers/cus_1042?tab=documents");
     const documents = region(page, /^Documents/);
     await expect(documents).toContainText("4 of 6 reviewed");
@@ -354,10 +356,15 @@ test.describe("actions", () => {
       .getByRole("button", { name: /^T4 employment slips/ })
       .click();
     await expect(dialog(page)).toContainText("Selam Bekele");
-    await dialog(page).getByRole("button", { name: "Mark reviewed" }).click();
+    await dialog(page)
+      .getByRole("link", { name: /^T4_employment_slips/ })
+      .click();
     await expect(dialog(page)).toHaveCount(0);
+    await main(page).getByRole("checkbox").check();
+    await main(page).getByRole("button", { name: "Verify document" }).click();
+    // Back on the tab that the document was opened from.
     await expect(documents).toContainText("5 of 6 reviewed");
-    await expect(documents.getByRole("listitem")).toHaveCount(1);
+    await expect(region(page, /^Files/)).toContainText("Verified");
   });
 
   test("a failed save keeps the text and a retry adds it once", async ({

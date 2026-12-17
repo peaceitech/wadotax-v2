@@ -88,6 +88,9 @@ src/
       customers/[customerId]/page.js          Customer 360
       engagements/[engagementId]/page.js      One engagement, called a case
       engagements/[engagementId]/intake/page.js   Its intake
+      documents/page.js   All documents, with lists and folders below it
+      documents/[documentId]/page.js          Review of one document
+      documents/folders/[engagementId]/page.js   Files of one engagement
       settings/page.js    Own profile and display settings
     (portal)/portal/      Registered customers; portal layout
     welcome/page.js       Customer landing page, for all access modes
@@ -109,7 +112,8 @@ src/
     customers/            Customer directory
     customer-360/         Customer page: header, six tabs and their forms
     engagements/          Case page and its form
-    documents/            Document checklist, shared by the two pages above
+    documents/            Document workspace, review, forms, and the checklist
+                          shared by the two pages above
     profile/              Settings page
     staff-prototype/      The original prototype, until it is replaced
     welcome/
@@ -189,6 +193,14 @@ To connect the API: write `src/services/api-provider.js`, which turns each opera
 - `draft-store.js` saves one case at a time, outside React. A save that is still running when the page closes finishes, and can reach only its own case. Answers stay in memory.
 - The document list on screen is calculated from the same rules as the server's. The server's list decides after saving.
 - On desktop the sidebar shows the intake steps instead of the menu, through `sidebarSlot` in the staff context.
+
+### Documents
+
+- Every document operation is keyed by engagement and requirement. No screen or service matches a document by name, sender or file name.
+- `lib/workflow/document-files.js` holds the only definition of each list and of a requirement's status. The status is calculated from the documents and never stored.
+- `mocks/document-operations.js` holds the server rules for documents. Staff arrivals and customer uploads use the same path.
+- `/staff/documents` takes `view` from the address, as a code. `documentHref` and `folderHref` are the only links to a document and a folder.
+- Receiving and requesting are shared forms: `openPanel({ kind: "receive-document" | "request-documents", engagementId })`.
 
 ## Next.js conventions
 

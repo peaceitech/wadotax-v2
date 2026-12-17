@@ -6,22 +6,20 @@ import { ErrorNotice } from "@/components/shared/error-notice";
 import { Field, SelectField } from "@/components/shared/field";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { Identity } from "@/components/shared/identity";
-import { Loaded, Notice } from "@/components/shared/section";
+import { Notice } from "@/components/shared/section";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RequestForm } from "@/features/documents/request-form";
 import { useStaff } from "@/features/staff-shell/staff-context";
-import { useRequest } from "@/hooks/use-request";
 import { useSave } from "@/hooks/use-save";
 import {
   contactBlockLabels,
   contactChannelLabels,
   getWorkLabel,
 } from "@/lib/labels";
-import { getContactBlock } from "@/lib/workflow/contact";
-import { communications, documentRequirements } from "@/services";
+import { getContactBlock, getRequestChannels } from "@/lib/workflow/contact";
+import { communications } from "@/services";
 import { RelatedWork, useRelatedWork } from "./related-work";
 
 const dialogs = {
@@ -34,7 +32,8 @@ const dialogs = {
   },
   file_request: {
     title: "File request",
-    channel: "email",
+    // The form offers every channel that the customer allows.
+    channel: null,
     Content: FileRequestForm,
   },
 };
@@ -48,8 +47,12 @@ export function ContactDialog({ customer, openWork, surface, close }) {
   if (!shown) return null;
 
   const { title, size, channel, Content } = dialogs[shown.name];
-  const block = getContactBlock(customer, channel);
-  const address = channel === "email" ? customer.email : customer.phone;
+  const block = channel
+    ? getContactBlock(customer, channel)
+    : !getRequestChannels(customer).length &&
+      getContactBlock(customer, "email");
+  const address =
+    channel && (channel === "phone" ? customer.phone : customer.email);
   return (
     <FormDialog open={open} title={title} size={size} onClose={close}>
       <div className="space-y-4">
@@ -218,16 +221,8 @@ function EmailForm(props) {
   );
 }
 
-function FileRequestForm({ openWork, onDone }) {
-  const { revision } = useStaff();
+function FileRequestForm({ customer, openWork, onDone }) {
   const [chosen, setChosen] = useState(openWork[0]?.id);
-  const request = useRequest(
-    async (signal) =>
-      chosen
-        ? documentRequirements.list({ engagementId: chosen }, { signal })
-        : { items: [] },
-    `${chosen} ${revision}`,
-  );
   if (!chosen)
     return (
       <Nothing onDone={onDone}>
@@ -245,78 +240,12 @@ function FileRequestForm({ openWork, onDone }) {
           label: `${getWorkLabel(item)} · ${item.reference}`,
         }))}
       />
-      <Loaded request={request} label="Loading documents">
-        {({ items }) => (
-          <MissingFiles
-            key={chosen}
-            engagementId={chosen}
-            missing={items.filter(({ status }) => status === "missing")}
-            onDone={onDone}
-          />
-        )}
-      </Loaded>
+      <RequestForm
+        key={chosen}
+        customer={customer}
+        engagementId={chosen}
+        onDone={onDone}
+      />
     </>
-  );
-}
-
-function MissingFiles({ engagementId, missing, onDone }) {
-  const { refresh, notify } = useStaff();
-  const { saving, error, save } = useSave();
-  const [keys, setKeys] = useState(() => missing.map(({ key }) => key));
-  const [message, setMessage] = useState("");
-
-  async function submit(event) {
-    event.preventDefault();
-    const saved = await save((options) =>
-      documentRequirements.request({ engagementId, keys, message }, options),
-    );
-    if (!saved) return;
-    refresh();
-    onDone();
-    notify("Request logged in the demo. No link was sent.");
-  }
-
-  if (!missing.length)
-    return (
-      <Nothing onDone={onDone}>Nothing is missing for this service.</Nothing>
-    );
-  return (
-    <form onSubmit={submit} noValidate className="space-y-4">
-      <fieldset>
-        <legend className="mb-1 text-sm font-medium">Documents needed</legend>
-        {missing.map(({ key, label }) => (
-          <Label key={key} className="min-h-11 leading-snug font-normal">
-            <Checkbox
-              checked={keys.includes(key)}
-              onCheckedChange={(checked) =>
-                setKeys(
-                  checked
-                    ? [...keys, key]
-                    : keys.filter((item) => item !== key),
-                )
-              }
-            />
-            {label}
-          </Label>
-        ))}
-      </fieldset>
-      <Field label="Message (optional)" error={error?.fields.message}>
-        {(control) => (
-          <Textarea
-            {...control}
-            maxLength={500}
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-          />
-        )}
-      </Field>
-      <p className="text-xs text-muted-foreground">
-        Demonstration only. The request is logged. No link is created or sent.
-      </p>
-      {error && <ErrorNotice error={error} />}
-      <Footer saving={saving} disabled={!keys.length} onCancel={onDone}>
-        Log request
-      </Footer>
-    </form>
   );
 }

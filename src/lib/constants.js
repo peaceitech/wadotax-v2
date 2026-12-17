@@ -83,6 +83,42 @@ export const requirementStatuses = [
   "not_needed",
 ];
 
+// Every way a document reaches us ends in the same review.
+export const documentSources = [
+  "whatsapp",
+  "email",
+  "paper",
+  "portal",
+  "guest",
+];
+export const documentStatuses = [
+  "to_review",
+  "unmatched",
+  "awaiting_scan",
+  "on_hold",
+  "verified",
+  "rejected",
+];
+// Named lists of documents. The rules are in lib/workflow/document-files.js.
+export const documentViews = [
+  "all",
+  "needs_review",
+  "unmatched",
+  "verified",
+  "on_hold",
+];
+export const documentSorts = ["newest", "oldest", "name"];
+export const rejectionReasons = [
+  "unreadable",
+  "wrong_period",
+  "wrong_document",
+  "duplicate",
+  "unsupported",
+];
+export const paperLocations = ["Tray A", "Tray B", "Tray C"];
+// What a demonstration can pretend to receive.
+export const sampleFiles = ["pdf", "photo", "duplicate", "unsupported"];
+
 export const intakeStates = ["draft", "submitted"];
 // Every service has these five steps. Their labels depend on the service.
 export const intakeSteps = [
@@ -101,7 +137,12 @@ export const activityKinds = [
   ...contactChannels,
   "file_request",
   "document_received",
+  "document_scanned",
+  "document_matched",
+  "document_unmatched",
   "document_reviewed",
+  "document_rejected",
+  "document_reopened",
   "engagement_opened",
   "engagement_assigned",
   "engagement_updated",
@@ -125,6 +166,7 @@ export const permissions = [
   "engagements.set_priority",
   "intake.manage",
   "documents.request",
+  "documents.receive",
   "documents.review",
   "follow_ups.manage",
   "notes.create",

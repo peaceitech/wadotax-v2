@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { FormDialog } from "@/components/shared/form-dialog";
 import { useStaff } from "@/features/staff-shell/staff-context";
+import { ReceiveForm } from "@/features/documents/receive-form";
+import { RequestPanel } from "@/features/documents/request-form";
 import { StartForCustomer } from "@/features/start-service/start-for-customer";
 import { CustomerPicker } from "./customer-picker";
 import { HelpPanel } from "./help-panel";
@@ -12,6 +14,8 @@ import { HelpPanel } from "./help-panel";
 const panels = {
   "find-customer": { title: "Find a customer", Content: CustomerPicker },
   start: { Dialog: StartForCustomer },
+  "receive-document": { title: "Receive documents", Content: ReceiveForm },
+  "request-documents": { title: "Request documents", Content: RequestPanel },
   help: { title: "Help & shortcuts", Content: HelpPanel },
 };
 

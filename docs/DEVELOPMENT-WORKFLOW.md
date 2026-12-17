@@ -36,7 +36,23 @@ Before the first browser test run, install the test browser with `npx playwright
 4. If the work needs data, define or update the shape in `docs/API-CONTRACT.md` first.
 5. Build with fictional data through the services layer.
 6. Check desktop, tablet and mobile sizes, and keyboard use.
-7. Run the checks and update the documentation.
+7. [Test the change](#testing-a-change) and update the documentation.
+
+### Testing a change
+
+Test in proportion to the change:
+
+| When                       | Run                                                                                                       |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| While building             | The test file of the part you are changing, on desktop: `npx playwright test documents --project=desktop` |
+| Once, when the step works  | Its tests at all three sizes, and the tests of the modules it touches                                     |
+| Once, at the end           | `npm test`, `npm run lint`, `npm run format:check` and `npm run build`                                    |
+| Scheduled, or before merge | The full regression: `npm run test:e2e`, production routes and the prototype's appearance                 |
+
+- Always keep the tests of permissions, customer isolation and contact rules for the parts you change.
+- After fixing a failure, run that test again, not the whole suite. Do not repeat a check that passed unless its code changed.
+- Skip unrelated browser tests, pixel comparisons and production checks, and say so in the report.
+- The next full regression is due after Step 12.
 
 ## Git
 
@@ -76,7 +92,7 @@ Coordinate with Developer 1 before changing `package.json`, `package-lock.json`,
 - The change works with fictional data at all three screen sizes.
 - Loading, empty, error and no-permission states are handled where they apply.
 - Keyboard use and labels are checked.
-- Tests cover new logic, and all configured checks pass.
+- Tests cover new logic, and the [checks for the change](#testing-a-change) pass.
 - No real data, credentials or raw brand hex values in components.
 - Contract changes are in `docs/API-CONTRACT.md`.
 - `docs/PROGRESS.md` is updated for a completed milestone.

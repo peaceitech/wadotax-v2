@@ -11,6 +11,7 @@ const roles = {
     (item) =>
       !["engagements.reassign", "engagements.set_priority"].includes(item),
   ),
+  // Reception may not record paper yet. That waits for the owner.
   reception: [
     "customers.manage",
     "customers.contact",
@@ -21,6 +22,7 @@ const roles = {
     "notes.create",
   ],
   document_reviewer: [
+    "documents.receive",
     "documents.review",
     "documents.request",
     "follow_ups.manage",

@@ -1,3 +1,4 @@
+import { buildDocuments } from "./document-records.js";
 import { getRequiredDocuments } from "../lib/workflow/documents.js";
 import { getChecklist, getDefinitionVersion } from "../lib/workflow/intake.js";
 import {
@@ -191,8 +192,15 @@ export function buildTables({
   dailySnapshots = {},
   openInvoices = [],
   sample = false,
+  documentFixtures = {},
   ...records
 }) {
+  const {
+    documentExceptions = {},
+    replacementsNeeded = [],
+    looseDocuments = [],
+    documentRequests = [],
+  } = documentFixtures;
   const intakeSubmissions = engagements.map((engagement) => {
     const { service } = engagement;
     const submission = createSubmission(
@@ -217,7 +225,8 @@ export function buildTables({
       ? getRequiredDocuments({ ...engagement, answers })
       : getChecklist(getQuestionnaire(engagement), answers);
 
-  const documents = [];
+  let documents = [];
+  const received = [];
   const receiveFile = (engagementId) => {
     const number = documents.length + 1;
     documents.push({
@@ -232,19 +241,44 @@ export function buildTables({
     const { id, closedAt } = engagement;
     const progress = details[id]?.documents ?? {};
     const needed = documentsFor(engagement, intakeSubmissions[index].answers);
-    return needed.map(({ key }) => {
+    return needed.map(({ key, label }) => {
       const status =
         typeof progress === "string"
           ? progress
           : (progress[key] ?? (closedAt ? "accepted" : "missing"));
+      if (!sample) {
+        // The files decide whether an item was received or accepted.
+        const item = `${id} ${key}`;
+        if (
+          ["received", "accepted"].includes(status) ||
+          replacementsNeeded.includes(item)
+        )
+          received.push({
+            engagement,
+            customer: customers.find(({ id }) => id === engagement.customerId),
+            key,
+            label,
+            status,
+          });
+        const request = documentRequests.find(
+          (item) => item.engagementId === id && item.keys.includes(key),
+        );
+        return createRequirement(id, key, {
+          requestedAt: request?.requestedAt ?? null,
+        });
+      }
       const documentIds = status === "received" ? [receiveFile(id)] : [];
       return createRequirement(id, key, { status, documentIds });
     });
   });
 
+  if (!sample)
+    documents = buildDocuments(received, documentExceptions, looseDocuments);
+
   return {
     customers,
     engagements,
+    documentRequests,
     intakeSubmissions,
     intakeVersions: [],
     documentRequirements,

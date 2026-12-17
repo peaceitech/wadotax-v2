@@ -1,16 +1,22 @@
 import {
   BriefcaseBusiness,
   CalendarDays,
+  ClipboardList,
+  FileInput,
   Files,
   FileWarning,
+  FolderOpen,
   FolderPlus,
   Folders,
+  History,
   LayoutDashboard,
   ListChecks,
   MessagesSquare,
   PanelsTopLeft,
   PhoneCall,
+  Send,
   ShieldAlert,
+  ShieldEllipsis,
   UserRoundPlus,
   UserRoundSearch,
   Users,
@@ -31,6 +37,14 @@ export const customerHref = (id, tab) =>
   `${customersHref}/${id}${tab ? `?tab=${tab}` : ""}`;
 export const engagementHref = (id) => `/staff/engagements/${id}`;
 export const intakeHref = (id) => `${engagementHref(id)}/intake`;
+
+// The document workspace: "folders", "missing", "requests" or "activity".
+export const documentsHref = (section) =>
+  `/staff/documents${section ? `/${section}` : ""}`;
+export const documentHref = (id) => documentsHref(id);
+export const folderHref = (engagementId) =>
+  documentsHref(`folders/${engagementId}`);
+
 export const isIntake = (pathname) =>
   /^\/staff\/engagements\/[^/]+\/intake$/.test(pathname ?? "");
 
@@ -42,6 +56,13 @@ const places = [
   [dashboardHref, "dashboard"],
   ["/staff/work", "work list"],
   ["/staff/engagements/", "case"],
+  [`${documentsHref("folders")}/`, "folder"],
+  [documentsHref("folders"), "folders"],
+  [documentsHref("missing"), "missing items"],
+  [documentsHref("requests"), "requests"],
+  [documentsHref("activity"), "activity"],
+  [documentHref("doc_"), "document"],
+  [documentsHref(), "documents"],
   [`${customersHref}/`, "Customer 360"],
   [customersHref, "customers"],
 ];
@@ -68,7 +89,8 @@ const work = (label, icon, view) => ({
 
 // Each item opens a page. With `forOpenCustomer` it instead starts a service
 // for the customer whose page is open. `view` names a list of work and the
-// count beside the label.
+// count beside the label, and `files` a count of documents. `panel` opens a
+// form instead, for those with the `permission`.
 export const navigation = [
   {
     id: "workspace",
@@ -101,6 +123,37 @@ export const navigation = [
     ],
   },
   {
+    id: "documents",
+    label: "Documents",
+    icon: FolderOpen,
+    items: [
+      { label: "All documents", icon: Files, href: documentsHref() },
+      {
+        label: "Customer folders",
+        icon: Folders,
+        href: documentsHref("folders"),
+      },
+      {
+        label: "Missing items",
+        icon: ClipboardList,
+        href: documentsHref("missing"),
+        files: "missing",
+      },
+      { label: "Requests", icon: Send, href: documentsHref("requests") },
+      {
+        label: "Activity log",
+        icon: History,
+        href: documentsHref("activity"),
+      },
+      {
+        label: "On hold",
+        icon: ShieldEllipsis,
+        href: `${documentsHref()}?view=on_hold`,
+        files: "on_hold",
+      },
+    ],
+  },
+  {
     id: "quick-actions",
     label: "Quick actions",
     icon: Zap,
@@ -123,6 +176,12 @@ export const navigation = [
         service: "cra_letter",
         forOpenCustomer: true,
       },
+      {
+        label: "Receive document",
+        icon: FileInput,
+        panel: "receive-document",
+        permission: "documents.receive",
+      },
     ],
   },
 ];
@@ -134,6 +193,8 @@ export function findActive(pathname, searchParams) {
   if (pathname.startsWith(`${customersHref}/`))
     return { group: 1, item: navigation[1].items[0] };
   if (pathname.startsWith(engagementHref(""))) return { group: 2, item: null };
+  if (pathname.startsWith(`${documentsHref("folders")}/`))
+    return { group: 3, item: navigation[3].items[1] };
   const address = [pathname, searchParams].join("?").replace(/\?$/, "");
   const all = navigation.flatMap(({ items }, group) =>
     items.map((item) => ({ group, item })),
@@ -142,8 +203,12 @@ export function findActive(pathname, searchParams) {
     all.find(({ item }) => item.href === address) ??
     all.find(
       ({ item }) =>
-        item.href.split("?")[0] === pathname &&
+        item.href?.split("?")[0] === pathname &&
         (!item.view || item.view === view),
-    ) ?? { group: 0, item: null }
+    ) ??
+    // One document belongs to the list of all documents.
+    (pathname.startsWith(`${documentsHref()}/`)
+      ? { group: 3, item: navigation[3].items[0] }
+      : { group: 0, item: null })
   );
 }

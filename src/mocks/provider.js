@@ -35,6 +35,7 @@ import {
   maskEmail,
   maskPhone,
 } from "../lib/workflow/contact.js";
+import { getRequirementStatus } from "../lib/workflow/document-files.js";
 import { getRequiredDocuments } from "../lib/workflow/documents.js";
 import {
   findDuplicate,
@@ -65,6 +66,7 @@ import {
   createRequirement,
   createSubmission,
 } from "./records.js";
+import { createDocumentOperations } from "./document-operations.js";
 import { createStore } from "./store.js";
 
 const DEFAULT_LATENCY = 120;
@@ -75,6 +77,7 @@ const customerOperations = [
   "intake.saveDraft",
   "intake.submit",
   "documentRequirements.list",
+  "documents.upload",
 ];
 
 /*
@@ -281,25 +284,51 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         .all("documentRequirements")
         .find((item) => item.engagementId === id && item.key === key) ??
       store.insert("documentRequirements", createRequirement(id, key));
+    const filesOf = (key) =>
+      store
+        .all("documents")
+        .filter(
+          (item) => item.engagementId === id && item.requirementKey === key,
+        );
     const others = tables.sample
       ? []
       : definition.documents.filter(
           ({ key }) =>
             !needed.some((item) => item.key === key) &&
-            store
-              .all("documentRequirements")
-              .some(
-                (item) =>
-                  item.engagementId === id &&
-                  item.key === key &&
-                  ["received", "accepted"].includes(item.status),
-              ),
+            getRequirementStatus(filesOf(key), null),
         );
     return [
       ...needed.map((item) => ({ ...item, suggested: true })),
       ...others.map((item) => ({ ...item, suggested: false })),
     ].map(({ key, label, suggested }) => {
       const record = recordOf(key);
+      if (!tables.sample) {
+        const files = filesOf(key);
+        const status = getRequirementStatus(files, record.status);
+        const rejected = files.find((item) => item.status === "rejected");
+        return {
+          ...record,
+          label,
+          suggested,
+          status,
+          // Why a new copy is needed, when every earlier one was rejected.
+          replacementReason:
+            status === "missing" ? (rejected?.rejectionReason ?? null) : null,
+          documentIds: files.map((item) => item.id),
+          // Customers see the list and not how staff handled each file.
+          documents: session
+            ? []
+            : files.map((item) => ({
+                id: item.id,
+                reference: item.reference,
+                fileName: item.fileName,
+                status: item.status,
+                source: item.source,
+                receivedAt: item.receivedAt,
+              })),
+          engagement: summaryOf(id),
+        };
+      }
       return {
         ...record,
         label,
@@ -465,6 +494,13 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       throw new ServiceError("forbidden");
     if (!session && change) allow("intake.manage");
     const engagement = store.find("engagements", engagementId);
+    checkAuthority(engagement);
+    if (change) checkOpen(engagement);
+    return engagement;
+  }
+
+  // Work for a company needs a membership that is still verified.
+  function checkAuthority(engagement) {
     const { organizationId, customerId } = engagement;
     if (
       organizationId &&
@@ -479,8 +515,6 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         )
     )
       throw new ServiceError("forbidden");
-    if (change) checkOpen(engagement);
-    return engagement;
   }
 
   /*
@@ -687,6 +721,50 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     store
       .all(table)
       .filter((item) => !engagementId || item.engagementId === engagementId);
+
+  // Who and what a case is, for lists of documents.
+  function getCase(engagementId) {
+    const engagement = store.find("engagements", engagementId);
+    const { id, displayName, reference, accessMode, contactRestricted } =
+      store.find("customers", engagement.customerId);
+    const { documents = [] } = tables.sample ? {} : definitionOf(engagement);
+    return {
+      summary: {
+        ...summaryOf(engagementId),
+        periodStart: engagement.periodStart,
+        periodEnd: engagement.periodEnd,
+        customer: {
+          id,
+          displayName,
+          reference,
+          accessMode,
+          contactRestricted,
+        },
+      },
+      labels: Object.fromEntries(
+        documents.map(({ key, label }) => [key, label]),
+      ),
+    };
+  }
+  const documentWork = createDocumentOperations({
+    store,
+    parse,
+    paginate,
+    includes,
+    allow,
+    log,
+    getActor,
+    getSession: () => session,
+    getCase,
+    openCase(engagementId) {
+      const engagement = store.find("engagements", engagementId);
+      checkAuthority(engagement);
+      checkOpen(engagement);
+      return engagement;
+    },
+    requirementsOf,
+    staffName,
+  });
 
   const handlers = {
     customers: {
@@ -963,6 +1041,17 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         const { engagementId } = store.find("documentRequirements", changes.id);
         const engagement = store.find("engagements", engagementId);
         checkOpen(engagement);
+        // Only a document can make an item received or accepted.
+        if (!tables.sample) {
+          const { status } = requirementsOf(engagement).find(
+            ({ id }) => id === changes.id,
+          );
+          if (
+            !["missing", "not_needed"].includes(changes.status) ||
+            !["missing", "not_needed"].includes(status)
+          )
+            throw new ServiceError("conflict");
+        }
         store.update("documentRequirements", changes);
         const saved = requirementsOf(engagement).find(
           ({ id }) => id === changes.id,
@@ -977,16 +1066,17 @@ export function createMockProvider(settings = {}, tables = staffTables) {
           });
         return saved;
       },
-      // Asks the customer for missing documents by email. Nothing is sent.
+      // Asks the customer for missing documents on a channel they agreed to. Nothing
+      // is sent.
       request(input) {
         allow("documents.request");
-        const { engagementId, keys, message } = parse(
+        const { engagementId, keys, message, channel } = parse(
           requestDocumentsSchema,
           input,
         );
         const engagement = store.find("engagements", engagementId);
         checkOpen(engagement);
-        checkContact(store.find("customers", engagement.customerId), "email");
+        checkContact(store.find("customers", engagement.customerId), channel);
         const wanted = requirementsOf(engagement).filter(
           ({ key, status }) => keys.includes(key) && status === "missing",
         );
@@ -1000,6 +1090,16 @@ export function createMockProvider(settings = {}, tables = staffTables) {
             version,
             requestedAt: new Date().toISOString(),
           });
+        if (!tables.sample)
+          store.insert("documentRequests", {
+            id: `drq_${store.all("documentRequests").length + 1}`,
+            engagementId,
+            keys,
+            channel,
+            message,
+            requestedBy: currentUserId,
+            requestedAt: new Date().toISOString(),
+          });
         log("file_request", engagement.customerId, engagementId, {
           direction: "outbound",
           subject: wanted.map(({ label }) => label).join(", "),
@@ -1009,9 +1109,9 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       },
     },
 
-    documents: {
-      list: (input) => ({ items: byEngagement("documents", input) }),
-    },
+    documents: tables.sample
+      ? { list: (input) => ({ items: byEngagement("documents", input) }) }
+      : documentWork.operations,
     invoices: {
       list({ customerId, ...input }) {
         allow("billing.view");
@@ -1237,6 +1337,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         };
         return {
           asOf: context.today,
+          documents: tables.sample ? null : documentWork.summarize(),
           metrics: Object.fromEntries(
             dashboardMetrics.map((view) => [view, metric(view)]),
           ),

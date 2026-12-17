@@ -7,22 +7,29 @@ import { ArrowRight, CircleCheck, FileUp, ShieldCheck } from "lucide-react";
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { CardSkeleton } from "@/components/shared/loading";
 import { Notice } from "@/components/shared/section";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { describePeriod } from "@/features/engagements/period";
-import { Checklist } from "@/features/intake/checklist";
 import { settleDraft } from "@/features/intake/draft-store";
 import { IntakeForm } from "@/features/intake/intake-form";
 import { IntakeSummary } from "@/features/intake/summary";
 import { useRequest } from "@/hooks/use-request";
-import { intakeTitles } from "@/lib/labels";
+import { useSave } from "@/hooks/use-save";
+import { intakeTitles, rejectionLabels } from "@/lib/labels";
 import {
   documentRequirements,
+  documents,
   intake,
   openPreview,
 } from "@/services/customer-preview";
 import styles from "@/features/intake/intake.module.css";
 
-const views = { guest: "Guest link", portal: "Portal", upload: "Upload link" };
+const views = {
+  guest: "Guest link",
+  portal: "Portal",
+  upload: "Upload link",
+  "portal-upload": "Portal upload",
+};
 
 export function CustomerPreview({ view }) {
   return (
@@ -77,13 +84,20 @@ function Session({ view }) {
       scope === "intake" ? intake.get({ engagementId }, { signal }) : null,
       documentRequirements.list({ engagementId }, { signal }),
     ]);
-    return { record, requirements: requirements.items };
+    return { engagementId, record, requirements: requirements.items };
   }, `${view} ${round}`);
 
   if (error) return <ErrorNotice error={error} onRetry={reload} />;
   if (!data) return <CardSkeleton label="Loading" />;
   const { requirements } = data;
-  if (!data.record) return <UploadOnly requirements={requirements} />;
+  if (!data.record)
+    return (
+      <UploadOnly
+        engagementId={data.engagementId}
+        requirements={requirements}
+        onDone={reload}
+      />
+    );
 
   const record = submitted ?? data.record;
   const { subject } = record;
@@ -158,8 +172,25 @@ function Session({ view }) {
   );
 }
 
-// An upload link never opens the questions or the answers.
-function UploadOnly({ requirements }) {
+// An upload link never opens the questions or the answers. It takes one file
+// for each item that is still missing.
+function UploadOnly({ engagementId, requirements, onDone }) {
+  const { saving, error, save } = useSave();
+  const [message, setMessage] = useState(null);
+
+  async function upload({ key, label }, sample) {
+    const result = await save((options) =>
+      documents.upload({ engagementId, requirementKey: key, sample }, options),
+    );
+    if (!result) return;
+    setMessage(
+      result.accepted
+        ? `${label} received. Our team will check it.`
+        : "This file type is not supported. Send a PDF or a photo.",
+    );
+    onDone();
+  }
+
   return (
     <div className={styles.page}>
       <h1 className="mb-5 text-2xl font-semibold tracking-tight min-[721px]:text-[28px]">
@@ -169,12 +200,60 @@ function UploadOnly({ requirements }) {
         <section className={styles.main} aria-label="Requested documents">
           <div className={styles.inner}>
             <h2>Requested documents</h2>
-            <p className={`${styles.intro} mb-5`}>
+            <p className={`${styles.intro} mb-4`}>
               This link is for documents only.
             </p>
-            <Checklist items={requirements} full />
-            <Notice icon={FileUp} className="mt-5">
-              Uploading is not available yet. Contact our team to send files.
+            <ul className="text-[13px]">
+              {requirements.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t py-3.5"
+                >
+                  <span className="min-w-0 flex-1 basis-48 font-medium wrap-anywhere">
+                    {item.label}
+                    {item.replacementReason && (
+                      <span className="mt-0.5 block text-xs font-normal text-warning">
+                        Please send it again:{" "}
+                        {rejectionLabels[item.replacementReason].toLowerCase()}
+                      </span>
+                    )}
+                  </span>
+                  {item.status === "missing" ? (
+                    <span className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={saving}
+                        aria-label={`Add a sample PDF for ${item.label}`}
+                        onClick={() => upload(item, "pdf")}
+                      >
+                        <FileUp data-icon="inline-start" />
+                        Add sample PDF
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={saving}
+                        aria-label={`Add a sample ZIP for ${item.label}`}
+                        onClick={() => upload(item, "unsupported")}
+                      >
+                        ZIP
+                      </Button>
+                    </span>
+                  ) : (
+                    <Badge variant="success">
+                      {item.status === "not_needed" ? "Not needed" : "Received"}
+                    </Badge>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {error && <ErrorNotice error={error} className="mt-4" />}
+            <p role="status" className="mt-3 text-[13px] font-medium">
+              {message}
+            </p>
+            <Notice icon={FileUp} className="mt-4">
+              Demonstration only. No file is chosen, sent or stored.
             </Notice>
           </div>
         </section>

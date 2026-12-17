@@ -522,10 +522,8 @@ test.describe("customers", () => {
     await expect(region(page, "Requested documents")).toContainText(
       "GST/HST account summary",
     );
-    await expect(main(page)).toContainText("not available yet");
     await expect(main(page).getByRole("group")).toHaveCount(0);
     await expect(main(page)).not.toContainText("Liya");
-    await expect(main(page).getByRole("button")).toHaveCount(0);
   });
 });
 

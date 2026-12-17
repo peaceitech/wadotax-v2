@@ -6,9 +6,9 @@ Update this file after each completed milestone. Keep the current state accurate
 
 ## Current state
 
-The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Step 9 is committed locally (`fd0adab`). Step 10, dynamic customer intake, is approved. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
+The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Step 10, dynamic customer intake, is committed locally (`d50430e`). Step 11, document management, is accepted and committed locally. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
 
-Checked on 2026-12-17 with Node.js 26.13.1: 110 of 110 unit and integration tests, 458 of 458 applicable browser tests in Chromium (13 more are skipped where they do not apply to the device), formatting and the production build pass. ESLint reports no errors or warnings.
+Step 11 was checked on 2026-12-17 with targeted tests: 125 of 125 unit and integration tests, its own browser tests at three screen sizes, the customer and intake browser tests on desktop, and the affected staff tests. Lint, formatting and the build pass. The last full browser regression was Step 10. The next is due after Step 12.
 
 ### Foundation
 
@@ -78,6 +78,31 @@ Intake limits:
 | CRA deadlines and periods need a separate check      | Staff, on the case page             |
 | Intake is in English only                            | Choice of languages                 |
 
+### Document management
+
+Built to the approved documents design, at `/staff/documents`:
+
+- One workspace for every source: search, source filter, sorting, list or grid, and cards on phones. Needs review, Unmatched, Missing items and Verified each open the list they count
+- A folder for each case, so two years or services of one customer never mix
+- Paper: pages, location, person and time are recorded first. The scan is added to the same record and must have as many pages. Receiving is not verifying
+- WhatsApp, email, portal and guest arrivals are simulated. An unknown sender stays in Unmatched, outside every customer record, until a person links the file
+- Review on its own page, with the document beside its case. Verifying needs a confirmation, and rejecting needs a reason
+- A rejected file stays on record. Its item is missing again only when no other file answers it
+- Unsupported files go on hold, with no preview and no way to approve them
+- Missing items, replacements, requests with their channel, and an activity log with actor, reason and time
+- The case page, Customer 360 and the intake checklist use the same files and statuses
+- `/dev/intake?view=upload` and `?view=portal-upload` show what a customer sees: only the requested items
+
+Document limits:
+
+| Limit                                                     | Waits for      |
+| --------------------------------------------------------- | -------------- |
+| No real file is chosen, opened, scanned or stored         | Developer 1    |
+| Requests are logged, and no link or message is sent       | Developer 1    |
+| "On hold" depends only on the sample type, not on a scan  | Developer 1    |
+| Reception sees the lists but cannot record paper receipts | Owner decision |
+| Records reset on refresh                                  | The API        |
+
 ### Customer directory and Customer 360
 
 Built to the approved Customer 360 V2 design:
@@ -96,7 +121,6 @@ These need a later module and are not in the menu, so that no menu item leads no
 
 | Destination                                          | Module it waits for        |
 | ---------------------------------------------------- | -------------------------- |
-| Uploading and opening files                          | Document management        |
 | Editing a customer's name, phone and email           | Customer registration      |
 | Message centre, sending and notifications            | Communications             |
 | Adding and editing tickets, family and company links | The modules of those names |
@@ -131,33 +155,34 @@ The approved customer landing page, in English and French, with no backend behin
 
 ## Module status
 
-| Module                | Status                                        |
-| --------------------- | --------------------------------------------- |
-| Dashboard             | Built on fictional data                       |
-| Dynamic intake        | Built for staff on fictional data             |
-| Service engagements   | Started (work lists and case page)            |
-| Document management   | Started (checklist, review and file requests) |
-| Invoices and payments | Started (list only)                           |
-| CRA authorization     | Started (status only)                         |
-| Customer registration | Built for staff on fictional data             |
-| Customer 360          | Built on fictional data                       |
-| Family relationships  | Started (view only)                           |
-| Corporate management  | Started (view only)                           |
-| Appointments          | Not started                                   |
-| Tasks and follow-ups  | Started (follow-ups for a customer)           |
-| Support tickets       | Started (view only)                           |
-| Communications        | Started (demonstration, nothing is sent)      |
-| Bookkeeping           | Not started (service type only)               |
-| Loyalty and referrals | Started (view only)                           |
-| Reports               | Not started                                   |
-| User administration   | Not started                                   |
-| Customer portal       | Welcome page, and intake as a preview         |
-| Guest access          | Welcome page, and intake as a preview         |
+| Module                | Status                                       |
+| --------------------- | -------------------------------------------- |
+| Dashboard             | Built on fictional data                      |
+| Dynamic intake        | Built for staff on fictional data            |
+| Service engagements   | Started (work lists and case page)           |
+| Document management   | Built for staff on fictional data, in review |
+| Invoices and payments | Started (list only)                          |
+| CRA authorization     | Started (status only)                        |
+| Customer registration | Built for staff on fictional data            |
+| Customer 360          | Built on fictional data                      |
+| Family relationships  | Started (view only)                          |
+| Corporate management  | Started (view only)                          |
+| Appointments          | Not started                                  |
+| Tasks and follow-ups  | Started (follow-ups for a customer)          |
+| Support tickets       | Started (view only)                          |
+| Communications        | Started (demonstration, nothing is sent)     |
+| Bookkeeping           | Not started (service type only)              |
+| Loyalty and referrals | Started (view only)                          |
+| Reports               | Not started                                  |
+| User administration   | Not started                                  |
+| Customer portal       | Welcome page, intake and uploads as previews |
+| Guest access          | Welcome page, intake and uploads as previews |
 
 ## Next step
 
-1. Build Step 11, document management.
-2. Agree the open contract questions with Developer 1.
+1. Review Step 11, document management, and commit it when accepted.
+2. Build Step 12, then run the full regression.
+3. Agree the open contract questions with Developer 1.
 
 ## Confirmed decisions
 
@@ -183,6 +208,8 @@ Confirmed by the owner on 2026-12-16 and 2026-12-17:
 - Reception may enter and correct intake answers, with a history. Only tax preparers and admins settle uncertain ones
 - "Accept inquiry" and "Start intake" are separate actions
 - Work continues on `feature/frontend-data-layer`
+- Reception's paper receipt stays blocked until the owner approves it
+- Targeted tests for each step, with a full regression after Step 12
 - `package.json` is not changed to `"type": "module"` for now
 
 ## Open decisions
@@ -209,6 +236,9 @@ Confirmed by the owner on 2026-12-16 and 2026-12-17:
 | 24  | What staff see about a linked family member or company                    | Name and link only, unless authorized                      | Owner, Dev 1 |
 | 25  | Whether reception may record paper documents as received                  | Stay blocked for now. Later "received, pending review"     | Owner        |
 | 26  | Who may act for a company, and who verifies it                            | Directors first, verified by a supervisor                  | Owner, Dev 1 |
+| 28  | Who may receive, match, verify and reopen documents                       | Admin, preparer and document reviewer                      | Owner, Dev 1 |
+| 29  | How long rejected, unmatched and paper copies are kept                    | Decide before real files are stored                        | Owner, Dev 1 |
+| 30  | Who may release a file that is on hold                                    | Nobody in the interface. The server rechecks it            | Dev 1        |
 | 27  | Whether "Appointment" and "Referral" become contact channels              | Keep them separate: a visit type and a source              | Owner, Dev 1 |
 
 The project blueprint is confidential and is kept in `docs/reference/`, which Git ignores. Sample intake questions still need an owner review against it.
@@ -228,3 +258,4 @@ The project blueprint is confidential and is kept in `docs/reference/`, which Gi
 | 2026-12-16 | Step 8: customer directory, Customer 360 and case page                  |
 | 2026-12-16 | Step 9: customer registration and service creation                      |
 | 2026-12-17 | Step 10: dynamic customer intake                                        |
+| 2026-12-17 | Step 11: document management                                            |

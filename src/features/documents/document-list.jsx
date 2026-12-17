@@ -15,11 +15,17 @@ import {
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { documentHref } from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { useSave } from "@/hooks/use-save";
 import { formatMoment } from "@/lib/dates";
-import { getWorkLabel, requirementStatusLabels } from "@/lib/labels";
+import {
+  getWorkLabel,
+  rejectionLabels,
+  requirementStatusLabels,
+} from "@/lib/labels";
 import { documentRequirements, isFictional } from "@/services";
+import { FileStatus, sourceIcons } from "./parts";
 
 const filters = [
   { value: "all", label: "All" },
@@ -85,6 +91,9 @@ export function DocumentList({ request, customer, onRequest, showService }) {
                         item.status === "missing" &&
                           item.requestedAt &&
                           `Requested ${formatMoment(item.requestedAt)}`,
+                        !item.requestedAt &&
+                          item.replacementReason &&
+                          `Replacement needed: ${rejectionLabels[item.replacementReason]}`,
                       ]
                         .filter(Boolean)
                         .join(" · ")}
@@ -138,30 +147,20 @@ function Progress({ done, total }) {
   );
 }
 
-// What staff can record at each status: [next status, label, confirmation].
-const steps = {
-  missing: [
-    ["received", "Record as received", "received"],
-    ["not_needed", "Not needed", "marked as not needed"],
-  ],
-  received: [
-    ["accepted", "Mark reviewed", "reviewed"],
-    ["missing", "Wrong file, ask again", "marked as missing"],
-  ],
-  accepted: [["received", "Review again", "returned to review"]],
-  not_needed: [["missing", "Needed after all", "marked as missing"]],
-};
-
+// One item of the checklist: its files, and what can be done about it. Files
+// are opened and checked on their own page.
 function DocumentPreview({ item, customer, onClose }) {
-  const { refresh, notify, can } = useStaff();
+  const { refresh, notify, can, openPanel } = useStaff();
   const { saving, error, save } = useSave();
   // The last document stays in place while the drawer closes.
   const [shown, setShown] = useState(item);
   if (item && item !== shown) setShown(item);
   if (!shown) return null;
-  const { id, version, label, status, documents, engagement } = shown;
+  const { id, key, version, label, status, documents, engagement } = shown;
   const open = !engagement.closedAt;
   const mayReview = can("documents.review");
+  const mayReceive = can("documents.receive");
+  const outstanding = ["missing", "not_needed"].includes(status);
 
   async function record(next, result) {
     const saved = await save(() =>
@@ -175,8 +174,8 @@ function DocumentPreview({ item, customer, onClose }) {
 
   return (
     <PreviewDrawer open={Boolean(item)} title="Document" onClose={onClose}>
-      <div className="grid h-32 place-items-center rounded-2xl bg-soft text-info">
-        <FileText aria-hidden="true" className="size-12" />
+      <div className="grid h-24 place-items-center rounded-2xl bg-soft text-info">
+        <FileText aria-hidden="true" className="size-10" />
       </div>
       <h3 className="mt-4 text-base font-semibold wrap-anywhere">{label}</h3>
       <Details
@@ -186,12 +185,26 @@ function DocumentPreview({ item, customer, onClose }) {
           ["Customer ID", customer.reference],
           ["Service", getWorkLabel(engagement)],
           ["Status", requirementStatusLabels[status]],
-          ...documents.map((file) => [
-            file.fileName,
-            `Received ${formatMoment(file.receivedAt)}`,
-          ]),
+          shown.replacementReason && [
+            "Last copy",
+            rejectionLabels[shown.replacementReason],
+          ],
         ]}
       />
+      {documents.length > 0 && (
+        <ul aria-label="Files" className="mt-1 text-[13px]">
+          {documents.map((file) => (
+            <Entry
+              key={file.id}
+              icon={sourceIcons[file.source]}
+              title={file.fileName}
+              detail={`Received ${formatMoment(file.receivedAt)}`}
+              end={<FileStatus status={file.status} />}
+              href={mayReview ? documentHref(file.id) : undefined}
+            />
+          ))}
+        </ul>
+      )}
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
         {isFictional && "No taxpayer file is attached in this demonstration. "}
         {!open
@@ -199,19 +212,38 @@ function DocumentPreview({ item, customer, onClose }) {
           : !mayReview && "Your role can see this checklist but not change it."}
       </p>
       {error && <ErrorNotice error={error} className="mt-4" />}
-      {open && mayReview && (
+      {open && (
         <div className="mt-5 space-y-2.5">
-          {steps[status].map(([next, action, result], index) => (
+          {mayReceive && (
             <Button
-              key={next}
               className="w-full"
-              variant={index ? "ghost" : "default"}
-              disabled={saving}
-              onClick={() => record(next, result)}
+              variant={outstanding ? "default" : "outline"}
+              onClick={() => {
+                onClose();
+                openPanel({
+                  kind: "receive-document",
+                  engagementId: engagement.id,
+                  requirementKey: key,
+                });
+              }}
             >
-              {action}
+              {outstanding ? "Receive document" : "Receive another copy"}
             </Button>
-          ))}
+          )}
+          {mayReview && outstanding && (
+            <Button
+              className="w-full"
+              variant="ghost"
+              disabled={saving}
+              onClick={() =>
+                status === "missing"
+                  ? record("not_needed", "marked as not needed")
+                  : record("missing", "marked as missing")
+              }
+            >
+              {status === "missing" ? "Not needed" : "Needed after all"}
+            </Button>
+          )}
         </div>
       )}
     </PreviewDrawer>

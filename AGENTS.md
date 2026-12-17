@@ -81,6 +81,6 @@ Git:
 
 ## Finishing work
 
-1. Run `npm test`, `npm run lint`, `npm run format:check`, `npm run build` and `npm run test:e2e`.
+1. Test what the change affects, as described in [Testing a change](docs/DEVELOPMENT-WORKFLOW.md#testing-a-change). Run `npm test`, `npm run lint`, `npm run format:check` and `npm run build` once, at the end. Keep the permission and customer isolation tests. Do not repeat checks that passed, and leave the full browser suite for the scheduled regression.
 2. Update `docs/PROGRESS.md` after each completed milestone, and any other document the change made inaccurate.
 3. Report what was and was not verified.

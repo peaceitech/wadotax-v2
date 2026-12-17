@@ -7,11 +7,11 @@ import { createServices } from "./create-services.js";
  */
 const load = () => import("../mocks/customer-preview-provider.js");
 
-export const { intake, documentRequirements } = createServices(
+export const { intake, documentRequirements, documents } = createServices(
   async () => (await load()).provider,
 );
 
-// Opens a "guest", "portal" or "upload" session and returns its engagement.
+// Opens one of the sessions in `grants` and returns its engagement.
 export async function openPreview(view) {
   const { provider, grants } = await load();
   provider.openSession(grants[view]);

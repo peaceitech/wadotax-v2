@@ -6,14 +6,21 @@ import {
   contactChannels,
   craAuthorizations,
   customerTypes,
+  documentSorts,
+  documentSources,
+  documentViews,
   dueWindows,
   engagementStages,
   engagementStatuses,
   intakeSteps,
   languages,
+  messageChannels,
+  paperLocations,
   priorities,
   provinces,
+  rejectionReasons,
   requirementStatuses,
+  sampleFiles,
   serviceTypes,
   workScopes,
   workSorts,
@@ -204,6 +211,74 @@ export const requestDocumentsSchema = z.strictObject({
   engagementId: id,
   keys: z.array(z.string()).min(1, "Choose at least one document."),
   message: z.string().trim().max(500, "Use 500 characters or fewer."),
+  channel: z.enum(["email", ...messageChannels]).default("email"),
+});
+
+/* Documents */
+
+const listed = { search: z.string().default(""), ...page };
+export const listDocumentsSchema = z.strictObject({
+  ...listed,
+  view: z.enum(documentViews).default("all"),
+  source: z.enum(documentSources).optional(),
+  engagementId: id.optional(),
+  customerId: id.optional(),
+  sort: z.enum(documentSorts).default("newest"),
+});
+export const listDocumentWorkSchema = z.strictObject(listed);
+
+const target = {
+  engagementId: id,
+  requirementKey: z.string().min(1, "Choose the document type."),
+};
+const pages = z
+  .int("Enter the number of pages.")
+  .min(1, "Enter at least 1 page.")
+  .max(200, "Record 200 pages or fewer at a time.");
+// Checked by a person, so it cannot be left out.
+const confirmed = z.literal(true, "Confirm the check first.");
+
+export const receiveDocumentSchema = z
+  .strictObject({
+    source: z.enum(documentSources, "Choose how it arrived."),
+    engagementId: id.nullable(),
+    requirementKey: target.requirementKey.nullable(),
+    // Only for a demonstration. A real file is checked by the server.
+    sample: z.enum(sampleFiles).default("pdf"),
+    pages: pages.optional(),
+    location: z.enum(paperLocations, "Choose where it is kept.").optional(),
+    // The source's own ID for the arrival.
+    eventId: z.string().min(1).optional(),
+  })
+  .refine((item) => !item.engagementId === !item.requirementKey, {
+    path: ["requirementKey"],
+    message: "Choose the document type.",
+  })
+  .refine((item) => item.source !== "paper" || item.pages, {
+    path: ["pages"],
+    message: "Enter the number of pages.",
+  })
+  .refine((item) => item.source !== "paper" || item.location, {
+    path: ["location"],
+    message: "Choose where it is kept.",
+  })
+  .refine(
+    (item) => ["whatsapp", "email"].includes(item.source) || item.engagementId,
+    { path: ["engagementId"], message: "Choose the customer and case." },
+  );
+export const uploadDocumentSchema = z.strictObject({
+  ...target,
+  sample: z.enum(["pdf", "photo", "unsupported"]).default("pdf"),
+});
+export const changeDocumentSchema = z.strictObject({ id, version });
+export const scanDocumentSchema = changeDocumentSchema.extend({ pages });
+export const matchDocumentSchema = changeDocumentSchema.extend({
+  ...target,
+  confirmed,
+});
+export const verifyDocumentSchema = changeDocumentSchema.extend({ confirmed });
+export const rejectDocumentSchema = changeDocumentSchema.extend({
+  reason: z.enum(rejectionReasons, "Choose a reason."),
 });
 
 export const listEngagementsSchema = z.strictObject({

@@ -96,7 +96,9 @@ The owner approved Customer 360 V2 as the design reference. Choose the pattern b
 | Start service, new customer                | A page, with the service and review steps in a centred form |
 | Case, settings                             | A page of its own, with a way back                          |
 | Intake                                     | A page with five steps, opened from the case                |
-| Document or company preview                | Right drawer, for reading only                              |
+| Receiving or requesting documents          | Centred form, with the case already chosen when it is known |
+| Reviewing, matching or scanning a document | A page of its own, with the document beside its case        |
+| Checklist item or company preview          | Right drawer, for reading only                              |
 | Priority alerts                            | Dropdown under the bell                                     |
 
 ### Rules for staff pages
@@ -252,4 +254,5 @@ Fictional data rules:
 - Import `test` from `tests/e2e/fixtures.js`, which also fails a test on any browser console error.
 - `node --test` does not understand the `@/` import alias. Modules under unit test need relative imports with file extensions: `lib`, `services`, `mocks` and data files in features.
 - In Playwright, find elements by role and label.
+- Run only the tests that a change affects. See [Testing a change](DEVELOPMENT-WORKFLOW.md#testing-a-change).
 - Node prints a `MODULE_TYPELESS_PACKAGE_JSON` warning during unit tests. It is harmless. Adding `"type": "module"` to `package.json` removes it and needs Developer 1's agreement.

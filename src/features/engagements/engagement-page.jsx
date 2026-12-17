@@ -18,8 +18,10 @@ import { Card } from "@/components/ui/card";
 import { describeActivity } from "@/features/customer-360/activity-text";
 import { FollowUps } from "@/features/customer-360/follow-ups";
 import { Documents } from "@/features/documents/documents";
+import { FileEntries } from "@/features/documents/file-entries";
 import {
   customerHref,
+  folderHref,
   getBack,
   workHref,
 } from "@/features/staff-shell/navigation";
@@ -137,6 +139,10 @@ function EngagementRecord({ engagementId }) {
           </Section>
           <IntakeCard engagement={engagement} />
           <Documents customer={customer} engagementId={engagement.id} />
+          <FileEntries
+            engagementId={engagement.id}
+            href={folderHref(engagement.id)}
+          />
         </div>
         <div className="min-w-0 space-y-4 min-[901px]:space-y-[18px]">
           <Status engagement={engagement} />

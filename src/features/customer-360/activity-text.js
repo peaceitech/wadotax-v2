@@ -37,7 +37,15 @@ const kinds = {
   sms: [MessageSquareText, message],
   file_request: [FolderUp, ({ subject }) => `Requested: ${subject}`],
   document_received: [Paperclip, ({ subject }) => `${subject} received`],
+  document_scanned: [Paperclip, ({ subject }) => `${subject} scanned`],
+  document_matched: [Paperclip, ({ subject }) => `${subject} linked`],
+  document_unmatched: [Paperclip, ({ subject }) => `${subject} removed`],
   document_reviewed: [ShieldCheck, ({ subject }) => `${subject} reviewed`],
+  document_rejected: [Paperclip, ({ subject }) => `${subject} rejected`],
+  document_reopened: [
+    Paperclip,
+    ({ subject }) => `${subject} returned to review`,
+  ],
   engagement_opened: [BriefcaseBusiness, () => "Service opened"],
   engagement_assigned: [
     BriefcaseBusiness,

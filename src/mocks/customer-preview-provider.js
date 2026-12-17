@@ -28,5 +28,10 @@ export const provider = createMockProvider(
 export const grants = {
   guest: { engagementId: "eng_3211", scope: "intake" },
   portal: { engagementId: portalCase.id, scope: "intake" },
-  upload: { engagementId: "eng_3203", scope: "upload" },
+  upload: { engagementId: "eng_3203", scope: "upload", source: "guest" },
+  "portal-upload": {
+    engagementId: "eng_3204",
+    scope: "upload",
+    source: "portal",
+  },
 };

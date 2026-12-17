@@ -28,6 +28,7 @@ import {
   emptyDirectory,
 } from "@/features/customers/directory-state";
 import { Documents } from "@/features/documents/documents";
+import { FileEntries } from "@/features/documents/file-entries";
 import { customerHref, customersHref } from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { getListState } from "@/hooks/use-list-state";
@@ -191,10 +192,13 @@ function Record({ customer, work }) {
                 </>
               )}
               {id === "documents" && (
-                <Documents
-                  customer={customer}
-                  onRequest={() => act("file_request")}
-                />
+                <>
+                  <Documents
+                    customer={customer}
+                    onRequest={() => act("file_request")}
+                  />
+                  <FileEntries customerId={customer.id} />
+                </>
               )}
               {id === "messages" && (
                 <Messages

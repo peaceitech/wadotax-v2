@@ -10,7 +10,9 @@ export default async function CustomerIntakePage({ searchParams }) {
   const { view } = await searchParams;
   return (
     <CustomerPreview
-      view={["portal", "upload"].includes(view) ? view : "guest"}
+      view={
+        ["portal", "upload", "portal-upload"].includes(view) ? view : "guest"
+      }
     />
   );
 }

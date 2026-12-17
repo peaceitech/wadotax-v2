@@ -182,6 +182,53 @@ export const requirementStatusLabels = {
   not_needed: "Not needed",
 };
 
+export const documentSourceLabels = {
+  whatsapp: "WhatsApp",
+  email: "Email",
+  paper: "Paper",
+  portal: "Portal",
+  guest: "Guest link",
+};
+export const documentStatusLabels = {
+  to_review: "To review",
+  unmatched: "Unmatched",
+  awaiting_scan: "Awaiting scan",
+  on_hold: "On hold",
+  verified: "Verified",
+  rejected: "Rejected",
+};
+export const documentSortLabels = {
+  newest: "Newest",
+  oldest: "Oldest",
+  name: "A–Z",
+};
+export const rejectionLabels = {
+  unreadable: "Unreadable",
+  wrong_period: "Wrong year or period",
+  wrong_document: "Wrong document",
+  duplicate: "Duplicate copy",
+  unsupported: "File type not supported",
+};
+export const sampleFileLabels = {
+  pdf: "PDF document",
+  photo: "Phone photo",
+  duplicate: "Copy of a file we have",
+  unsupported: "Unsupported ZIP file",
+};
+// The history of one document. `detail` depends on the event.
+export const documentEventLabels = {
+  received: (detail) => (detail ? `Received · ${detail}` : "Received"),
+  held: () => "Put on hold · File type not supported",
+  duplicate: (detail) => `Looks the same as ${detail}`,
+  scanned: (detail) => `Scan attached · ${detail} pages`,
+  matched: (detail) => `Linked to case ${detail}`,
+  unmatched: (detail) => `Removed from case ${detail}`,
+  verified: () => "Verified",
+  rejected: (detail) => `Rejected · ${rejectionLabels[detail]}`,
+  reopened: () => "Returned to review",
+  requested: (detail) => `Requested by ${detail}`,
+};
+
 export const staffRoleLabels = {
   business_admin: "Business admin",
   reception: "Reception",

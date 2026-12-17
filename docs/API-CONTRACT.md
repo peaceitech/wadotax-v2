@@ -109,6 +109,7 @@ The four roles are those of the prototype. The owner has not confirmed who may d
 | `engagements.set_priority` | Yes            |              |           |                   |
 | `documents.request`        | Yes            | Yes          | Yes       | Yes               |
 | `documents.review`         | Yes            | Yes          |           | Yes               |
+| `documents.receive`        | Yes            | Yes          |           | Yes               |
 | `intake.manage`            | Yes            | Yes          | Yes       |                   |
 | `follow_ups.manage`        | Yes            | Yes          | Yes       | Yes               |
 | `notes.create`             | Yes            | Yes          | Yes       | Yes               |
@@ -117,7 +118,8 @@ The four roles are those of the prototype. The owner has not confirmed who may d
 Gaps to settle:
 
 - These limit actions, not records. The mock shows every customer to every role. The server should also limit preparers to authorized cases and reviewers to approved queues.
-- Marking a document as received needs `documents.review`, so reception cannot record paper handed in at the desk.
+- `documents.receive` covers recording paper and simulated arrivals. Reception does not have it, so reception cannot record paper handed in at the desk. The owner must approve that first.
+- `documents.review` covers opening, matching, scanning, verifying, rejecting and reopening a document. Every role may see the lists, but not open a file.
 - When creating an engagement, choosing another owner needs `engagements.reassign`, and marking it urgent needs `engagements.set_priority`, except for a CRA letter. Anyone who may create it can assign it to themselves or leave it unassigned.
 - `intake.manage` covers saving, submitting and correcting an intake. Every role may read one. Reception has it because most customers answer by phone or at the desk. Completing a follow-up about an answer also needs `engagements.update`, so reception cannot settle it. When reception corrects such an answer, the follow-up stays open for a preparer or admin. Confirmed by the owner on 2026-12-17.
 
@@ -262,6 +264,7 @@ Confirmed by the owner. The server must enforce these and return 409 with the ex
   "suggested": true,
   "status": "missing",
   "requestedAt": null,
+  "replacementReason": null,
   "documentIds": [],
   "documents": [],
   "engagement": {
@@ -279,18 +282,52 @@ Confirmed by the owner. The server must enforce these and return 409 with the ex
 
 `status`: `missing`, `received`, `accepted`, `not_needed`
 
+The server works the status out from the documents. One verified document makes the item `accepted`. Otherwise a document that waits for a scan or review makes it `received`. With only rejected documents it is `missing` again, and `replacementReason` says why the last one was rejected. So rejecting one copy never reopens an item that another verified copy satisfies. Staff can only switch between `missing` and `not_needed`.
+
 ### Document
 
 ```json
 {
   "id": "doc_example",
-  "engagementId": "eng_example",
+  "reference": "D-7001",
   "fileName": "sample-slips.pdf",
-  "receivedAt": "2026-12-08T14:10:00Z"
+  "sizeKb": 248,
+  "pages": null,
+  "source": "whatsapp",
+  "status": "to_review",
+  "receivedAt": "2026-12-08T14:10:00Z",
+  "engagementId": "eng_example",
+  "requirementKey": "t4_slips",
+  "requirementLabel": "T4 employment slips",
+  "rejectionReason": null,
+  "case": { "id": "eng_example", "reference": "E-3201", "customer": {} },
+  "version": 1
 }
 ```
 
-One requirement can have several documents, through `documentIds`.
+One requirement can have several documents, through `documentIds`. A document belongs to one engagement and one requirement, or to none. `case` is a summary of the engagement and its customer, and is `null` without one.
+
+- `source`: `whatsapp`, `email`, `paper`, `portal`, `guest`
+- `rejectionReason`: `unreadable`, `wrong_period`, `wrong_document`, `duplicate`, `unsupported`
+
+| `status`        | Meaning                                             | Next                                            |
+| --------------- | --------------------------------------------------- | ----------------------------------------------- |
+| `unmatched`     | The sender or case is not confirmed                 | Match to a case, or reject                      |
+| `awaiting_scan` | Paper is recorded and has no scan yet               | Attach a scan with the same number of pages     |
+| `to_review`     | Linked, and waits for a person                      | Verify, reject, or remove from the case         |
+| `on_hold`       | Failed a check. It has no preview                   | Reject. Nothing in the interface can release it |
+| `verified`      | A person checked customer, period, type, legibility | Reopen                                          |
+| `rejected`      | Not usable. It stays on record with its reason      | Reopen                                          |
+
+One document, from `GET /documents/{id}`, also has `location` (where the paper is kept), `holdReason`, `hasPreview`, `hasVerifiedCopy` (another document already satisfies the item), `duplicateOf` and `history`. Each history entry has `event`, `detail`, `at`, `actorType` and `actorName`. Entries are never changed or removed.
+
+#### Arrivals and matching
+
+- Every source goes through the same steps and keeps its source, its event ID, the time and who recorded it.
+- The same event ID is processed once. A repeated webhook returns the document that already exists.
+- A phone number, email address, file name or customer name is never proof. The server may suggest a case, but only a person links a document to one. Until then it appears in no customer record.
+- Matching and verifying send `confirmed: true`. Every change sends `version`, and a stale one returns 409.
+- A closed engagement accepts no documents or decisions.
 
 ### Invoice
 
@@ -470,7 +507,15 @@ Intake, work and filing are three separate facts about an engagement. The fronte
 | `GET /engagements/{id}/document-requirements` | Document checklist                               |
 | `PATCH /document-requirements/{id}`           | Accept or mark as not needed                     |
 | `POST /document-requirements/{id}/uploads`    | Start a secure upload                            |
+| `GET /documents`                              | All documents, with `view`, `source` and search  |
+| `POST /documents`                             | Record an arrival or a paper receipt             |
+| `GET /documents/{id}`                         | One document, its case and its history           |
+| `POST /documents/{id}/{action}`               | scan, match, unmatch, verify, reject or reopen   |
 | `GET /documents/{id}/download`                | Short-lived, authorized access to a file         |
+| `GET /document-folders`                       | Progress of each engagement's checklist          |
+| `GET /missing-documents`                      | Outstanding items of all open work               |
+| `GET /document-requests`                      | Requests and what has arrived since              |
+| `GET /document-activity`                      | Every document event, newest first               |
 | `POST /engagements/{id}/document-requests`    | Ask the customer for missing files               |
 | `GET /customers/{id}/position`                | Place in a filtered list                         |
 | `GET /customers/{id}/document-requirements`   | Checklists of all open work                      |
@@ -609,6 +654,8 @@ Sensitive answers:
 
 ### Uploads
 
+An upload link or portal session names one engagement, its scope and its source. With the `upload` scope it can read the labels and statuses of the requested items and add a file, and nothing else: no answers, files, names or history. The reply says only whether the file was accepted.
+
 A file counts as `received` only after the server confirms it. Developer 1 decides storage, scanning, size and type limits.
 
 ## Frontend services (mock)
@@ -624,7 +671,12 @@ The frontend already works against these operations, using fictional data. This 
 | `intake.get`, `saveDraft`, `submit`, `reopen`            | `/engagements/{id}/intake`, `…/draft`, `…/submit`, `…/reopen`            |
 | `documentRequirements.list`, `update`                    | `/engagements/{id}/document-requirements`, `/document-requirements/{id}` |
 | `documentRequirements.request`                           | `POST /engagements/{id}/document-requests`                               |
-| `documents.list`                                         | `GET /engagements/{id}/documents` (new)                                  |
+| `documents.list`, `get`, `receive`                       | `/documents`, `/documents/{id}`                                          |
+| `documents.attachScan`, `match`, `unmatch`               | `POST /documents/{id}/scan`, `…/match`, `…/unmatch`                      |
+| `documents.verify`, `reject`, `reopen`                   | `POST /documents/{id}/verify`, `…/reject`, `…/reopen`                    |
+| `documents.upload`                                       | `POST /document-requirements/{id}/uploads`, for customer sessions        |
+| `documents.listFolders`, `listMissing`                   | `/document-folders`, `/missing-documents`                                |
+| `documents.listRequests`, `listActivity`                 | `/document-requests`, `/document-activity`                               |
 | `invoices.list`                                          | `GET /invoices?engagementId=&customerId=` (new)                          |
 | `activity.list`, `notes.create`, `communications.create` | `/customers/{id}/activity`, `…/notes`, `…/communications`                |
 | `followUps.list`, `create`, `complete`                   | `/follow-ups`, `/follow-ups/{id}/complete`                               |
@@ -634,7 +686,7 @@ The frontend already works against these operations, using fictional data. This 
 | `currentUser.get`, `update`                              | `GET /me`, `PATCH /me`                                                   |
 | `dashboard.getSummary`, `getTrends`                      | `/dashboard/summary`, `/dashboard/trends`                                |
 
-Not built yet: uploads, downloads and guest links.
+Not built yet: real uploads, downloads and guest links. `sample` in `receive` and `upload` stands in for a file and has no place in the API.
 
 ### Registering a customer
 
@@ -673,7 +725,7 @@ The mock server had to choose a behaviour for these. None is decided.
 2. An engagement's service and tax year cannot change after it is created.
 3. Creating an engagement also creates its empty intake, checklist and a draft invoice for the standard fee.
 4. The server rebuilds the checklist when answers change. Progress on a document that no longer applies is kept, in case the answer changes back.
-5. Staff may mark a requirement `received` without a file, for paper brought to the office.
+5. Paper brought to the office is a document without a file. It is recorded with its pages and location, waits for a scan, and cannot be verified before that.
 6. The [uniqueness rules](#one-engagement-for-the-same-work) include closed engagements. A period that is not confirmed is never treated as a duplicate until its dates are entered.
 7. Requests with unknown fields are rejected, except for answers to unknown questions, which are dropped.
 8. Saving one case takes several requests. If one fails, earlier ones stay saved and the frontend continues from there. A combined request would be safer if staff edit everything on one screen.
@@ -682,7 +734,7 @@ The mock server had to choose a behaviour for these. None is decided.
 11. Alerts are urgent or overdue open work, for the whole team.
 12. A closed engagement and its checklist are read-only. A change returns 409.
 13. A note, message or follow-up may refer only to an engagement of the same customer.
-14. A file request goes by email, so it needs a verified address, and may list only documents that are still missing.
+14. A file request goes by email, WhatsApp or SMS, if the [contact rules](#when-staff-may-contact-a-customer) allow that channel. It may list only documents that are still missing.
 15. Documents show the checklists of open work. Completed work keeps its own on the case page.
 16. Any role may read a customer's activity, relationships and tickets.
 17. The year of an engagement with a period is the year in which the period ends.
@@ -691,6 +743,10 @@ The mock server had to choose a behaviour for these. None is decided.
 20. When a preparer or admin corrects an intake, follow-ups about answers that changed are closed. After a correction by reception they stay open. In both cases, new ones are made for answers that need a check.
 21. Intake for a company needs a membership that is still verified each time it is opened.
 22. A CRA letter or form is an engagement with an intake, not a support ticket.
+23. A scan must have as many pages as the paper that was recorded.
+24. A file that looks the same as another in the case is flagged for the reviewer, not rejected.
+25. The portal as a source needs a registered customer. A portal or guest upload always names its engagement and requirement.
+26. Removing a document from a case returns it to `unmatched`. Both links stay in its history.
 
 ## Guest access (Proposed)
 
@@ -760,3 +816,4 @@ Contracts will be proposed before each module's screens are built: CRA authoriza
 | 2026-12-16 | Customer 360, permissions, contact rules, activity, follow-ups and filing proposal added | No                    |
 | 2026-12-16 | Registration, possible matches, work for a company and safe retries added                | No                    |
 | 2026-12-17 | Intake definitions, drafts, submissions, corrections and customer scopes added           | No                    |
+| 2026-12-17 | Document sources, statuses, matching, review, requests by channel and upload scope added | No                    |

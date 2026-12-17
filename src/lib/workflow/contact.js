@@ -23,6 +23,12 @@ export function getContactBlock(customer, channel) {
   return allowed ? null : "no_consent";
 }
 
+// The channels that a request for documents may use for this customer.
+export const getRequestChannels = (customer) =>
+  ["email", ...messageChannels].filter(
+    (channel) => !getContactBlock(customer, channel),
+  );
+
 export const getAddressField = (channel) =>
   channel === "email" ? "email" : "phone";
 
