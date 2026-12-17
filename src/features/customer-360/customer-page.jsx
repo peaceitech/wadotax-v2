@@ -30,6 +30,7 @@ import {
 import { Booked } from "@/features/appointments/booked";
 import { Documents } from "@/features/documents/documents";
 import { FileEntries } from "@/features/documents/file-entries";
+import { Releases } from "@/features/documents/releases";
 import { customerHref, customersHref } from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { getListState } from "@/hooks/use-list-state";
@@ -40,6 +41,7 @@ import { customers, engagements } from "@/services";
 import { Activity } from "./activity";
 import { Billing } from "./billing";
 import { ContactDialog } from "./contact-dialog";
+import { CustomerActions } from "./customer-actions";
 import { CustomerDetails } from "./customer-details";
 import { CustomerHeader } from "./customer-header";
 import { FollowUps } from "./follow-ups";
@@ -182,6 +184,7 @@ function Record({ customer, work }) {
                     items={openWork}
                     onMore={() => showTab("services")}
                   />
+                  <CustomerActions customerId={customer.id} />
                   <Booked customer={customer} openWork={openWork} />
                   <Activity {...shared} />
                 </>
@@ -189,7 +192,7 @@ function Record({ customer, work }) {
               {id === "services" && (
                 <>
                   <OpenWork items={openWork} />
-                  <Tickets customerId={customer.id} />
+                  <Tickets customer={customer} openWork={openWork} />
                   <CompletedWork work={work} />
                 </>
               )}
@@ -200,6 +203,7 @@ function Record({ customer, work }) {
                     onRequest={() => act("file_request")}
                   />
                   <FileEntries customerId={customer.id} />
+                  <Releases customerId={customer.id} />
                 </>
               )}
               {id === "messages" && (

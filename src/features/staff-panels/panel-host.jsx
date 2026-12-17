@@ -7,9 +7,11 @@ import { ManageAppointment } from "@/features/appointments/manage-appointment";
 import { GuestLinkForm } from "@/features/guest-links/guest-link-form";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { ReceiveForm } from "@/features/documents/receive-form";
+import { ReleaseForm } from "@/features/documents/releases";
 import { RequestPanel } from "@/features/documents/request-form";
 import { StartForCustomer } from "@/features/start-service/start-for-customer";
 import { TaskForm } from "@/features/tasks/task-form";
+import { TicketForm } from "@/features/tickets/ticket-form";
 import { CustomerPicker } from "./customer-picker";
 import { HelpPanel } from "./help-panel";
 
@@ -20,6 +22,8 @@ const panels = {
   start: { Dialog: StartForCustomer },
   "receive-document": { title: "Receive documents", Content: ReceiveForm },
   "request-documents": { title: "Request documents", Content: RequestPanel },
+  release: { title: "Release a copy", Content: ReleaseForm },
+  ticket: { title: "New request", Content: TicketForm },
   // { task } changes one. Otherwise { customer, openWork, engagementId }, or
   // nothing to choose a case first.
   task: {

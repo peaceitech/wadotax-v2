@@ -26,7 +26,7 @@ export function createAppointmentOperations({
   paginate,
   allow,
   log,
-  getUserId,
+  getActorId,
   checkOwnership,
   checkAssignee,
   checkContact,
@@ -69,7 +69,7 @@ export function createAppointmentOperations({
     event: name,
     detail,
     at: now(),
-    actorId: getUserId(),
+    actorId: getActorId(),
   });
   const record = (kind, { customerId, engagementId }, subject) =>
     log(kind, customerId, engagementId, { subject });
@@ -177,6 +177,15 @@ export function createAppointmentOperations({
     return saved;
   }
 
+  // The customer will come. Asking again changes nothing.
+  function confirm(appointment) {
+    if (appointment.status !== "booked" || appointment.startsAt <= now())
+      throw new ServiceError("conflict");
+    return appointment.confirmedAt
+      ? appointment
+      : change(appointment, "confirmed", { confirmedAt: now() });
+  }
+
   const operations = {
     list(input) {
       const { from, to, customerId, engagementId, view, ...page } = parse(
@@ -230,6 +239,7 @@ export function createAppointmentOperations({
         ...values,
         startsAt,
         status: "booked",
+        confirmedAt: null,
         history: [event("booked")],
         version: 1,
       });
@@ -261,7 +271,14 @@ export function createAppointmentOperations({
       const saved = change(
         appointment,
         "moved",
-        { startsAt, kind, assignedTo },
+        {
+          startsAt,
+          kind,
+          assignedTo,
+          // The customer agreed to the earlier time, not to this one.
+          ...((appointment.startsAt !== startsAt ||
+            appointment.kind !== kind) && { confirmedAt: null }),
+        },
         before,
       );
       syncTask(saved);
@@ -274,6 +291,9 @@ export function createAppointmentOperations({
       endTask(saved, "done");
       return present(saved);
     },
+    // Records what the customer said, for someone who called or came in.
+    confirm: (input) =>
+      present(confirm(openBooking(parse(changeAppointmentSchema, input)))),
     // Ends the reminder and the preparation that belong to it. Other tasks
     // and the history stay.
     cancel(input) {
@@ -295,5 +315,5 @@ export function createAppointmentOperations({
         ).length,
     };
   };
-  return { operations, summarize };
+  return { operations, summarize, confirm };
 }

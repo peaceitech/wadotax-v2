@@ -110,14 +110,37 @@ test.describe("preparation and review", () => {
     await expect(activity).toContainText("Mismatch in the working file");
   });
 
-  test("authorization makes a return ready, and files nothing", async ({
+  test("only a checked signature makes a return ready, and files nothing", async ({
     page,
   }) => {
     await open(page, "eng_3216");
-    await button(page, "Record approval").click();
-    await choose(page, "How it was given", "Signed form returned");
+    const authorization = region(page, "Customer authorization");
+    await expect(authorization).toContainText("needs a signature");
+    await expect(button(page, "Record approval")).toHaveCount(0);
+    await authorization
+      .getByRole("link", { name: "Request signature" })
+      .click();
+    await button(page, "Request signature").click();
+    await button(page, "Open as the customer").click();
+    await main(page).getByRole("checkbox").click();
+    await button(page, "Continue to sign").click();
+    await dialog(page).getByRole("button", { name: "Sign sample" }).click();
+    await expect(main(page)).toContainText("We have your signature");
+
+    // Signed is not authorized until someone checks the evidence.
+    const back = (path) =>
+      page.evaluate((href) => window.next.router.push(href), path);
+    await back("/staff/engagements/eng_3216/preparation");
+    await expect(authorization).toContainText("Check the evidence");
+    await expect(main(page)).toContainText("No verified signature");
+    await authorization.getByRole("link", { name: "Check signature" }).click();
+    await button(page, "Check evidence").click();
     await dialog(page).getByRole("checkbox").click();
-    await dialog(page).getByRole("button", { name: "Record approval" }).click();
+    await dialog(page)
+      .getByRole("button", { name: "Verify signature" })
+      .click();
+    await expect(main(page)).toContainText("The signature matches revision 1");
+    await back("/staff/engagements/eng_3216/preparation");
     await expect(region(page, "Ready to file")).toContainText(
       "No return was submitted to the CRA",
     );
@@ -125,6 +148,26 @@ test.describe("preparation and review", () => {
     const status = region(page, "Current status");
     await expect(status).toContainText("Ready to file");
     await expect(status).toContainText("In progress");
+  });
+
+  test("an approved GST/HST return waits for its filing requirement", async ({
+    page,
+  }) => {
+    await open(page, "eng_3225");
+    await button(page, "Approve").click();
+    await dialog(page).getByRole("checkbox").click();
+    await dialog(page)
+      .getByRole("button", { name: "Approve revision" })
+      .click();
+    await expect(
+      region(page, "Filing requirement pending review"),
+    ).toContainText("stays on hold");
+    await expect(main(page)).toContainText("Requirement pending review");
+    await expect(button(page, /Record approval|^Request/)).toHaveCount(0);
+    await expect(
+      main(page).getByRole("link", { name: /signature/i }),
+    ).toHaveCount(0);
+    await expect(region(page, "Ready to file")).toHaveCount(0);
   });
 
   test("a reviewer returns work to its preparer", async ({ page }) => {

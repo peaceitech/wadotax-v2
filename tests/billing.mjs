@@ -269,7 +269,7 @@ test("the same money is never recorded twice", async () => {
 });
 
 test("billing and filing never move each other", async () => {
-  const { invoices, engagements, preparations } = setup();
+  const { invoices, engagements, preparations, signatures } = setup();
   const state = async (id) => {
     const { stage, status, version, preparation } = await engagements.get({
       id,
@@ -284,15 +284,25 @@ test("billing and filing never move each other", async () => {
   // An overdue invoice does not stop the authorization.
   const late = await invoices.get({ id: "inv_3216" });
   assert.equal(late.status, "overdue");
-  const { version } = await preparations.get({ engagementId: "eng_3216" });
-  const ready = await preparations.recordAuthorization({
+  const request = await signatures.create({
     engagementId: "eng_3216",
-    version,
     revision: 1,
-    confirmed: true,
-    method: "signed_form",
+    signerId: "cus_1024",
+    method: "paper",
+  });
+  const signed = await signatures.recordPaper({
+    id: request.id,
+    version: request.version,
+    pages: 2,
+    location: "Tray A",
     signedOn: today,
   });
+  await signatures.verify({
+    id: signed.id,
+    version: signed.version,
+    confirmed: true,
+  });
+  const ready = await preparations.get({ engagementId: "eng_3216" });
   assert.equal(ready.state, "ready_to_file");
   assert.deepEqual(await invoices.get({ id: "inv_3216" }), late);
 });

@@ -31,6 +31,7 @@ import { describePeriod } from "@/features/engagements/period";
 import {
   documentsHref,
   folderHref,
+  ticketHref,
   getBack,
 } from "@/features/staff-shell/navigation";
 import { PageHeader } from "@/features/staff-shell/page-header";
@@ -213,6 +214,18 @@ function Facts({ file }) {
   const { customer } = file.case ?? {};
   return (
     <>
+      {file.ticket && (
+        <Notice icon={Info} className="mb-2">
+          Came with{" "}
+          <Link
+            href={ticketHref(file.ticket.id)}
+            className="font-medium text-info underline underline-offset-4"
+          >
+            {file.ticket.reference}
+          </Link>{" "}
+          of {file.ticket.customer.displayName}.
+        </Notice>
+      )}
       {file.case && (
         <div className="rounded-xl bg-info-surface/60 p-3.5 dark:bg-info-surface/40">
           <Link

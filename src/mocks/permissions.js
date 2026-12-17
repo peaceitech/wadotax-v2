@@ -30,6 +30,7 @@ const roles = {
     "follow_ups.manage",
     "appointments.manage",
     "guest_links.manage",
+    "tickets.manage",
     "notes.create",
   ],
   document_reviewer: [

@@ -55,6 +55,12 @@ export const intakeHref = (id) => `${engagementHref(id)}/intake`;
 export const preparationQueueHref = "/staff/preparation";
 export const preparationHref = (id) => `${engagementHref(id)}/preparation`;
 
+// The customer's signature on the approved work of one case.
+export const signatureHref = (id) => `${engagementHref(id)}/signature`;
+
+// One question or request. The lists are in Customer 360.
+export const ticketHref = (id) => `/staff/tickets/${id}`;
+
 // The document workspace: "folders", "missing", "requests" or "activity".
 export const documentsHref = (section) =>
   `/staff/documents${section ? `/${section}` : ""}`;
@@ -96,12 +102,14 @@ export const getOpenCustomer = (pathname) =>
   pathname.match(/^\/staff\/customers\/([^/]+)$/)?.[1] ?? null;
 
 const places = [
+  [/^\/staff\/engagements\/[^/]+\/preparation/, "preparation"],
   [dashboardHref, "dashboard"],
   [preparationQueueHref, "preparation"],
   ["/staff/work", "work list"],
   [inboxHref(), "inbox"],
   [tasksHref, "tasks"],
   [appointmentsHref(), "appointments"],
+  ["/staff/tickets/", "request"],
   ["/staff/engagements/", "case"],
   [`${documentsHref("folders")}/`, "folder"],
   [documentsHref("folders"), "folders"],
@@ -123,7 +131,11 @@ export function getBack(previousHref, fallback) {
   // Neither does a form that was just saved.
   if (/^\/staff\/invoices\/(new|.+\/edit)/.test(previousHref ?? ""))
     return fallback;
-  const place = places.find(([path]) => previousHref?.startsWith(path));
+  const place = places.find(([path]) =>
+    path instanceof RegExp
+      ? path.test(previousHref ?? "")
+      : previousHref?.startsWith(path),
+  );
   return place
     ? { href: previousHref, label: `Back to ${place[1]}` }
     : fallback;
@@ -308,10 +320,13 @@ export function findActive(pathname, searchParams) {
   const view = searchParams.get("view");
   if (pathname.startsWith(`${customersHref}/`))
     return { group: 1, item: navigation[1].items[0] };
+  // Requests belong to the inbox, where most of them start.
+  if (pathname.startsWith(ticketHref("")))
+    return { group: 0, item: navigation[0].items[1] };
   if (pathname.startsWith(engagementHref("")))
     return {
       group: 2,
-      item: pathname.endsWith("/preparation")
+      item: /\/(preparation|signature)$/.test(pathname)
         ? navigation[2].items.find(({ href }) => href === preparationQueueHref)
         : null,
     };

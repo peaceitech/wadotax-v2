@@ -1,0 +1,95 @@
+/* A sample document. Paper stays white in the dark theme. */
+.sheet {
+  padding: 30px 34px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--brand-white);
+  color: var(--brand-navy);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.sheet header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--brand-navy);
+}
+.sheet h2 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+.sheet header span {
+  font-weight: 500;
+}
+.sheet .sample {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--brand-surface);
+  font-weight: 500;
+}
+.sheet h3 {
+  margin: 22px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sheet dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--brand-surface-muted);
+}
+.sheet dd {
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.line {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 20px;
+  margin-top: 30px;
+  font-size: 12px;
+}
+.line span {
+  padding-top: 6px;
+  border-top: 1px solid var(--brand-navy);
+}
+.lines {
+  display: grid;
+  gap: 13px;
+  margin: 22px 0 10px;
+}
+.lines i {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--brand-surface-muted);
+}
+
+/* The document beside what can be done with it */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+@media (max-width: 1080px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Staff came to act, and the sample follows. */
+  .columns[data-for="staff"] > :first-child {
+    order: 1;
+  }
+}
+@media (max-width: 640px) {
+  .sheet {
+    padding: 20px 18px;
+  }
+}

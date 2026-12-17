@@ -11,7 +11,11 @@ export const customerSteps = [
 ];
 
 // { step, status } for customerStepLabels and customerStatusLabels.
-export function getCustomerProgress({ closedAt, status, intake, preparation }) {
+// `signature` is the state of the latest request to sign, if there is one.
+export function getCustomerProgress(
+  { closedAt, status, intake, preparation },
+  signature,
+) {
   const at = (step, code) => ({ step, status: code });
   if (closedAt) return at("completed", "completed");
   if (["inquiry", "intake"].includes(status))
@@ -28,7 +32,15 @@ export function getCustomerProgress({ closedAt, status, intake, preparation }) {
   return (
     {
       in_review: at("review", "reviewing"),
-      awaiting_authorization: at("review", "needs_approval"),
+      // Nothing to ask for while it is open what this return needs.
+      awaiting_authorization: at(
+        "review",
+        preparation?.filingGap
+          ? "reviewed"
+          : signature === "signed"
+            ? "checking_approval"
+            : "needs_approval",
+      ),
       approved: at("review", "reviewed"),
       ready_to_file: at("review", "reviewed"),
     }[preparation?.state] ?? at("preparation", "preparing")
@@ -36,7 +48,13 @@ export function getCustomerProgress({ closedAt, status, intake, preparation }) {
 }
 
 export const getGuestLinkState = (
-  { revokedAt, expiresAt },
+  { revokedAt, expiresAt, usedAt },
   now = Date.now(),
 ) =>
-  revokedAt ? "revoked" : Date.parse(expiresAt) <= now ? "expired" : "active";
+  revokedAt
+    ? "revoked"
+    : Date.parse(expiresAt) <= now
+      ? "expired"
+      : usedAt
+        ? "used"
+        : "active";

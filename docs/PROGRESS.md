@@ -6,9 +6,32 @@ Update this file after each completed milestone. Keep the current state accurate
 
 ## Current state
 
-The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Steps 5 to 11 are committed locally; Step 11, document management, is `a4833ea`. Steps 12 and 13, case preparation and invoicing, are accepted and committed as `8eda674`. Steps 14 to 17, the inbox, the portal and guest links, and tasks and appointments, are accepted and committed as `f755caa`. Steps 18 to 20, relationships, practice reports and administration, are committed as `2a08402`. Steps 21 to 25, one integration pass over these screens, are committed after them. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer portal at `/portal`, guest links at `/guest`, the welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
+The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Steps 5 to 11 are committed locally; Step 11, document management, is `a4833ea`. Steps 12 and 13, case preparation and invoicing, are accepted and committed as `8eda674`. Steps 14 to 17, the inbox, the portal and guest links, and tasks and appointments, are accepted and committed as `f755caa`. Steps 18 to 20, relationships, practice reports and administration, are committed as `2a08402`. Steps 21 to 25, one integration pass over these screens, are committed as `3f37f5a`. Step 25.1, the customer portal and My actions, and Steps 25.2 to 25.4, signatures, released copies and questions, are built and wait for review, uncommitted. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer portal at `/portal`, guest links at `/guest`, signing invitations at `/sign`, the welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
 
-The scheduled full browser regression ran on 2026-12-17 after Step 12, at three screen sizes: 517 passed and 2 failed, for one cause in the new workspace, which was fixed and passed again. Later steps were checked with targeted tests. For Steps 14 to 17 these are their own browser tests on desktop and phone, with one walkthrough from a note to a cancelled visit, and the customer, staff, intake, preparation and document tests on desktop. Their tablet and dark theme checks followed with Steps 18 to 20. Those steps have their own browser tests at three sizes, and the customer, staff, start, preparation and connected-work tests ran again on desktop. Steps 21 to 25 add `journey.spec.js`, a staff-assisted customer from the phone call to a partial payment. It passes at three sizes. `filing-journey.spec.js` takes one case from the phone call to Ready to file, on desktop and phone. All 184 unit and integration tests, lint and the build pass. The next full regression, at three sizes, is due before the branch is merged.
+Steps 25.1 to 25.4 were reviewed against version 1.1 of the blueprint on 2026-12-17. The result is a **frontend checkpoint on fictional data, not a product that is ready for use**. [COVERAGE.md](COVERAGE.md) has the result for each requirement.
+
+### Full regression
+
+The configured suite ran once on 2026-12-17, over all 16 files on desktop, tablet and phone, in 13.3 minutes:
+
+| Tests | Passed | Failed | Skipped |
+| ----- | ------ | ------ | ------- |
+| 645   | 620    | 3      | 22      |
+
+This was **not a clean full run**. The three failures had two causes. Both were fixed, and the two tests passed three times at each size afterwards (18 of 18).
+
+| Failure                                    | Cause                                                                                                     | Fix                                                   |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| A CRA letter, on desktop and phone         | A defect. A change on the page of a request erased unsaved words and turned an internal note into a reply | The words and their kind stay. The test now checks it |
+| The walkthrough to Ready to file, on phone | The test read the list while the page was changing                                                        | The test waits for the folder                         |
+
+- The 22 skipped tests belong to another screen size: hover and ripple need a mouse (6), tapping needs touch (1), the sidebar and menu counts need a desktop (4), the drawer needs a small screen (1), one conversation at a time needs a phone (2), sorting columns is not on phones (2), the keyboard check of the cards (2) and two dark theme checks (4) run at one size.
+- After the run, only the page of a request and the tests changed. The whole suite did not run again.
+- Not tested: browsers other than Chromium, real phones, and screen readers.
+- After the owner's decision about approvals, only the affected tests ran again, at all three sizes: the walkthrough, preparation, signing, portal, customer, document, billing and connected-work tests. All passed. The edited walkthroughs and one test that clicked too early were corrected on the way.
+- All 229 unit and integration tests, lint, formatting and the build pass. In the production build the development pages answer 404.
+
+The review also fixed a defect in signing and releases: changed contact details that were changed back, or a company link that was renewed, made an old invitation or copy work again. Now each needs a new request. Nine tests in `signatures.mjs` cover this and the other refused cases.
 
 ### Foundation
 
@@ -114,7 +137,7 @@ Built to the approved preparation design, at `/staff/preparation` and `/staff/en
 - "Needs correction" and "Follow up" need a reason, an owner and a date, and become a task. Confirming one later needs an explanation
 - Every decision keeps its evidence. If a document or answer changes, only the affected checks reopen, and an earlier approval no longer counts
 - Review by a chosen colleague. Nobody can approve work they prepared, attached or submitted
-- Customer authorization for one revision, recorded with how and when it was given. A request is not an approval
+- Customer authorization for one revision, only from a signature that staff checked. Staff cannot record one themselves
 - Ready to file, filed and completed are separate facts. Nothing is sent to the CRA
 - The case page, the next step in Customer 360 and the customer's history show the same state
 
@@ -158,11 +181,40 @@ Built to the approved connected-work design, at `/staff/inbox`:
 
 ### Portal and guest links
 
-- `/portal`: the next action, progress, missing documents, appointments, issued invoices and intake of a registered customer. Nothing staff-only is in the answer
+- `/portal`: the pages Home, My actions, Documents, Services and More for a registered customer. Appointments, invoices, profile and help open in dialogs, and the intake on its own page. Phones have the menu at the bottom. Nothing staff-only is in the answer
+- My actions: what the customer has to do and what they finished, for every open service, with its period and date. Urgent work comes first, then the earliest date. The first one has the only yellow button. One rule, `src/lib/workflow/customer-actions.js`, works it out from the case records, and Customer 360 shows the same list as **Waiting for the customer** for every access mode
+- A document is Missing, Paper received, Received or Verified. Paper and files wait for the team and ask the customer for nothing. A rejection asks again, with a safe reason, only when no other file answers the item
+- A customer can confirm a booked visit. Staff see it, and can record it too. A new time or type needs a new confirmation
+- A customer can ask for one call back. It adds one task for the team and is not offered when a call is not permitted
+- Light and dark themes, chosen by the customer and kept apart from the staff choice
 - `/guest`: a link is for one purpose, either one missing document or the status of one service. The secret leaves the address at once
 - Staff create a link on the case page or in the inbox, for 1, 3, 7 or 14 days, copy it once and can revoke it. An expired, revoked or wrong link explains how to reach the office
+- A link takes one file. After that it shows the result only. When the file is rejected, staff make a new link, and the old one stays closed
 - A document from either waits for review and makes one review task. Using a link never changes the access mode
 - `/dev/customer` shows both with sample sessions on the same records as the staff workspace. It does not exist in production
+
+### Signatures, released copies and questions
+
+Steps 25.2 to 25.4. [COVERAGE.md](COVERAGE.md) compares the whole frontend with the blueprint.
+
+- `/staff/engagements/{id}/signature`: staff ask the right person to sign the form for the approved revision. T1 uses a T183 and T2 a T183CORP, both as samples. The customer signs in the portal, through an invitation without an account, or on paper at the office
+- The customer sees the whole document first, and can ask for help, choose paper or decline. Each makes one task
+- Signing is not the authorization. Staff check the evidence, and only then is the return ready to file. Staff cannot sign for a customer
+- A new revision, a changed phone or email, or revoked authority stops an open request. The old evidence stays in the history
+- **Released copies** in the folder of a case: staff choose approved files, a recipient and the way. Approved, delivered and opened are separate. The portal shows only released copies, and a change of recipient or revision puts them on hold
+- `/portal/questions` and `/staff/tickets/{id}`: questions, billing issues, corrections, complaints, forms and CRA letters, without a paid service. Staff can record one for a caller, or from a message in the inbox
+- The date that a customer reads on a letter and the deadline that staff check are separate. A letter cannot be closed before that check
+- A reply and an internal note are separate actions. The customer's answer never contains a note
+- Nothing is signed, sent, stored or filed. All of it is simulated
+
+| Limit                                                             | Waits for          |
+| ----------------------------------------------------------------- | ------------------ |
+| No signing provider. The forms are samples, not the official ones | Developer 1, owner |
+| Staff cannot give a director signing authority                    | Decision 42        |
+| Quebec, GST/HST and several signers have no form                  | Owner              |
+| A changed phone or email can be confirmed only at `/dev/customer` | Decision 23        |
+| Opening a copy shows a sample. Nothing is downloaded              | Developer 1        |
+| An invitation works only in the tab that made it                  | The API            |
 
 ### Tasks and appointments
 
@@ -182,8 +234,9 @@ Limits of Steps 14 to 17:
 | `/portal` says that sign-in is not available                 | Sign-in, Developer 1 |
 | A guest link works only in the tab that made it              | The API              |
 | Opening hours, length of visit and templates are samples     | Owner                |
-| The portal never offers a download                           | Owner decision       |
-| Customers cannot book, move or cancel                        | Owner decision       |
+| The portal offers released copies only, as samples           | Decision 40, API     |
+| Customers confirm a visit, but cannot book, move or cancel   | Owner decision       |
+| Replies about a case are by phone or at the office           | Sign-in, Developer 1 |
 | Records reset on refresh                                     | The API              |
 
 ### Relationships
@@ -279,35 +332,37 @@ The approved customer landing page, in English and French, with no backend behin
 
 ## Module status
 
-| Module                | Status                                 |
-| --------------------- | -------------------------------------- |
-| Dashboard             | Built on fictional data                |
-| Dynamic intake        | Built for staff on fictional data      |
-| Service engagements   | Started (work lists and case page)     |
-| Document management   | Built for staff on fictional data      |
-| Case preparation      | Built for staff on fictional data      |
-| Invoices and payments | Built for staff on fictional data      |
-| CRA authorization     | Started (approval of a return, status) |
-| Customer registration | Built for staff on fictional data      |
-| Customer 360          | Built on fictional data                |
-| Family relationships  | Built on fictional data                |
-| Corporate management  | Membership and authority built         |
-| Appointments          | Built for staff on fictional data      |
-| Tasks and follow-ups  | Built on fictional data                |
-| Support tickets       | Started (view only)                    |
-| Communications        | Inbox built. Nothing is sent           |
-| Bookkeeping           | Not started (service type only)        |
-| Loyalty and referrals | Started (view only)                    |
-| Reports               | Built on fictional data                |
-| User administration   | Built on fictional data                |
-| Customer portal       | Home built. No sign-in                 |
-| Guest access          | Upload and status links built          |
+| Module                | Status                                |
+| --------------------- | ------------------------------------- |
+| Dashboard             | Built on fictional data               |
+| Dynamic intake        | Built for staff on fictional data     |
+| Service engagements   | Started (work lists and case page)    |
+| Document management   | Built for staff on fictional data     |
+| Case preparation      | Built for staff on fictional data     |
+| Invoices and payments | Built for staff on fictional data     |
+| CRA authorization     | Built on samples. No signing provider |
+| Customer registration | Built for staff on fictional data     |
+| Customer 360          | Built on fictional data               |
+| Family relationships  | Built on fictional data               |
+| Corporate management  | Membership and authority built        |
+| Appointments          | Built for staff on fictional data     |
+| Tasks and follow-ups  | Built on fictional data               |
+| Support tickets       | Built on fictional data               |
+| Communications        | Inbox built. Nothing is sent          |
+| Bookkeeping           | Not started (service type only)       |
+| Loyalty and referrals | Started (view only)                   |
+| Reports               | Built on fictional data               |
+| User administration   | Built on fictional data               |
+| Customer portal       | Built on fictional data. No sign-in   |
+| Guest access          | Upload and status links built         |
 
 ## Next step
 
-1. Run the full browser regression before the branch is merged.
-2. Settle the owner's decisions 31 to 46 before these modules are used with real work.
-3. Agree the open contract questions with Developer 1.
+1. Review Steps 25.1 to 25.4 and commit them.
+2. Decide what GST/HST and Quebec returns need before filing (decision 32). They stay on hold until then.
+3. Run the full browser regression once on the code to be merged. It changed after the last full run.
+4. Settle the owner's decisions 25 and 31 to 46 before these modules are used with real work.
+5. Step 26: agree the open contract questions with Developer 1, starting with sign-in, storage, signing and the [rules before filing](API-CONTRACT.md#required-before-filing-step-26). The gaps are listed in [COVERAGE.md](COVERAGE.md#largest-gaps-in-order).
 
 ## Confirmed decisions
 
@@ -334,53 +389,55 @@ Confirmed by the owner on 2026-12-16 and 2026-12-17:
 - "Accept inquiry" and "Start intake" are separate actions
 - Work continues on `feature/frontend-data-layer`
 - Reception's paper receipt stays blocked until the owner approves it
+- A T1 or T2 needs verified signature evidence, electronic or on paper, before it is ready to file. Receiving paper is not enough, and earlier approvals without it do not count
+- GST/HST and Quebec returns are not exempt. They wait until their filing requirement is reviewed
 - Targeted tests for each step, with a full regression after Step 12
 - `package.json` is not changed to `"type": "module"` for now
 
 ## Open decisions
 
-| #   | Decision                                                                  | Recommendation                                             | Who          |
-| --- | ------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------ |
-| 2   | Keep the prototype during the rebuild                                     | Keep as a reference, remove once replaced                  | Owner        |
-| 5   | Which languages follow English, and when                                  | French first                                               | Owner        |
-| 6   | Staff roles and their permissions                                         | Start from the four prototype roles                        | Owner, Dev 1 |
-| 7   | Module phases in [ARCHITECTURE.md](ARCHITECTURE.md#business-modules)      | Accept as listed                                           | Owner        |
-| 8   | Where the API runs, and the sign-in method                                | Developer 1 to propose                                     | Dev 1        |
-| 9   | Fees, intake questions and document lists, which are samples for now      | Owner review before customer use                           | Owner        |
-| 10  | Build with webpack or Turbopack. `dev` and `build` use different bundlers | Use one for both                                           | Dev 1        |
-| 11  | Wording of the French welcome page                                        | Review by a French speaker                                 | Owner        |
-| 13  | Public address of the welcome page, and whether `/` should open it        | Decide with sign-in                                        | Owner, Dev 1 |
-| 14  | Reuse terms for the source the welcome illustration was adapted from      | Confirm before public launch                               | Owner        |
-| 15  | Assumptions in the mock server, listed in API-CONTRACT.md                 | Review together before API work                            | Dev 1        |
-| 18  | How to record an adjustment to a T1 that was already filed                | A linked engagement of its own type                        | Owner, Dev 1 |
-| 19  | Who may start, reassign or mark work urgent                               | Proposed permissions in API-CONTRACT.md                    | Owner, Dev 1 |
-| 20  | Statuses for preparation, approval and filing                             | As built in Step 12. Filing itself stays open              | Owner, Dev 1 |
-| 21  | Whether the staff workspace replaces the prototype at `/`                 | After sign-in and acceptance testing                       | Owner, Dev 1 |
-| 22  | Who confirms a fiscal or reporting period                                 | Staff enter it, a tax lead or authorized preparer confirms | Owner, Dev 1 |
-| 23  | How a customer's phone, email and consent are verified and recorded       | Decide before any message is sent                          | Owner, Dev 1 |
-| 24  | What staff see about a linked family member or company                    | Name and link only, unless authorized                      | Owner, Dev 1 |
-| 25  | Whether reception may record paper documents as received                  | Stay blocked for now. Later "received, pending review"     | Owner        |
-| 26  | Who may act for a company, and who verifies it                            | Directors first, verified by a supervisor                  | Owner, Dev 1 |
-| 28  | Who may receive, match, verify and reopen documents                       | Admin, preparer and document reviewer                      | Owner, Dev 1 |
-| 29  | How long rejected, unmatched and paper copies are kept                    | Decide before real files are stored                        | Owner, Dev 1 |
-| 30  | Who may release a file that is on hold                                    | Nobody in the interface. The server rechecks it            | Dev 1        |
-| 31  | The checks for each service, and who may prepare and review               | Samples as built. Admins and preparers, never their own    | Owner        |
-| 32  | What counts as a customer's authorization, and for which services         | T1, T2 and GST/HST, for one revision, with its evidence    | Owner, Dev 1 |
-| 33  | Tax rates, invoice numbers, who is billed for a company, payment terms    | Set on the server, not typed by staff                      | Owner        |
-| 34  | Refunds, credit notes, cancelled invoices and corrections of payments     | New linked records. Never change an issued invoice         | Owner, Dev 1 |
-| 35  | Opening hours, holidays, length of a visit and who can be booked          | Samples: weekdays 09:00 to 17:00, 30 minutes, all staff    | Owner        |
-| 36  | Late cancellation, missed visits, and booking by customers                | Staff book for now                                         | Owner        |
-| 37  | When reminders go to customers, on which channel and with what consent    | Staff reminders only for now                               | Owner, Dev 1 |
-| 38  | Wording and approval of WhatsApp templates                                | Samples as built, approved with the provider               | Owner, Dev 1 |
-| 39  | Who makes guest links, how long they last, and a second check             | Admin, preparer and reception. At most 14 days             | Owner, Dev 1 |
-| 40  | What the portal shows, and who releases a file for download               | As built: issued invoices, no downloads                    | Owner, Dev 1 |
-| 41  | Who may give a task to someone else, and whether unread is for the team   | Everyone with tasks, and one state for the team            | Owner        |
-| 42  | Who verifies authority for a company, with which evidence and scopes      | Admins only, with a letter for the exact scope             | Owner, Dev 1 |
-| 43  | Who sees reports and exports, and what "Waiting" and "Collected" mean     | Admins only. Definitions as built                          | Owner, Dev 1 |
-| 44  | Who manages staff and roles, and what suspension does to open work        | Admins only. Work stays with its owner until reassigned    | Owner, Dev 1 |
-| 45  | What the office details and time zone should change elsewhere             | Reports only for now. Bookings stay in Toronto time        | Owner        |
-| 46  | How long the activity log is kept, and who may read it                    | Decide before real data. Admins only                       | Owner, Dev 1 |
-| 27  | Whether "Appointment" and "Referral" become contact channels              | Keep them separate: a visit type and a source              | Owner, Dev 1 |
+| #   | Decision                                                                           | Recommendation                                             | Who          |
+| --- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------ |
+| 2   | Keep the prototype during the rebuild                                              | Keep as a reference, remove once replaced                  | Owner        |
+| 5   | Which languages follow English, and when                                           | French first                                               | Owner        |
+| 6   | Staff roles and their permissions                                                  | Start from the four prototype roles                        | Owner, Dev 1 |
+| 7   | Module phases in [ARCHITECTURE.md](ARCHITECTURE.md#business-modules)               | Accept as listed                                           | Owner        |
+| 8   | Where the API runs, and the sign-in method                                         | Developer 1 to propose                                     | Dev 1        |
+| 9   | Fees, intake questions and document lists, which are samples for now               | Owner review before customer use                           | Owner        |
+| 10  | Build with webpack or Turbopack. `dev` and `build` use different bundlers          | Use one for both                                           | Dev 1        |
+| 11  | Wording of the French welcome page                                                 | Review by a French speaker                                 | Owner        |
+| 13  | Public address of the welcome page, and whether `/` should open it                 | Decide with sign-in                                        | Owner, Dev 1 |
+| 14  | Reuse terms for the source the welcome illustration was adapted from               | Confirm before public launch                               | Owner        |
+| 15  | Assumptions in the mock server, listed in API-CONTRACT.md                          | Review together before API work                            | Dev 1        |
+| 18  | How to record an adjustment to a T1 that was already filed                         | A linked engagement of its own type                        | Owner, Dev 1 |
+| 19  | Who may start, reassign or mark work urgent                                        | Proposed permissions in API-CONTRACT.md                    | Owner, Dev 1 |
+| 20  | Statuses for preparation, approval and filing                                      | As built in Step 12. Filing itself stays open              | Owner, Dev 1 |
+| 21  | Whether the staff workspace replaces the prototype at `/`                          | After sign-in and acceptance testing                       | Owner, Dev 1 |
+| 22  | Who confirms a fiscal or reporting period                                          | Staff enter it, a tax lead or authorized preparer confirms | Owner, Dev 1 |
+| 23  | How a customer's phone, email and consent are verified and recorded                | Decide before any message is sent                          | Owner, Dev 1 |
+| 24  | What staff see about a linked family member or company                             | Name and link only, unless authorized                      | Owner, Dev 1 |
+| 25  | Whether reception may record paper documents as received                           | Stay blocked for now. Later "received, pending review"     | Owner        |
+| 26  | Who may act for a company, and who verifies it                                     | Directors first, verified by a supervisor                  | Owner, Dev 1 |
+| 28  | Who may receive, match, verify and reopen documents                                | Admin, preparer and document reviewer                      | Owner, Dev 1 |
+| 29  | How long rejected, unmatched and paper copies are kept                             | Decide before real files are stored                        | Owner, Dev 1 |
+| 30  | Who may release a file that is on hold                                             | Nobody in the interface. The server rechecks it            | Dev 1        |
+| 31  | The checks for each service, and who may prepare and review                        | Samples as built. Admins and preparers, never their own    | Owner        |
+| 32  | What GST/HST and Quebec returns need before filing, and which evidence is complete | T1 and T2 are confirmed. The others stay on hold           | Owner, Dev 1 |
+| 33  | Tax rates, invoice numbers, who is billed for a company, payment terms             | Set on the server, not typed by staff                      | Owner        |
+| 34  | Refunds, credit notes, cancelled invoices and corrections of payments              | New linked records. Never change an issued invoice         | Owner, Dev 1 |
+| 35  | Opening hours, holidays, length of a visit and who can be booked                   | Samples: weekdays 09:00 to 17:00, 30 minutes, all staff    | Owner        |
+| 36  | Late cancellation, missed visits, and booking by customers                         | Staff book for now. Customers only confirm                 | Owner        |
+| 37  | When reminders go to customers, on which channel and with what consent             | Staff reminders only for now                               | Owner, Dev 1 |
+| 38  | Wording and approval of WhatsApp templates                                         | Samples as built, approved with the provider               | Owner, Dev 1 |
+| 39  | Who makes guest links, how long they last, and a second check                      | Admin, preparer and reception. At most 14 days             | Owner, Dev 1 |
+| 40  | What the portal shows, and who releases a file for download                        | As built: issued invoices, and copies that staff released  | Owner, Dev 1 |
+| 41  | Who may give a task to someone else, and whether unread is for the team            | Everyone with tasks, and one state for the team            | Owner        |
+| 42  | Who verifies authority for a company, with which evidence and scopes               | Admins only, with a letter for the exact scope             | Owner, Dev 1 |
+| 43  | Who sees reports and exports, and what "Waiting" and "Collected" mean              | Admins only. Definitions as built                          | Owner, Dev 1 |
+| 44  | Who manages staff and roles, and what suspension does to open work                 | Admins only. Work stays with its owner until reassigned    | Owner, Dev 1 |
+| 45  | What the office details and time zone should change elsewhere                      | Reports only for now. Bookings stay in Toronto time        | Owner        |
+| 46  | How long the activity log is kept, and who may read it                             | Decide before real data. Admins only                       | Owner, Dev 1 |
+| 27  | Whether "Appointment" and "Referral" become contact channels                       | Keep them separate: a visit type and a source              | Owner, Dev 1 |
 
 The project blueprint is confidential and is kept in `docs/reference/`, which Git ignores. Sample intake questions still need an owner review against it.
 
@@ -405,3 +462,7 @@ The project blueprint is confidential and is kept in `docs/reference/`, which Gi
 | 2026-12-17 | Steps 14 to 17: inbox, portal, guest links, tasks and appointments      |
 | 2026-12-17 | Steps 18 to 20: relationships, practice reports and administration      |
 | 2026-12-17 | Steps 21 to 25: integration, navigation, layout and accessibility       |
+| 2026-12-17 | Step 25.1: customer portal and My actions                               |
+| 2026-12-17 | Steps 25.2 to 25.4: signatures, released copies, questions, coverage    |
+| 2026-12-17 | Frontend review: SIG-01 to SIG-18, full regression and two fixes        |
+| 2026-12-17 | Only a verified signature makes a return ready to file                  |

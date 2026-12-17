@@ -290,6 +290,7 @@ function Readiness({ preparation }) {
     approval,
     authorization,
     needsAuthorization,
+    filingGap,
     state,
   } = preparation;
   if (state === "completed")
@@ -319,9 +320,9 @@ function Readiness({ preparation }) {
       recorded,
       recorded
         ? `${authorizationMethodLabels[authorization.method]} · ${formatDate(authorization.signedOn, { dateStyle: "medium" })}`
-        : authorization
-          ? "Requested. Not received"
-          : "Not received",
+        : filingGap
+          ? "Requirement pending review"
+          : "No verified signature",
     ],
     needsAuthorization && [
       "Filed with the CRA",

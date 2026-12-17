@@ -26,6 +26,8 @@ export const createCustomer = (number, displayName, values) => ({
   firstChannel: values?.preferredChannel ?? "email",
   contactRestricted: false,
   contactVerified: false,
+  // Counts each change of email or phone. Changing back is a change too.
+  contactRevision: 1,
   consents: { whatsapp: "unknown", sms: "unknown", email: "unknown" },
   craAccess: "unchecked",
   customerSince: null,
@@ -447,6 +449,9 @@ export function buildTables({
     offices: [],
     relationships: [],
     tickets: [],
+    ticketEntries: [],
+    signatures: [],
+    releases: [],
     preparations: [],
     sinChangePrompts: [],
     sample,

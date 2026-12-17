@@ -1,76 +1,248 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   ArrowLeft,
-  ArrowRight,
-  CalendarDays,
-  CircleCheck,
-  Download,
+  BriefcaseBusiness,
+  CheckCheck,
+  Ellipsis,
   Files,
+  House,
+  ListChecks,
   LockKeyhole,
-  ReceiptText,
+  MessageCircleQuestionMark,
+  X,
 } from "lucide-react";
 import { ButtonLink } from "@/components/shared/button-link";
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { CardSkeleton } from "@/components/shared/loading";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { settleDraft } from "@/features/intake/draft-store";
 import { useRequest } from "@/hooks/use-request";
-import { formatDate, getToday } from "@/lib/dates";
-import { appointmentKindLabels, invoiceStatusLabels } from "@/lib/labels";
-import { formatMoney } from "@/lib/money";
 import { access, documentRequirements, intake } from "@/services/customer";
 import { CustomerIntake } from "./customer-intake";
 import { CustomerFrame } from "./frame";
+import { PortalSignature } from "./portal-signature";
+import { usePortal } from "./portal-context";
+import { PortalDialog } from "./portal-dialogs";
 import {
-  ActionCard,
-  describeReason,
-  describeService,
-  SendButton,
-  ServiceProgress,
-} from "./parts";
+  Actions,
+  DocumentList,
+  Help,
+  Home,
+  More,
+  MyService,
+  NextAppointment,
+  Services,
+} from "./portal-sections";
+import { Question, Questions } from "./questions";
 import styles from "./customer-access.module.css";
 
 const services = { intake, documentRequirements };
 
-// The home of a registered customer. The server decides whose it is: nothing
-// on this page says which customer to load.
-export function PortalPage() {
-  const { data, error, reload } = useRequest((signal) =>
-    access.getHome({}, { signal }),
+const nav = [
+  ["home", "Home", House],
+  ["actions", "My actions", ListChecks],
+  ["documents", "Documents", Files],
+  ["services", "Services", BriefcaseBusiness],
+  ["more", "More", Ellipsis],
+];
+const titles = {
+  actions: ["My actions", "What needs your attention, and what you finished."],
+  documents: ["Documents", "What you sent, and what we still need."],
+  services: ["My services", "Follow the progress of your work."],
+  more: ["More", "Questions, appointments, invoices and support."],
+  questions: ["Questions", "Ask us, or send a letter from the CRA."],
+};
+const sections = {
+  home: Home,
+  actions: Actions,
+  documents: DocumentList,
+  services: Services,
+  more: More,
+  questions: Questions,
+};
+// Sections without their own place in the menu. With a `caseId` they show one
+// record on its own page, and the link goes back to the list.
+const parents = {
+  intake: ["actions", "Back to my actions"],
+  sign: ["actions", "Back to my actions"],
+  questions: ["more", "Back to questions"],
+};
+
+const getFirstName = ({ type, displayName }) =>
+  type === "corporation" ? displayName : displayName.split(" ")[0];
+const getInitials = (name) =>
+  name
+    .split(" ")
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("");
+
+/*
+ * One section of the portal of a registered customer. The server decides whose
+ * it is: nothing here says which customer to load. Every section reads the
+ * same answer, so counts, cards and lists always agree.
+ */
+export function PortalPage({ section, caseId }) {
+  const { hrefOf, last, remember, notice, notify } = usePortal();
+  // { kind, action } or { kind, appointment } of the open dialog.
+  const [dialog, setDialog] = useState(null);
+  const { data, error, reload } = useRequest(
+    async (signal) => {
+      // Answers that are still being saved decide what comes next.
+      await Promise.all(
+        (last?.services ?? []).map(({ id }) => settleDraft(id)),
+      );
+      const home = await access.getHome({}, { signal });
+      // A page that was left must not change the one that is open.
+      if (!signal.aborted) remember(home);
+      return home;
+    },
+    `${section} ${caseId ?? ""}`,
   );
-  // The service whose intake is open.
-  const [answering, setAnswering] = useState(null);
-  const label = data && !error ? "Customer portal" : null;
-  if (answering)
+  if (["unauthenticated", "forbidden"].includes(error?.code))
     return (
-      <CustomerFrame label={label}>
-        <Button
-          variant="ghost"
-          className="mb-3 -ml-2"
-          onClick={() => {
-            setAnswering(null);
-            reload();
-          }}
-        >
-          <ArrowLeft data-icon="inline-start" />
-          Back to your services
-        </Button>
-        <CustomerIntake engagementId={answering} services={services} />
+      <CustomerFrame>
+        <SignedOut />
       </CustomerFrame>
     );
+  const home = data ?? last;
+  if (error || !home)
+    return (
+      <CustomerFrame>
+        {error ? (
+          <ErrorNotice error={error} onRetry={reload} />
+        ) : (
+          <CardSkeleton label="Loading your services" />
+        )}
+      </CustomerFrame>
+    );
+
+  const { customer } = home;
+  const open = home.actions.filter(({ done }) => !done).length;
+  const current = parents[section]?.[0] ?? section;
+  const listOf = section === "questions" ? "questions" : current;
+  const menu = (
+    <nav aria-label="Customer portal" className={styles.nav}>
+      {nav.map(([id, label, Icon]) => (
+        <Link
+          key={id}
+          href={hrefOf(id)}
+          aria-current={current === id ? "page" : undefined}
+          onClick={() => notify(null)}
+        >
+          <Icon aria-hidden="true" />
+          {label}
+          {id === "actions" && open > 0 && (
+            <em>
+              {open}
+              <span className="sr-only"> to do</span>
+            </em>
+          )}
+        </Link>
+      ))}
+    </nav>
+  );
+  const account = (
+    <button
+      type="button"
+      className={styles.account}
+      aria-label={`My profile, ${customer.displayName}`}
+      onClick={() => setDialog({ kind: "profile" })}
+    >
+      <b aria-hidden="true">{getInitials(customer.displayName)}</b>
+      <span>{getFirstName(customer)}</span>
+    </button>
+  );
+  const shared = { home, hrefOf, onOpen: setDialog };
+  const Section = sections[section];
+  const [title, detail] = titles[section] ?? [
+    `Hello, ${getFirstName(customer)}`,
+    open
+      ? `You have ${open} ${open === 1 ? "action" : "actions"} to complete.`
+      : "You have nothing to do right now.",
+  ];
   return (
-    <CustomerFrame label={label}>
-      {["unauthenticated", "forbidden"].includes(error?.code) ? (
-        <SignedOut />
-      ) : error ? (
-        <ErrorNotice error={error} onRetry={reload} />
-      ) : !data ? (
-        <CardSkeleton label="Loading your services" />
+    <CustomerFrame nav={menu} account={account}>
+      {caseId ? (
+        <>
+          <ButtonLink
+            variant="ghost"
+            className="mb-3 -ml-2"
+            href={hrefOf(listOf)}
+          >
+            <ArrowLeft data-icon="inline-start" />
+            {parents[section][1]}
+          </ButtonLink>
+          {section === "sign" ? (
+            <PortalSignature key={caseId} id={caseId} onChange={reload} />
+          ) : section === "questions" ? (
+            <Question key={caseId} id={caseId} />
+          ) : (
+            <CustomerIntake
+              key={caseId}
+              engagementId={caseId}
+              services={services}
+            />
+          )}
+        </>
       ) : (
-        <Home home={data} onIntake={setAnswering} onSent={reload} />
+        <>
+          <div className={styles.title}>
+            <div>
+              <h1>{title}</h1>
+              <p>{detail}</p>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => setDialog({ kind: "help" })}
+            >
+              <MessageCircleQuestionMark data-icon="inline-start" />
+              Ask WadoTax
+            </Button>
+          </div>
+          <div role="status">
+            {notice && (
+              <p className={styles.notice}>
+                <CheckCheck aria-hidden="true" />
+                <span>{notice}</span>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Dismiss"
+                  onClick={() => notify(null)}
+                >
+                  <X />
+                </Button>
+              </p>
+            )}
+          </div>
+          <div className={styles.columns}>
+            <div className={styles.stack}>
+              <Section {...shared} />
+            </div>
+            <div className={styles.stack}>
+              {section !== "services" && <MyService {...shared} />}
+              {["home", "services"].includes(section) && (
+                <NextAppointment {...shared} />
+              )}
+              <Help onOpen={setDialog} />
+            </div>
+          </div>
+        </>
       )}
+      <PortalDialog
+        dialog={dialog}
+        home={home}
+        onClose={() => setDialog(null)}
+        onDone={(message) => {
+          setDialog(null);
+          notify(message);
+          reload();
+        }}
+      />
     </CustomerFrame>
   );
 }
@@ -90,236 +262,3 @@ function SignedOut() {
     </section>
   );
 }
-
-const send =
-  (engagementId, { key }) =>
-  (values, options) =>
-    access.uploadToCase(
-      { engagementId, requirementKey: key, ...values },
-      options,
-    );
-
-function Home({ home, onIntake, onSent }) {
-  const { customer, services: items, appointments, invoices } = home;
-  const outstanding = items.flatMap((item) =>
-    item.documents
-      .filter(({ status }) => status === "missing")
-      .map((document) => ({ item, document })),
-  );
-  const received = items.flatMap((item) =>
-    item.documents
-      .filter(({ status }) => status === "received")
-      .map((document) => ({ item, document })),
-  );
-  const name =
-    customer.type === "corporation"
-      ? customer.displayName
-      : customer.displayName.split(" ")[0];
-  return (
-    <>
-      <h1>Welcome, {name}</h1>
-      <p className={styles.intro}>
-        {customer.reference} · Here is what you can do next.
-      </p>
-      <NextAction home={home} onIntake={onIntake} onSent={onSent} />
-      {items.map((item) => (
-        <ServiceProgress key={item.id} item={item}>
-          {item.intakeOpen && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="mt-4"
-              onClick={() => onIntake(item.id)}
-            >
-              {item.intakeStarted ? "Continue your answers" : "Start intake"}
-              <ArrowRight data-icon="inline-end" />
-            </Button>
-          )}
-        </ServiceProgress>
-      ))}
-      {!items.length && (
-        <section className={styles.card}>
-          <h2>No open services</h2>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Call us when you need something.
-          </p>
-        </section>
-      )}
-      <div className={styles.grid}>
-        <Panel icon={Files} title="Documents we need">
-          {outstanding.length ? (
-            <ul>
-              {outstanding.map(({ item, document }) => (
-                <li key={`${item.id} ${document.key}`}>
-                  <span>
-                    {document.label}
-                    <small>
-                      {describeReason(document) || describeService(item)}
-                    </small>
-                  </span>
-                  <SendButton
-                    size="sm"
-                    variant="outline"
-                    item={document}
-                    send={send(item.id, document)}
-                    onSent={onSent}
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>Nothing is missing.</p>
-          )}
-          {received.length > 0 && (
-            <p className="mt-3 flex items-center gap-2 border-t pt-3">
-              <CircleCheck
-                aria-hidden="true"
-                className="size-4 shrink-0 text-success"
-              />
-              {received.length}{" "}
-              {received.length === 1 ? "document" : "documents"} received
-            </p>
-          )}
-        </Panel>
-        <Panel icon={CalendarDays} title="Your appointments">
-          {appointments.length ? (
-            <ul>
-              {appointments.map((item) => (
-                <li key={item.id}>
-                  <span>
-                    {formatDate(item.date, {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                    , {item.time}
-                    <small>
-                      {appointmentKindLabels[item.kind]} · Toronto time
-                    </small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>Nothing is booked. Call us to arrange a visit or a call.</p>
-          )}
-        </Panel>
-        <Panel icon={ReceiptText} title="Invoices">
-          {invoices.length ? (
-            <ul>
-              {invoices.map((item) => (
-                <li key={item.id}>
-                  <span>
-                    {item.reference}
-                    <small>
-                      {item.balanceCents
-                        ? `${formatMoney(item.balanceCents)} due ${formatDate(item.dueOn)}`
-                        : `${formatMoney(item.totalCents)} paid`}
-                    </small>
-                  </span>
-                  <Badge
-                    variant={
-                      { paid: "success", overdue: "destructive" }[
-                        item.status
-                      ] ?? "info"
-                    }
-                  >
-                    {invoiceStatusLabels[item.status]}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>You have no invoices.</p>
-          )}
-        </Panel>
-        <Panel icon={Download} title="Files for you">
-          <p>Nothing is ready to download yet.</p>
-          {home.completed.length > 0 && (
-            <ul className="mt-2 border-t pt-1">
-              {home.completed.map((item) => (
-                <li key={item.id}>
-                  <span>
-                    {describeService(item)}
-                    <small>
-                      Completed{" "}
-                      {formatDate(getToday(new Date(item.completedAt)), {
-                        dateStyle: "medium",
-                      })}
-                    </small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      </div>
-    </>
-  );
-}
-
-function NextAction({ home, onIntake, onSent }) {
-  const { kind, serviceId, document, started } = home.nextAction;
-  const item = home.services.find(({ id }) => id === serviceId);
-  if (kind === "intake")
-    return (
-      <ActionCard
-        label="Your next action"
-        title={started ? "Finish your answers" : "Answer a few questions"}
-        detail={`${describeService(item)}. You can stop and continue later.`}
-      >
-        <Button onClick={() => onIntake(serviceId)}>
-          {started ? "Continue" : "Start"}
-          <ArrowRight data-icon="inline-end" />
-        </Button>
-      </ActionCard>
-    );
-  if (kind === "upload")
-    return (
-      <ActionCard
-        label="Your next action"
-        title={document.label}
-        detail={
-          describeReason(document) ||
-          "Send a copy, or bring it to our Toronto office."
-        }
-      >
-        <SendButton
-          item={document}
-          send={send(serviceId, document)}
-          onSent={onSent}
-        />
-      </ActionCard>
-    );
-  if (kind === "needs_approval" || kind === "needs_reply")
-    return (
-      <ActionCard
-        done
-        label="Your next action"
-        title={
-          kind === "needs_approval"
-            ? "Your work is ready for your approval"
-            : "We are waiting for your reply"
-        }
-        detail={`${describeService(item)}. Call us, or visit the office.`}
-      />
-    );
-  return (
-    <ActionCard
-      done
-      label="Up to date"
-      title="You have nothing to do right now"
-      detail="We will contact you when we need something."
-    />
-  );
-}
-
-const Panel = ({ icon: Icon, title, children }) => (
-  <section aria-label={title} className={styles.panel}>
-    <h2>
-      <Icon aria-hidden="true" />
-      {title}
-    </h2>
-    {children}
-  </section>
-);

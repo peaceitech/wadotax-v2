@@ -93,6 +93,8 @@ src/
       engagements/[engagementId]/page.js      One engagement, called a case
       engagements/[engagementId]/intake/page.js   Its intake
       engagements/[engagementId]/preparation/page.js   Its checks and review
+      engagements/[engagementId]/signature/page.js     Its signature request
+      tickets/[ticketId]/page.js   One question or CRA letter
       preparation/page.js   Cases to prepare and review
       invoices/page.js    Invoices, with new, [invoiceId] and edit below it
       payments/page.js    Every recorded payment
@@ -105,7 +107,10 @@ src/
       admin/activity/page.js   Practice changes in this session
       settings/page.js    Own profile and display settings
     portal/page.js        Home of a registered customer
+    portal/[section]/page.js   Actions, documents, services, more, intake,
+                          sign and questions
     guest/page.js         What a guest link opens
+    sign/page.js          What a signing invitation opens
     welcome/page.js       Customer landing page, for all access modes
     dev/components/       Component showcase, development only
     dev/intake/           Intake as customers see it, development only
@@ -129,6 +134,8 @@ src/
     documents/            Document workspace, review, forms, and the checklist
                           shared by the two pages above
     preparation/          Queue, check cards, review and authorization
+    signatures/           Request, evidence and the sample form
+    tickets/              One request, and the form to record it
     billing/              Invoices, payments, the editor and the paper invoice
     inbox/                Conversations, message form and drafts
     tasks/                Task list and form, and choosing a case
@@ -256,11 +263,23 @@ To connect the API: write `src/services/api-provider.js`, which turns each opera
 - `mocks/practice-operations.js` uses the staff records, office settings and practice events in the shared in-memory store. Role preview still selects a fixed permission set. Suspension leaves earlier assignments in place.
 - The practice log is separate from customer conversations and document activity. No event is editable. Only the proposed server can enforce retention, session revocation and authorization.
 
+### Signatures, released copies and questions
+
+- `lib/workflow/signatures.js`, `delivery.js` and `tickets.js` hold the rules. The mock server calculates each state on reading, so an old record never looks current.
+- `mocks/signature-operations.js` authorizes a return only through `recordSignature` of the preparation. There is no second authorization record.
+- `mocks/delivery-operations.js` lists what may be released. A screen never chooses from all documents.
+- A ticket's notes and events are removed in the mock server, before the customer's answer is built.
+- `SignDocument` is the one signing screen, for the portal and the invitation. `SecretLink` shows a one-time address for both kinds of links.
+- Their tasks are normal `followUps`, found by `signatureId` or `ticketId`.
+
 ### Portal and guest pages
 
+- `PortalPage` shows every section from one answer, `access.getHome`. `PortalProvider` keeps the last answer while the customer changes section. Short steps are in `portal-dialogs.jsx`.
+- `lib/workflow/customer-actions.js` is the only rule for what a customer has to do. The portal and Customer 360 use it. Do not count or sort actions in a component.
+- `CustomerThemeButton` sets the theme of these pages. It does not read or change the staff choice.
 - These pages import `services/customer.js` only, never the staff services. No operation there takes a customer ID.
 - `mocks/customer-access-operations.js` builds the answers for customers field by field. Never pass on a staff record.
-- `/portal` and `/guest` have no sample session. Only `/dev/customer` can open one, with `previewPortal`.
+- `/portal` and `/guest` have no sample session. Only `/dev/customer` can open one, with `previewPortal`. Its "Sample situations" use `previewScenario`, which only the mock provider has.
 - `CustomerIntake` shows the shared intake to customers, in the portal and at `/dev/intake`.
 
 ## Next.js conventions

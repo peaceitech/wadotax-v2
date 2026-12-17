@@ -1,14 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Clock3, MessageCircle } from "lucide-react";
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { CardSkeleton } from "@/components/shared/loading";
-import { buttonVariants } from "@/components/ui/button";
-import { contact, whatsAppHref } from "@/features/welcome/links";
-import { useRequest } from "@/hooks/use-request";
 import { access } from "@/services/customer";
 import { CustomerFrame } from "./frame";
+import { LinkClosed } from "./link-closed";
 import {
   ActionCard,
   describeReason,
@@ -16,16 +12,8 @@ import {
   SendButton,
   ServiceProgress,
 } from "./parts";
+import { useSecretLink } from "./use-secret-link";
 import styles from "./customer-access.module.css";
-
-// Reads the secret from the address and takes it out, so that it does not
-// stay in the history, a bookmark or a screenshot.
-function takeSecret() {
-  const { hash, pathname, search } = window.location;
-  if (hash.length < 2) return null;
-  window.history.replaceState(null, "", pathname + search);
-  return decodeURIComponent(hash.slice(1));
-}
 
 const labels = { upload: "Upload only", status: "Status only" };
 
@@ -34,33 +22,15 @@ const labels = { upload: "Upload only", status: "Status only" };
  * service. The link alone decides which. No account is needed.
  */
 export function GuestPage({ token }) {
-  const secret = useRef(token);
-  const opened = useRef(false);
-  const [round, setRound] = useState(0);
-  const { data, error, reload } = useRequest(async (signal) => {
-    secret.current ??= takeSecret();
-    if (opened.current || !secret.current)
-      return access.getLink({}, { signal });
-    const link = await access.openLink({ token: secret.current }, { signal });
-    opened.current = true;
-    return link;
-  }, String(round));
-  // Another link pasted into this tab changes only the part after the #.
-  useEffect(() => {
-    const openNext = () => {
-      if (window.location.hash.length < 2) return;
-      secret.current = null;
-      opened.current = false;
-      setRound((current) => current + 1);
-    };
-    window.addEventListener("hashchange", openNext);
-    return () => window.removeEventListener("hashchange", openNext);
-  }, []);
-
+  const { data, error, reload } = useSecretLink({
+    token,
+    open: access.openLink,
+    read: access.getLink,
+  });
   return (
     <CustomerFrame label={data && !error ? labels[data.scope] : null}>
       {error?.code === "guest_link_expired" ? (
-        <Expired />
+        <LinkClosed />
       ) : error ? (
         <ErrorNotice error={error} onRetry={reload} />
       ) : !data ? (
@@ -82,7 +52,9 @@ export function GuestPage({ token }) {
 
 function Upload({ link, onSent }) {
   const { item } = link;
-  const missing = item.status === "missing";
+  const missing = item.status === "missing" && !link.used;
+  // The file was refused after a check. An old link never opens again.
+  const spent = item.status === "missing" && link.used;
   return (
     <>
       <h1>Send a document</h1>
@@ -109,48 +81,30 @@ function Upload({ link, onSent }) {
         ) : (
           <ActionCard
             done
-            label={item.status === "received" ? "Received" : "Nothing to do"}
+            label={
+              spent
+                ? "Link used"
+                : item.status === "received"
+                  ? "Received"
+                  : "Nothing to do"
+            }
             title={
               item.status === "received"
                 ? "Thank you. We have your document."
-                : "This document is no longer needed."
+                : spent
+                  ? "This link was already used."
+                  : "This document is no longer needed."
             }
             detail={
               item.status === "received"
                 ? "Our team will check it. You can close this page."
-                : "You can close this page."
+                : spent
+                  ? `${describeReason(item) || "We need this document again."} Ask us for a new link.`
+                  : "You can close this page."
             }
           />
         )}
       </div>
     </>
-  );
-}
-
-// The same words for an expired, revoked or wrong link.
-function Expired() {
-  return (
-    <section className={styles.closed}>
-      <Clock3 aria-hidden="true" />
-      <h1>This link no longer works</h1>
-      <p>
-        Links stop after a while to protect your information. Ask us for a new
-        one. You do not need an account.
-      </p>
-      <div>
-        <a href={contact.phoneHref} className={buttonVariants()}>
-          Call {contact.phone}
-        </a>
-        <a
-          href={whatsAppHref("Hello, I need a new link from WadoTax.")}
-          target="_blank"
-          rel="noreferrer"
-          className={buttonVariants({ variant: "outline" })}
-        >
-          <MessageCircle data-icon="inline-start" />
-          WhatsApp
-        </a>
-      </div>
-    </section>
   );
 }

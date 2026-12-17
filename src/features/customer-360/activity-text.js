@@ -7,11 +7,13 @@ import {
   CalendarX,
   ClipboardCheck,
   ClipboardList,
+  Download,
   FolderUp,
   Link2,
   Link2Off,
   Mail,
   MessageCircle,
+  MessageCircleQuestion,
   MessageSquareText,
   Paperclip,
   PenLine,
@@ -25,6 +27,7 @@ import {
 } from "lucide-react";
 import {
   accessModeLabels,
+  callbackTopicLabels,
   contactChannelLabels,
   getWorkLabel,
 } from "@/lib/labels";
@@ -108,6 +111,45 @@ const kinds = {
   appointment_cancelled: [
     CalendarX,
     ({ subject }) => `Appointment cancelled: ${subject}`,
+  ],
+  appointment_confirmed: [
+    CalendarCheck,
+    ({ subject }) => `Appointment confirmed: ${subject}`,
+  ],
+  callback_requested: [
+    Phone,
+    ({ subject }) =>
+      `Customer asked for a call: ${callbackTopicLabels[subject]}`,
+  ],
+  signature_requested: [
+    PenLine,
+    ({ subject }) => `${subject} signature requested`,
+  ],
+  signature_signed: [PenLine, ({ subject }) => `${subject} signed`],
+  signature_declined: [PenLine, ({ subject }) => `${subject} declined`],
+  signature_help: [
+    PenLine,
+    ({ subject }) => `Customer asked for help with ${subject}`,
+  ],
+  signature_voided: [
+    PenLine,
+    ({ subject }) => `${subject} signature request voided`,
+  ],
+  copy_released: [Download, ({ subject }) => `Release approved: ${subject}`],
+  copy_delivered: [Download, ({ subject }) => `Delivered: ${subject}`],
+  copy_opened: [Download, ({ subject }) => `Opened by customer: ${subject}`],
+  copy_withdrawn: [Download, ({ subject }) => `Withdrawn: ${subject}`],
+  ticket_opened: [
+    MessageCircleQuestion,
+    ({ subject }) => `Request ${subject} recorded`,
+  ],
+  ticket_replied: [
+    MessageCircleQuestion,
+    ({ subject }) => `Reply recorded for ${subject}`,
+  ],
+  ticket_closed: [
+    MessageCircleQuestion,
+    ({ subject }) => `Request ${subject} closed`,
   ],
   guest_link_created: [
     Link2,

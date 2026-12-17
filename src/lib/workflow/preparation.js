@@ -21,19 +21,25 @@ export const isReadyForReview = (checks) =>
   checks.length > 0 &&
   checks.every((item) => isConfirmed(item) && !item.blockers.length);
 
+// `signature` is the verified one that authorizes the revision, or null. A
+// record without it does not count, however and whenever it was made.
+export const isAuthorized = (record, signature) =>
+  Boolean(signature && record?.authorization?.recordedAt) &&
+  record.authorization.revision === record.revision &&
+  record.authorization.signatureId === signature.id;
+
 /*
  * The state shown to staff. `record` holds the recorded step, and `stage`
  * the engagement's own. Approval and authorization count only for the
  * revision they were given for.
  */
-export function getPreparationState({ record, engagement }) {
+export function getPreparationState({ record, engagement, signature }) {
   if (engagement.closedAt) return "completed";
   if (!record || !["in_progress", "awaiting_reply"].includes(engagement.stage))
     return "not_started";
   if (record.state !== "approved") return record.state;
   if (!filesWithCra(engagement.service)) return "approved";
-  return record.authorization?.revision === record.revision &&
-    record.authorization.recordedAt
+  return isAuthorized(record, signature)
     ? "ready_to_file"
     : "awaiting_authorization";
 }

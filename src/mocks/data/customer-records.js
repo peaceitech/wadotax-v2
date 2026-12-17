@@ -132,6 +132,7 @@ export const memberships = [
   ["org_027", 1021, "director", true],
   ["org_027", 1041, "bookkeeper", false],
   ["org_027", 1042, "bookkeeper", false],
+  ["org_031", 1024, "director", true],
 ].map(([organizationId, customer, role, verified], index) => ({
   id: `mem_${index + 1}`,
   organizationId,
@@ -159,7 +160,7 @@ export const relationships = [
 }));
 
 // Questions and requests that are not a paid service.
-export const tickets = [
+const ticketRows = [
   [
     502,
     1042,
@@ -167,18 +168,46 @@ export const tickets = [
     "Copy of last year’s notice of assessment",
     "open",
     2,
+    "whatsapp",
   ],
-  [498, 1041, "correction", "Change of address", "closed", null],
-  [501, 1039, "billing", "Receipt for the last payment", "open", 1],
-].map(([number, customer, kind, subject, status, days]) => ({
-  id: `tic_${number}`,
-  reference: `T-${number}`,
-  customerId: `cus_${customer}`,
-  kind,
-  subject,
-  status,
-  assignedTo: "usr_aman",
-  dueOn: days === null ? null : addDays(today, days),
+  [498, 1041, "correction", "Change of address", "closed", null, "phone"],
+  [501, 1039, "billing", "Receipt for the last payment", "open", 1, "website"],
+];
+export const tickets = ticketRows.map(
+  ([number, customer, kind, subject, status, days, channel]) => ({
+    id: `tic_${number}`,
+    reference: `T-${number}`,
+    customerId: `cus_${customer}`,
+    kind,
+    subject,
+    status,
+    channel,
+    engagementId: null,
+    activityId: null,
+    priority: "normal",
+    assignedTo: "usr_aman",
+    dueOn: days === null ? null : addDays(today, days),
+    escalatedAt: null,
+    disposition: status === "closed" ? "answered" : null,
+    notice: null,
+    createdAt: at(-3),
+    version: 1,
+  }),
+);
+// What the customer asked, in one entry each.
+export const ticketEntries = [
+  [502, "Can you give me a copy of last year’s notice of assessment?"],
+  [498, "I moved. Please change my mailing address."],
+  [501, "Can we have a receipt for our last payment?"],
+].map(([number, body], index) => ({
+  id: `ent_${index + 1}`,
+  ticketId: `tic_${number}`,
+  kind: "message",
+  body,
+  event: null,
+  detail: null,
+  at: at(-3),
+  actorId: null,
 }));
 
 // Returning customers who are asked whether their SIN changed. Only this flag

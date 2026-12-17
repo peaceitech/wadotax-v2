@@ -433,7 +433,11 @@ test("a revoked guest link cannot retrieve a cached upload receipt", async () =>
   const retry = { idempotencyKey: "guest-retry" };
   await customer.access.openLink({ token: issued.token });
   await customer.access.uploadToLink({}, retry);
-  await guestLinks.revoke(ids(issued));
+  // Using the link changed it, so staff revoke the current version.
+  const { items } = await guestLinks.list({ engagementId: "eng_3202" });
+  const used = items.find(({ id }) => id === issued.id);
+  assert.equal(used.state, "used");
+  await guestLinks.revoke(ids(used));
   await assert.rejects(customer.access.uploadToLink({}, retry), {
     code: "guest_link_expired",
   });

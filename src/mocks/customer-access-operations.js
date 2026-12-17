@@ -1,14 +1,30 @@
 import { getLocalTime, getToday } from "../lib/dates.js";
+import { callbackTopicLabels } from "../lib/labels.js";
 import {
+  askSignatureSchema,
+  confirmOwnAppointmentSchema,
   createGuestLinkSchema,
   customerUploadSchema,
+  declineSignatureSchema,
   guestUploadSchema,
+  requestCallbackSchema,
   revokeGuestLinkSchema,
 } from "../lib/schemas.js";
 import {
   getCustomerProgress,
   getGuestLinkState,
 } from "../lib/workflow/customer-access.js";
+import { toWorkday } from "../lib/workflow/appointments.js";
+import {
+  getContactBlock,
+  maskEmail,
+  maskPhone,
+} from "../lib/workflow/contact.js";
+import {
+  getCustomerActions,
+  getCustomerDocumentStatus,
+} from "../lib/workflow/customer-actions.js";
+import { getFilingStatus } from "../lib/workflow/preparation.js";
 import { ServiceError } from "../services/errors.js";
 
 const DAY = 86_400_000;
@@ -20,7 +36,8 @@ const COMPLETED_SHOWN = 3;
  * passing on a staff record.
  *
  * `grant` is the open session: { kind: "guest", linkId } or
- * { kind: "portal", customerId }. Every call checks it again, so a link that
+ * { kind: "portal", customerId }, or { kind: "signer", signatureId } for an
+ * invitation to read and sign one document. Every call checks it again, so a link that
  * was revoked a moment ago stops working. A real server binds it to a signed
  * session. Nothing here may be chosen by the browser.
  */
@@ -38,18 +55,20 @@ export function createCustomerAccess({
   organizationOf,
   listIssuedInvoices,
   runAsCustomer,
+  tasks,
+  confirmAppointment,
+  createToken,
+  signer,
+  latestSignature,
+  copies,
+  tickets,
+  asCustomer,
   handlers,
 }) {
   let grant = null;
 
   /* Guest links, for staff */
 
-  // The secret part of a link is shown once, when it is made. A real server
-  // keeps only a hash of it.
-  const createToken = () =>
-    Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join("");
   const itemOf = ({ engagementId, requirementKey }) =>
     requirementKey
       ? requirementsOf(store.find("engagements", engagementId)).find(
@@ -96,6 +115,7 @@ export function createCustomerAccess({
         createdBy: getUserId(),
         createdAt: new Date().toISOString(),
         expiresAt: new Date(Date.now() + days * DAY).toISOString(),
+        usedAt: null,
         revokedAt: null,
         version: 1,
       });
@@ -124,11 +144,12 @@ export function createCustomerAccess({
 
   /* Guests */
 
-  // The same answer for an unknown, expired or revoked link.
+  // The same answer for an unknown, expired or revoked link. A used one still
+  // says that it was used, and takes nothing more.
   function openGuestLink(scope) {
     if (grant?.kind !== "guest") throw new ServiceError("guest_link_expired");
     const link = store.all("guestLinks").find(({ id }) => id === grant.linkId);
-    if (!link || getGuestLinkState(link) !== "active")
+    if (!link || !["active", "used"].includes(getGuestLinkState(link)))
       throw new ServiceError("guest_link_expired");
     if (scope && link.scope !== scope) throw new ServiceError("forbidden");
     const engagement = store.find("engagements", link.engagementId);
@@ -143,7 +164,8 @@ export function createCustomerAccess({
     periodStart: engagement.periodStart,
     periodEnd: engagement.periodEnd,
   });
-  // "missing", "received" or "not_needed". How staff judged it stays inside.
+  // For a guest: "missing", "received" or "not_needed". How staff judged it
+  // stays inside.
   const describeItem = ({ key, label, status, replacementReason }) => ({
     key,
     label,
@@ -162,6 +184,7 @@ export function createCustomerAccess({
     const item = itemOf(link);
     return {
       scope: "upload",
+      used: Boolean(link.usedAt),
       ...describeService(engagement),
       item: item
         ? describeItem(item)
@@ -207,7 +230,8 @@ export function createCustomerAccess({
 
   function presentService(engagement) {
     const item = presentEngagement(engagement);
-    const progress = getCustomerProgress(item);
+    const { state, signerId } = latestSignature(engagement.id) ?? {};
+    const progress = getCustomerProgress(item, state);
     const documents = engagement.closedAt
       ? []
       : requirementsOf(engagement).filter(({ suggested }) => suggested);
@@ -218,34 +242,76 @@ export function createCustomerAccess({
       organization:
         organizationOf(engagement.organizationId)?.displayName ?? null,
       progress,
+      // Their own request to sign takes the place of the general action.
+      signing: state === "pending" && signerId === engagement.customerId,
       intakeOpen: !engagement.closedAt && item.intake.state !== "submitted",
       intakeStarted: item.intake.state === "draft",
-      documents: documents.map(describeItem),
+      // Nothing records a filing yet. null: this service files nothing.
+      filed:
+        getFilingStatus(engagement, item.preparation?.state) ===
+        "not_applicable"
+          ? null
+          : false,
+      // The date of the next action, and not the legal deadline.
+      dueOn: engagement.dueOn,
+      documents: documents.map((item) => ({
+        ...describeItem(item),
+        status: getCustomerDocumentStatus(item),
+        receivedOn: item.documents.length
+          ? getToday(
+              new Date(
+                item.documents
+                  .map(({ receivedAt }) => receivedAt)
+                  .toSorted()
+                  .at(-1),
+              ),
+            )
+          : null,
+      })),
     };
   }
-  // One thing to do now: answers first, then files, then a decision.
-  function getNextAction(services) {
-    for (const item of services)
-      if (item.intakeOpen)
-        return {
-          kind: "intake",
-          serviceId: item.id,
-          started: item.intakeStarted,
-        };
-    for (const item of services) {
-      const document = item.documents.find(
-        ({ status }) => status === "missing",
-      );
-      if (document) return { kind: "upload", serviceId: item.id, document };
-    }
-    const waiting = services.find(({ progress }) =>
-      ["needs_approval", "needs_reply"].includes(progress.status),
-    );
-    return waiting
-      ? { kind: waiting.progress.status, serviceId: waiting.id }
-      : { kind: "none" };
+  // The customer's open work and coming visits, for them and for staff who
+  // help them.
+  function describeCustomer(customerId) {
+    const own = store
+      .all("engagements")
+      .filter((item) => item.customerId === customerId && isAllowed(item));
+    const open = own.filter(({ closedAt }) => !closedAt);
+    const services = open.map(presentService);
+    const appointments = store
+      .all("appointments")
+      .filter(
+        (item) =>
+          item.customerId === customerId &&
+          item.status === "booked" &&
+          getToday(new Date(item.startsAt)) >= getToday() &&
+          // A visit about work that may not be discussed stays out.
+          (!item.engagementId ||
+            own.some(({ id }) => id === item.engagementId)),
+      )
+      .toSorted((a, b) => a.startsAt.localeCompare(b.startsAt))
+      .map(({ id, startsAt, kind, engagementId, confirmedAt }) => ({
+        id,
+        startsAt,
+        date: getToday(new Date(startsAt)),
+        time: getLocalTime(new Date(startsAt)),
+        kind,
+        serviceId: engagementId,
+        confirmed: Boolean(confirmedAt),
+      }));
+    const actions = getCustomerActions({
+      services: services.map((item, index) => ({
+        ...item,
+        urgent: open[index].priority === "urgent",
+      })),
+      // A visit that has begun needs no answer any more.
+      appointments: appointments.filter(
+        ({ startsAt }) => startsAt > new Date().toISOString(),
+      ),
+      signatures: signer.listFor(customerId),
+    });
+    return { own, services, appointments, actions };
   }
-
   const asOwner = (engagementId, run) => {
     openOwn(engagementId);
     return runAsCustomer(
@@ -253,6 +319,29 @@ export function createCustomerAccess({
       run,
     );
   };
+
+  /*
+   * The document that this person may sign: the one of their invitation, or
+   * one of their own in the portal. An invitation never opens anything else.
+   * A document that was replaced, voided or expired looks unknown.
+   */
+  function openSignature(id) {
+    if (grant?.kind === "signer") {
+      const request = signer.find(grant.signatureId);
+      if (!request || !signer.isUsable(request))
+        throw new ServiceError("guest_link_expired");
+      return request;
+    }
+    const person = openPortal();
+    const request = signer.find(id);
+    if (
+      request?.signerId !== person.id ||
+      request.method === "email" ||
+      !signer.isUsable(request)
+    )
+      throw new ServiceError("not_found");
+    return request;
+  }
 
   const customer = {
     access: {
@@ -267,27 +356,58 @@ export function createCustomerAccess({
         return presentGuest(openGuestLink());
       },
       getLink: () => presentGuest(openGuestLink()),
+      // Exchanges the secret of an invitation for reading one document.
+      openInvitation({ token }) {
+        grant = null;
+        const request = typeof token === "string" && signer.findByToken(token);
+        if (!request) throw new ServiceError("guest_link_expired");
+        grant = { kind: "signer", signatureId: request.id };
+        return signer.present(openSignature());
+      },
+      getSignature: ({ id }) => signer.present(openSignature(id)),
+      // The person signs themselves. Staff check the evidence afterwards.
+      sign: (input) =>
+        asCustomer(() => signer.sign(openSignature(input.id), input)),
+      declineSignature(input) {
+        const { id } = parse(declineSignatureSchema, input);
+        return asCustomer(() => signer.decline(openSignature(id)));
+      },
+      askAboutSignature(input) {
+        const { id } = parse(askSignatureSchema, input);
+        return asCustomer(() => signer.ask(openSignature(id), input));
+      },
       // The link decides the case and the item. The guest only adds a file.
       uploadToLink(input) {
         const { link } = openGuestLink("upload");
         const { sample } = parse(guestUploadSchema, input);
-        return upload("guest", { ...link, sample });
+        // One link takes one file. A new copy needs a new link.
+        if (link.usedAt) throw new ServiceError("conflict");
+        const result = upload("guest", { ...link, sample });
+        if (result.accepted)
+          store.update("guestLinks", {
+            id: link.id,
+            version: link.version,
+            usedAt: new Date().toISOString(),
+          });
+        return result;
       },
       getHome() {
         const person = openPortal();
-        const own = store
-          .all("engagements")
-          .filter((item) => item.customerId === person.id && isAllowed(item));
-        const services = own
-          .filter(({ closedAt }) => !closedAt)
-          .map(presentService);
+        const { own, services, appointments, actions } = describeCustomer(
+          person.id,
+        );
+        const callback = tasks.findCallback(person.id);
         return {
           customer: {
             displayName: person.displayName,
             type: person.type,
             reference: person.reference,
+            preferredLanguage: person.preferredLanguage,
+            phoneHint: maskPhone(person.phone),
+            emailHint: maskEmail(person.email),
           },
-          nextAction: getNextAction(services),
+          // Open ones first, the most urgent at the top.
+          actions,
           services,
           completed: own
             .filter(({ closedAt }) => closedAt)
@@ -299,26 +419,65 @@ export function createCustomerAccess({
               ...describeService(item),
               completedAt: item.closedAt,
             })),
-          appointments: store
-            .all("appointments")
-            .filter(
-              (item) =>
-                item.customerId === person.id &&
-                item.status === "booked" &&
-                getToday(new Date(item.startsAt)) >= getToday(),
-            )
-            .toSorted((a, b) => a.startsAt.localeCompare(b.startsAt))
-            .map(({ id, startsAt, kind }) => ({
-              id,
-              startsAt,
-              date: getToday(new Date(startsAt)),
-              time: getLocalTime(new Date(startsAt)),
-              kind,
-            })),
+          appointments,
           invoices: listIssuedInvoices(own.map(({ id }) => id)),
-          // Staff cannot release a file yet, so there is never one.
-          downloads: [],
+          // Only copies that staff released to this person.
+          downloads: copies.listFor(person.id),
+          tickets: tickets.list(person.id),
+          callback: {
+            // Why a call is not possible stays with the team.
+            available: !getContactBlock(person, "phone"),
+            pending: callback ? { topic: callback.callbackTopic } : null,
+          },
         };
+      },
+      // A sample stands in for the file. Every opening is checked again.
+      openFile: ({ id }) => asCustomer(() => copies.open(openPortal().id, id)),
+      getTicket: ({ id }) => tickets.get(openPortal().id, id),
+      createTicket(input) {
+        const person = openPortal();
+        if (input.engagementId) openOwn(input.engagementId);
+        return asCustomer(() => tickets.create(person.id, input));
+      },
+      replyToTicket(input) {
+        const person = openPortal();
+        return asCustomer(() => tickets.reply(person.id, input));
+      },
+      // Only an own, coming visit. Moving or cancelling it is done by staff.
+      confirmAppointment(input) {
+        const person = openPortal();
+        const { id } = parse(confirmOwnAppointmentSchema, input);
+        const appointment = store
+          .all("appointments")
+          .find((item) => item.id === id && item.customerId === person.id);
+        if (!appointment) throw new ServiceError("not_found");
+        const { engagementId } = appointment;
+        if (engagementId) openOwn(engagementId);
+        runAsCustomer({ engagementId, scope: "appointment" }, () =>
+          confirmAppointment(appointment),
+        );
+        return { confirmed: true };
+      },
+      // Adds one task for the team. Nothing is sent, and nobody is called.
+      requestCallback(input) {
+        const person = openPortal();
+        const { topic } = parse(requestCallbackSchema, input);
+        if (getContactBlock(person, "phone"))
+          throw new ServiceError("contact_blocked");
+        const pending = tasks.findCallback(person.id);
+        if (pending) return { topic: pending.callbackTopic };
+        tasks.add({
+          customerId: person.id,
+          engagementId: null,
+          callbackTopic: topic,
+          task: `Call the customer back · ${callbackTopicLabels[topic]}`,
+          dueOn: toWorkday(getToday()),
+          assignedTo: null,
+        });
+        runAsCustomer({ engagementId: null, scope: "callback" }, () =>
+          log("callback_requested", person.id, null, { subject: topic }),
+        );
+        return { topic };
       },
       uploadToCase(input) {
         const values = parse(customerUploadSchema, input);
@@ -341,14 +500,33 @@ export function createCustomerAccess({
     },
   };
 
+  // What one customer still has to do, for staff on the phone or at the desk.
+  // The rule is the portal's own, whatever the access mode.
+  function listActions({ customerId }) {
+    store.find("customers", customerId);
+    const { services, actions } = describeCustomer(customerId);
+    return {
+      items: actions.map((action) => ({
+        ...action,
+        service: services.find(({ id }) => id === action.serviceId) ?? null,
+      })),
+    };
+  }
+
   return {
     guestLinks,
     customer,
+    listActions,
     // Keeps the answers of one session apart from those of another.
     getGrantKey: () => (grant ? Object.values(grant).join(" ") : "none"),
     // Even an idempotent retry needs a current grant before returning a receipt.
     checkRetry(input) {
+      const id = typeof input.id === "string" ? input.id : "";
       if (grant?.kind === "guest") openGuestLink();
+      else if (grant?.kind === "signer" || id.startsWith("sig_"))
+        openSignature(id);
+      else if (id.startsWith("dlv_")) copies.open(openPortal().id, id);
+      else if (id.startsWith("tic_")) tickets.get(openPortal().id, id);
       else if (input.engagementId) openOwn(input.engagementId);
       else openPortal();
     },

@@ -237,6 +237,104 @@ export const ticketKindLabels = {
   cra_letter: "CRA letter",
 };
 export const ticketStatusLabels = { open: "Open", closed: "Closed" };
+export const ticketProgressLabels = {
+  waiting: "With our team",
+  answered: "Answered",
+  closed: "Closed",
+};
+export const noticeKindLabels = {
+  review: "Request for information",
+  assessment: "Notice of assessment",
+  balance: "Balance owing",
+  other: "Other letter",
+};
+export const ticketDispositionLabels = {
+  answered: "Answered",
+  service_started: "Service started",
+  no_action: "No action needed",
+  duplicate: "Duplicate request",
+};
+export const ticketEventLabels = {
+  opened: (detail) => `Request recorded · ${channelLabels[detail]}`,
+  assigned: (detail) => `Assigned to ${detail}`,
+  priority: (detail) =>
+    detail === "urgent" ? "Marked urgent" : "No longer urgent",
+  escalated: () => "Escalated to a manager",
+  settled: () => "Escalation ended",
+  linked: (detail) => `Linked to ${detail}`,
+  unlinked: () => "No longer linked to a case",
+  deadline: (detail) =>
+    `Deadline checked: ${formatDate(detail, { dateStyle: "medium" })}`,
+  closed: (detail) => `Closed · ${ticketDispositionLabels[detail]}`,
+  reopened: () => "Reopened",
+};
+
+// How a reply reaches the customer. It is recorded, and never sent.
+export const replyRouteLabels = {
+  portal: "in the portal",
+  phone: "by phone",
+  email: "by email",
+  whatsapp: "by WhatsApp",
+};
+
+export const signatureFormLabels = { t183: "T183", t183corp: "T183CORP" };
+export const signatureMethodLabels = {
+  portal: "Portal",
+  email: "Email invitation",
+  paper: "Paper at the office",
+};
+export const signatureStateLabels = {
+  pending: "Awaiting signature",
+  signed: "Signed, to check",
+  verified: "Verified",
+  expired: "Expired",
+  declined: "Declined",
+  void: "Void",
+  superseded: "Superseded",
+};
+export const signatureVoidLabels = {
+  wrong_details: "Wrong details",
+  other_method: "They sign another way",
+  evidence_mismatch: "Evidence does not match",
+  replaced: "Replaced by a newer request",
+};
+export const signatureEventLabels = {
+  requested: (detail) => `Requested · ${signatureMethodLabels[detail]}`,
+  signed: (detail) => (detail === "paper" ? "Signed paper recorded" : "Signed"),
+  verified: () => "Evidence verified",
+  declined: () => "Declined",
+  help: (detail) =>
+    detail === "paper" ? "Asked to sign on paper" : "Asked for help",
+  void: (detail) => `Voided · ${signatureVoidLabels[detail]}`,
+};
+// Why someone cannot sign or receive a copy now.
+export const recipientBlockLabels = {
+  restricted: "Contact with this person is restricted.",
+  unverified: "Their phone and email are not verified.",
+  authority: "Their authority for this company is not verified.",
+  contact_changed: "Their contact details changed after this was approved.",
+  file_changed: "The file is no longer the approved one.",
+};
+export const signatureGapLabels = {
+  no_form:
+    "This service has no approved signing form yet. The return stays on hold until its filing requirement is reviewed.",
+  quebec:
+    "Quebec needs its own form, which is not set up yet. The return stays on hold until its filing requirement is reviewed.",
+};
+
+export const deliveryMethodLabels = {
+  portal: "Portal",
+  protected_email: "Protected email",
+  pickup: "Office pickup",
+};
+export const releaseStateLabels = {
+  on_hold: "On hold",
+  approved: "Approved, not delivered",
+  released: "Released",
+  opened: "Opened",
+  delivered: "Delivered",
+  withdrawn: "Withdrawn",
+};
 
 export const loyaltyLabels = { gold: "Gold", premium: "Premium" };
 
@@ -328,7 +426,8 @@ export const checkReasonLabels = {
 export const authorizationMethodLabels = {
   signed_in_person: "Signed at the office",
   signed_form: "Signed form returned",
-  portal_approval: "Approved in the portal",
+  portal_approval: "Signed in the portal",
+  e_signature: "Signed by invitation",
 };
 export const filingStatusLabels = {
   not_applicable: "Not part of this service",
@@ -351,6 +450,9 @@ export const taskSourceLabels = {
   preparation: "Preparation",
   document: "Document",
   appointment: "Appointment",
+  callback: "Customer request",
+  signature: "Signature",
+  ticket: "Question",
 };
 export const appointmentKindLabels = { office: "In office", phone: "Phone" };
 export const appointmentStatusLabels = {
@@ -372,6 +474,83 @@ export const guestLinkStateLabels = {
   active: "Active",
   expired: "Expired",
   revoked: "Revoked",
+  used: "Used",
+};
+
+/* Customer actions, in the customer's words */
+
+// "Sales records" inside a sentence. "T4 employment slips" stays as it is.
+const inSentence = (label) =>
+  /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
+const isReplacement = ({ document }) => Boolean(document.replacementReason);
+// { title, button, done } for each kind. Every entry receives the action.
+export const customerActionLabels = {
+  intake: {
+    title: ({ started }) =>
+      started ? "Finish your questions" : "Answer a few questions",
+    button: ({ started }) => (started ? "Continue intake" : "Start intake"),
+    done: () => "Questions submitted",
+  },
+  upload: {
+    title: (action) =>
+      `${isReplacement(action) ? "Replace" : "Send"} ${inSentence(action.document.label)}`,
+    button: (action) =>
+      isReplacement(action) ? "Replace document" : "Send document",
+    done: ({ document }) =>
+      `${document.label} ${document.status === "verified" ? "verified" : "received"}`,
+  },
+  signature: {
+    title: ({ signature }) =>
+      signature.method === "paper"
+        ? "Sign your authorization at the office"
+        : "Review and sign your authorization",
+    button: () => "Review document",
+    done: ({ signature }) =>
+      ({
+        verified: "Authorization verified",
+        declined: "Authorization declined",
+      })[signature.state] ?? "Authorization signed",
+  },
+  approval: {
+    title: () => "Sign for your finished return",
+    button: () => "How to sign",
+  },
+  reply: {
+    title: () => "Reply to our question",
+    button: () => "How to reply",
+  },
+  appointment: {
+    title: () => "Confirm your appointment",
+    button: () => "Review appointment",
+    done: () => "Appointment confirmed",
+  },
+};
+// What is asked, without the customer's own words or the team's notes.
+export const getActionHelp = ({ kind, document }) =>
+  ({
+    intake: "You can stop and continue later.",
+    upload: document?.replacementReason
+      ? `We need a new copy: ${rejectionLabels[document.replacementReason].toLowerCase()}.`
+      : "Send a copy here, or bring it to our Toronto office.",
+    signature: "Read the whole document first. Signing does not file it.",
+    approval:
+      "We need your signature before we can file. Call us or visit the office, and we will go through it with you.",
+    reply: "Call us or visit the office. Our team has one question for you.",
+    appointment: "Let us know that this time still works for you.",
+  })[kind];
+export const customerDocumentLabels = {
+  missing: "Missing",
+  paper: "Paper received",
+  received: "Received",
+  verified: "Verified",
+  not_needed: "Not needed",
+};
+export const callbackTopicLabels = {
+  document: "A document",
+  questions: "My tax questions",
+  appointment: "An appointment",
+  billing: "Billing",
+  cra_letter: "A CRA letter",
 };
 
 // Progress in the customer's words. It never describes work inside the team.
@@ -390,7 +569,8 @@ export const customerStatusLabels = {
   preparing: "In preparation",
   needs_reply: "Waiting for your reply",
   reviewing: "In review",
-  needs_approval: "Waiting for your approval",
+  needs_approval: "Waiting for your signature",
+  checking_approval: "Checking your signature",
   reviewed: "Reviewed",
   completed: "Completed",
 };
@@ -424,11 +604,13 @@ export const permissionLabels = {
   "documents.request": "Request documents",
   "documents.receive": "Record paper receipts and arrivals",
   "documents.review": "Review documents",
+  "documents.release": "Release copies to customers",
   "cases.prepare": "Prepare cases",
   "cases.review": "Review cases",
   "follow_ups.manage": "Manage tasks",
   "appointments.manage": "Manage appointments",
   "guest_links.manage": "Manage guest links",
+  "tickets.manage": "Answer questions and requests",
   "notes.create": "Add private notes",
   "billing.view": "View billing",
   "billing.manage": "Manage invoices and record payments",

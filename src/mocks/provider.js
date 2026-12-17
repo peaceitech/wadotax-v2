@@ -74,6 +74,9 @@ import { createAppointmentOperations } from "./appointment-operations.js";
 import { createConversationOperations } from "./conversation-operations.js";
 import { createCustomerAccess } from "./customer-access-operations.js";
 import { createTaskOperations } from "./task-operations.js";
+import { createDeliveryOperations } from "./delivery-operations.js";
+import { createSignatureOperations } from "./signature-operations.js";
+import { createTicketOperations } from "./ticket-operations.js";
 import { createDocumentOperations } from "./document-operations.js";
 import { createBillingOperations } from "./billing-operations.js";
 import { createPreparationOperations } from "./preparation-operations.js";
@@ -109,6 +112,9 @@ export function createMockProvider(settings = {}, tables = staffTables) {
   let previewedRole = null;
   // A customer's limited session, or null for staff. See openSession below.
   let session = null;
+  // True while a customer signs, asks or opens something themselves. Unlike a
+  // session it changes only whose name an entry gets.
+  let byCustomer = false;
   const completed = new Map();
 
   const currentRole = () =>
@@ -193,7 +199,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     store.all("staffUsers").find((user) => user.id === id)?.displayName ?? null;
 
   const getActor = () =>
-    session
+    session || byCustomer
       ? { actorType: "customer", actorId: null }
       : { actorType: "staff", actorId: userId };
 
@@ -792,7 +798,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     paginate,
     allow,
     log,
-    getUserId: () => userId,
+    getActorId: () => getActor().actorId,
     checkOwnership,
     checkAssignee,
     checkContact,
@@ -811,6 +817,13 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     requirementsOf,
   });
 
+  // A case for a change: the customer's authority, and work that is open.
+  function openCase(engagementId) {
+    const engagement = store.find("engagements", engagementId);
+    checkAuthority(engagement);
+    checkOpen(engagement);
+    return engagement;
+  }
   const documentWork = createDocumentOperations({
     store,
     parse,
@@ -821,15 +834,16 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     getActor,
     getSession: () => session,
     getCase,
-    openCase(engagementId) {
-      const engagement = store.find("engagements", engagementId);
-      checkAuthority(engagement);
-      checkOpen(engagement);
-      return engagement;
-    },
+    openCase,
     requirementsOf,
     staffName,
     tasks,
+    describeTicket(id) {
+      if (!id) return null;
+      const { reference, customerId } = store.find("tickets", id);
+      const { displayName } = store.find("customers", customerId);
+      return { id, reference, customer: { id: customerId, displayName } };
+    },
     // The case's owner, if they may review files. Otherwise the team.
     getReviewer({ assignedTo }) {
       const owner = store.all("staffUsers").find(({ id }) => id === assignedTo);
@@ -863,12 +877,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     allow,
     log,
     getUserId: () => userId,
-    openCase(engagementId) {
-      const engagement = store.find("engagements", engagementId);
-      checkAuthority(engagement);
-      checkOpen(engagement);
-      return engagement;
-    },
+    openCase,
     getCaseDetails(engagement) {
       const { answers, state } = submissionOf(engagement.id);
       const { questions } = definitionOf(engagement);
@@ -889,6 +898,56 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     presentEngagement,
     staffName,
     tasks,
+    getSignatures: () => signatureWork,
+  });
+
+  // An unguessable secret. It is shown once, when it is made.
+  const createToken = () =>
+    Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+  const signatureWork = createSignatureOperations({
+    store,
+    parse,
+    allow,
+    log,
+    getActor,
+    openCase,
+    organizationOf,
+    staffName,
+    createToken,
+    tasks,
+    links,
+    getApproval: preparationWork.getApproval,
+    recordSignature: preparationWork.recordSignature,
+  });
+  const deliveryWork = createDeliveryOperations({
+    store,
+    parse,
+    allow,
+    log,
+    getActor,
+    checkAuthority,
+    requirementsOf,
+    staffName,
+    links,
+    getApproval: preparationWork.getApproval,
+    getVerifiedSignature: signatureWork.getVerified,
+  });
+  const ticketWork = createTicketOperations({
+    store,
+    parse,
+    allow,
+    mayDo,
+    log,
+    getActor,
+    checkOwnership,
+    checkAssignee,
+    staffName,
+    summaryOf,
+    nextNumber,
+    tasks,
+    receiveAttachment: documentWork.receiveWith,
   });
 
   const handlers = {
@@ -978,6 +1037,11 @@ export function createMockProvider(settings = {}, tables = staffTables) {
           (key) => key !== "accessMode",
         );
         if (details.some(changed)) allow("customers.manage");
+        // New contact details are not confirmed until someone checks them.
+        if (changed("email") || changed("phone")) {
+          values.contactVerified = false;
+          values.contactRevision = before.contactRevision + 1;
+        }
         const after = store.update("customers", values);
         if (changed("accessMode"))
           log("access_changed", after.id, null, { subject: after.accessMode });
@@ -1329,14 +1393,9 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       presentEngagement,
       collectedFor: billingWork.collectedFor,
     }),
-    tickets: {
-      list: ({ customerId }) => ({
-        items: store
-          .all("tickets")
-          .filter((item) => item.customerId === customerId)
-          .map((item) => ({ ...item, ownerName: staffName(item.assignedTo) })),
-      }),
-    },
+    signatures: signatureWork.operations,
+    releases: deliveryWork.operations,
+    tickets: ticketWork.operations,
     serviceOfferings: {
       list: () => ({ items: store.all("serviceOfferings") }),
     },
@@ -1445,7 +1504,22 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     presentEngagement,
     organizationOf,
     listIssuedInvoices: billingWork.listIssued,
+    tasks,
+    confirmAppointment: appointmentWork.confirm,
+    createToken,
+    signer: signatureWork.signer,
+    latestSignature: signatureWork.latestOf,
+    copies: deliveryWork,
+    tickets: ticketWork.own,
     handlers,
+    asCustomer(run) {
+      byCustomer = true;
+      try {
+        return run();
+      } finally {
+        byCustomer = false;
+      }
+    },
     // Handlers run without waiting, so staff calls never see this session.
     runAsCustomer(limits, run) {
       const before = session;
@@ -1458,6 +1532,29 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     },
   });
   handlers.guestLinks = access.guestLinks;
+  handlers.customers.listActions = access.listActions;
+
+  const changeContact = (changes) => {
+    const { id, version, contactRevision } = store.find(
+      "customers",
+      "cus_1023",
+    );
+    store.update("customers", {
+      id,
+      version,
+      contactRevision: contactRevision + (changes.phone ? 1 : 0),
+      ...changes,
+    });
+  };
+  const scenarios = {
+    // Fatima's T1 was prepared by Daniel and approved by Maya.
+    approve: () =>
+      preparationWork.approveSample("eng_3220", "usr_daniel", "usr_maya"),
+    // She has a new phone number, and later someone confirms it with her.
+    contact_changed: () =>
+      changeContact({ phone: "416-555-0199", contactVerified: false }),
+    contact_confirmed: () => changeContact({ contactVerified: true }),
+  };
 
   // Adds the delay and simulated failure, and copies everything in and out so
   // that a screen can never change a stored record directly.
@@ -1507,6 +1604,8 @@ export function createMockProvider(settings = {}, tables = staffTables) {
      */
     openPortal: (customerId) =>
       access.setGrant(customerId && { kind: "portal", customerId }),
+    // Situations that take many steps to reach, for demonstrations and tests.
+    runScenario: (name) => scenarios[name](),
     previewRole: (role) => {
       previewedRole = role;
     },

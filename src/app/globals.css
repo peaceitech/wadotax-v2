@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Dark mode is the .dark class, never the OS setting. Only /staff sets it. */
+/* Dark mode is the .dark class, never the OS setting. Staff and customer pages set it. */
 @custom-variant dark (&:is(.dark *));
 
 /*
@@ -88,7 +88,7 @@
   --radius: 0.625rem;
 }
 
-/* Staff dark theme. Every token not listed here is the same in both themes. */
+/* Dark theme. Every token not listed here is the same in both themes. */
 .dark {
   color-scheme: dark;
   --surface: #08162e;

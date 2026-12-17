@@ -36,6 +36,7 @@ export function createDocumentOperations({
   staffName,
   tasks,
   getReviewer,
+  describeTicket,
 }) {
   const sameItem = (a, b) =>
     a.engagementId === b.engagementId && a.requirementKey === b.requirementKey;
@@ -55,6 +56,7 @@ export function createDocumentOperations({
     requirementKey: document.requirementKey,
     requirementLabel: labelOf(document) ?? null,
     rejectionReason: document.rejectionReason,
+    ticket: describeTicket(document.ticketId),
     case: document.engagementId ? getCase(document.engagementId).summary : null,
     version: document.version,
   });
@@ -180,6 +182,7 @@ export function createDocumentOperations({
       createDocument(number, {
         engagementId,
         requirementKey,
+        ticketId: values.ticketId ?? null,
         source,
         eventId: eventId ?? `evt_${number}`,
         fileName: paper
@@ -466,6 +469,13 @@ export function createDocumentOperations({
       const values = parse(matchDocumentSchema, input);
       const document = openDocument(values, "unmatched");
       const { engagement, requirement } = findTarget(values);
+      const ticket = describeTicket(document.ticketId);
+      if (ticket && ticket.customer.id !== engagement.customerId)
+        throw new ServiceError("validation_failed", {
+          fields: {
+            engagementId: `This file came with ${ticket.reference}. Choose a case of ${ticket.customer.displayName}.`,
+          },
+        });
       record("document_matched", engagement, requirement.label);
       return change(
         document,
@@ -551,5 +561,15 @@ export function createDocumentOperations({
       });
     },
   };
-  return { operations, summarize };
+  // A sample copy that came with a question. A person decides which case it
+  // belongs to, and it is checked like every other file.
+  const receiveWith = ({ id, channel }) =>
+    arrive({
+      engagementId: null,
+      requirementKey: null,
+      ticketId: id,
+      sample: "pdf",
+      source: { whatsapp: "whatsapp", website: "portal" }[channel] ?? "email",
+    });
+  return { operations, summarize, receiveWith };
 }

@@ -9,7 +9,6 @@ import {
   accessModes,
   activityKinds,
   appointmentKinds,
-  authorizationMethods,
   channels,
   contactChannels,
   correctionReasons,
@@ -23,6 +22,7 @@ import {
   engagementStatuses,
   followUpReasons,
   guestLinkDays,
+  callbackTopics,
   guestScopes,
   intakeSteps,
   invoiceFilters,
@@ -31,6 +31,12 @@ import {
   messageChannels,
   paperLocations,
   paymentMethods,
+  noticeKinds,
+  deliveryMethods,
+  signatureMethods,
+  signatureVoidReasons,
+  ticketDispositions,
+  ticketKinds,
   preparationViews,
   priorities,
   provinces,
@@ -62,6 +68,8 @@ const nameOf = (message, max) =>
 const phone = z
   .string()
   .regex(/^\d{3}-\d{3}-\d{4}$/, "Use the format 416-555-0100.");
+// Nine digits are how a SIN looks, with or without spaces and dashes.
+const looksLikeSin = (text) => /(?:\d[ .-]?){9}/.test(text);
 const version = z.int().positive();
 const id = z.string().min(1);
 const date = z.iso.date("Enter a valid date.").nullable();
@@ -331,6 +339,10 @@ export const customerUploadSchema = z.strictObject({
   sample: z.enum(["pdf", "photo", "unsupported"]).default("pdf"),
 });
 export const guestUploadSchema = customerUploadSchema.pick({ sample: true });
+export const confirmOwnAppointmentSchema = z.strictObject({ id });
+export const requestCallbackSchema = z.strictObject({
+  topic: z.enum(callbackTopics, "Choose what we should call about."),
+});
 
 export const requestDocumentsSchema = z.strictObject({
   engagementId: id,
@@ -580,13 +592,104 @@ export const returnPreparationSchema = changePreparationSchema.extend({
   note,
   dueOn: z.iso.date("Choose a date."),
 });
-export const requestAuthorizationSchema = changePreparationSchema.extend({
-  channel: z.enum(["email", ...messageChannels]),
+
+/* Signatures. `version` is that of the request. */
+
+export const createSignatureSchema = z.strictObject({
+  engagementId: id,
+  revision: z.int().positive(),
+  signerId: z.string("Choose who signs.").min(1, "Choose who signs."),
+  method: z.enum(signatureMethods, "Choose how they sign."),
 });
-export const recordAuthorizationSchema = onRevision.extend({
-  method: z.enum(authorizationMethods, "Choose how it was given."),
+export const voidSignatureSchema = z.strictObject({
+  id,
+  version,
+  reason: z.enum(signatureVoidReasons, "Choose a reason."),
+});
+export const paperSignatureSchema = z.strictObject({
+  id,
+  version,
+  pages,
+  location: z.enum(paperLocations, "Choose where it is kept."),
   signedOn: z.iso.date("Choose a date."),
 });
+export const verifySignatureSchema = z.strictObject({ id, version, confirmed });
+// From the signer. The session already says whose request it is.
+export const signSchema = z.strictObject({
+  id: id.optional(),
+  revision: z.int().positive(),
+  confirmed,
+});
+export const askSignatureSchema = z.strictObject({
+  id: id.optional(),
+  help: z.enum(["help", "paper"]),
+});
+export const declineSignatureSchema = z.strictObject({ id: id.optional() });
+
+/* Released copies */
+
+export const createReleaseSchema = z.strictObject({
+  engagementId: id,
+  fileKeys: z.array(z.string()).min(1, "Choose at least one file."),
+  recipientId: z.string("Choose who receives it.").min(1),
+  method: z.enum(deliveryMethods, "Choose how it is delivered."),
+  confirmed,
+});
+export const changeReleaseSchema = z.strictObject({ id, version });
+
+/* Questions and requests */
+
+const words = (max, message) =>
+  nameOf(message, max).refine(
+    (value) => !looksLikeSin(value),
+    "Never enter a SIN here.",
+  );
+const asked = {
+  kind: z.enum(ticketKinds, "Choose what it is about."),
+  subject: words(80, "Enter a short subject."),
+  body: words(1000, "Describe the question."),
+  engagementId: id.nullable().default(null),
+  // For a letter: what the customer reads on it, and a sample copy.
+  noticeKind: z.enum(noticeKinds).nullable().default(null),
+  customerDate: date.default(null),
+  attach: z.boolean().default(false),
+};
+export const askTicketSchema = z.strictObject(asked);
+export const createTicketSchema = z.strictObject({
+  ...asked,
+  customerId: id,
+  channel: z.enum(channels, "Choose how it arrived."),
+  // The message that it came from, in the same customer's history.
+  activityId: id.nullable().default(null),
+});
+const ticket = { id, version };
+export const updateTicketSchema = z.strictObject({
+  ...ticket,
+  assignedTo: z.string().min(1, "Choose who takes it."),
+  priority: z.enum(priorities),
+  engagementId: id.nullable(),
+  escalated: z.boolean(),
+});
+export const reviewNoticeSchema = z.strictObject({
+  ...ticket,
+  noticeKind: z.enum(noticeKinds, "Choose the type of notice."),
+  period: words(40, "Enter the tax year or period."),
+  deadline: z.iso.date("Choose the deadline on the notice."),
+  confirmed,
+});
+export const ticketTextSchema = z.strictObject({
+  ...ticket,
+  body: words(1000, "Write something first."),
+});
+export const ownTicketTextSchema = z.strictObject({
+  id,
+  body: words(1000, "Write something first."),
+});
+export const closeTicketSchema = z.strictObject({
+  ...ticket,
+  disposition: z.enum(ticketDispositions, "Choose how it ended."),
+});
+export const changeTicketSchema = z.strictObject(ticket);
 
 export const listEngagementsSchema = z.strictObject({
   search: z.string().default(""),
@@ -633,9 +736,6 @@ export const submitIntakeSchema = saveIntakeSchema.extend({
   confirmed: z.boolean().default(false),
 });
 export const reopenIntakeSchema = z.strictObject({ engagementId: id, version });
-
-// Nine digits are how a SIN looks, with or without spaces and dashes.
-const looksLikeSin = (text) => /(?:\d[ .-]?){9}/.test(text);
 
 function answerSchema({ type, options, exclusive, ...question }) {
   if (type === "multiple")

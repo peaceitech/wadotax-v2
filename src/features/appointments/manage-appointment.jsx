@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, CalendarX, Check } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, Check } from "lucide-react";
 import { ErrorNotice } from "@/components/shared/error-notice";
 import { Identity } from "@/components/shared/identity";
 import { Details } from "@/components/shared/section";
@@ -55,6 +55,10 @@ export function ManageAppointment({ appointment }) {
           ["Time in Toronto", `${time}, 30 minutes`],
           ["Visit type", appointmentKindLabels[kind]],
           ["With", appointment.ownerName],
+          [
+            "Customer",
+            appointment.confirmedAt ? "Confirmed" : "Not confirmed yet",
+          ],
         ]}
       />
       {error && <ErrorNotice error={error} />}
@@ -91,6 +95,16 @@ export function ManageAppointment({ appointment }) {
             <p className="text-center text-xs text-muted-foreground">
               Available on the day of the appointment.
             </p>
+          )}
+          {!appointment.confirmedAt && (
+            <Button
+              variant="outline"
+              disabled={saving}
+              onClick={() => finish("confirm", "Confirmation recorded")}
+            >
+              <CalendarCheck data-icon="inline-start" />
+              Customer confirmed
+            </Button>
           )}
           <Button
             variant="outline"

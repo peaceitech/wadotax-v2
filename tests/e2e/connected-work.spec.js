@@ -53,7 +53,7 @@ test("tablet dark theme covers connected work and stays out of customer previews
     ],
     [
       "/dev/customer?view=portal&customer=cus_1028",
-      region(page, "Your appointments"),
+      region(page, "Next appointment"),
     ],
     [
       "/dev/customer?view=status",
@@ -195,6 +195,7 @@ test.describe("tasks", () => {
       .getByLabel("Task", { exact: true })
       .fill("Call the bank again");
     await dialog(page).getByRole("button", { name: "Save changes" }).click();
+    await expect(row).toContainText("Call the bank again");
     await row.getByRole("button", { name: /^Complete/ }).click();
     await expect(row).toHaveCount(0);
     await button(page, /^Done/).click();
@@ -291,12 +292,12 @@ test("the portal opens for registered customers, who continue the intake", async
     page.getByRole("status").getByText(/saved|updated/i),
   ).toBeVisible();
   await visit(page, portal);
-  await button(page, /^(Continue|Start)$/).click();
+  await main(page)
+    .getByRole("link", { name: /^(Continue|Start) intake/ })
+    .click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("intake");
-  await button(page, "Back to your services").click();
-  await expect(
-    page.getByRole("heading", { name: "Welcome, Selam" }),
-  ).toBeVisible();
+  await main(page).getByRole("link", { name: "Back to my actions" }).click();
+  await expect(page.getByRole("heading", { name: "My actions" })).toBeVisible();
 });
 
 test("one customer from a note to a cancelled visit", async ({ page }) => {
@@ -330,19 +331,23 @@ test("one customer from a note to a cancelled visit", async ({ page }) => {
 
   // The customer sees the visit, and nothing that staff wrote.
   await visit(page, "/dev/customer?view=portal&customer=cus_1028");
-  await expect(region(page, "Your appointments")).toContainText(time);
+  await expect(region(page, "Next appointment")).toContainText(time);
   await expect(main(page)).not.toContainText("worried");
-  await region(page, "Your next action")
-    .getByRole("button", { name: /^Upload a sample/ })
+  // Tomorrow's visit is more urgent than the files.
+  await expect(region(page, "Your next action")).toContainText(
+    "Confirm your appointment",
+  );
+  await region(page, "Also to do")
+    .getByRole("button", { name: /^Send sales records/ })
     .click();
   await dialog(page).getByRole("button", { name: "Submit sample" }).click();
-  await expect(region(page, "Documents we need")).toContainText(
-    "2 documents received",
-  );
+  await expect(
+    page.getByRole("status").getByText(/Our team will check it/),
+  ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Portal customer" })
     .selectOption("cus_1039");
-  await expect(main(page)).toContainText("Welcome, Tesfaye");
+  await expect(main(page)).toContainText("Hello, Tesfaye");
   await expect(main(page)).not.toContainText("Meron");
   await expect(main(page)).not.toContainText(time);
 

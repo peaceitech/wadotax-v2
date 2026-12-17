@@ -8,6 +8,7 @@ import {
   Section,
   SectionAction,
 } from "@/components/shared/section";
+import { Badge } from "@/components/ui/badge";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { useRequest } from "@/hooks/use-request";
 import { formatDate } from "@/lib/dates";
@@ -56,6 +57,11 @@ export function Booked({ customer, openWork, engagementId }) {
                   ]
                     .filter(Boolean)
                     .join(" · ")}
+                  end={
+                    item.confirmedAt && (
+                      <Badge variant="success">Confirmed</Badge>
+                    )
+                  }
                   onSelect={
                     mayManage
                       ? () =>

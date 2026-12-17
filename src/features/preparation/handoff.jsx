@@ -5,8 +5,8 @@ import {
   ArrowRight,
   BadgeCheck,
   CircleCheck,
+  FileCheck2,
   LockKeyhole,
-  PenLine,
   Play,
   RotateCcw,
   Send,
@@ -22,25 +22,29 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { engagementHref } from "@/features/staff-shell/navigation";
+import {
+  engagementHref,
+  folderHref,
+  signatureHref,
+} from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
+import { useRequest } from "@/hooks/use-request";
 import { useSave } from "@/hooks/use-save";
-import { authorizationMethods, correctionReasons } from "@/lib/constants";
+import { correctionReasons } from "@/lib/constants";
 import { addDays, getToday } from "@/lib/dates";
 import {
-  authorizationMethodLabels,
   checkReasonLabels,
-  contactBlockLabels,
-  contactChannelLabels,
+  signatureGapLabels,
+  signatureMethodLabels,
   toOptions,
 } from "@/lib/labels";
-import { getContactBlock, getRequestChannels } from "@/lib/workflow/contact";
 import { isConfirmed } from "@/lib/workflow/preparation";
 import {
   engagements,
   isFictional,
   preparations,
   previewPerson,
+  signatures,
 } from "@/services";
 
 /*
@@ -415,138 +419,56 @@ function ReturnForm({ preparation, step }) {
   );
 }
 
+// The customer signs the form, and staff check it on its own page. Nothing on
+// this page authorizes a return.
 function Authorize(props) {
-  const { can } = useStaff();
+  const { can, revision: round } = useStaff();
   const step = useStep(props);
-  const { approval, authorization, revision } = props.preparation;
+  const { approval, revision, filingGap, hasInvalidAuthorization } =
+    props.preparation;
+  const { id } = props.engagement;
+  const work = useRequest(
+    (signal) => signatures.list({ engagementId: id }, { signal }),
+    `${id} ${round}`,
+    { keepPrevious: true },
+  ).data;
+  if (filingGap)
+    return (
+      <Panel
+        title="Filing requirement pending review"
+        text={signatureGapLabels[filingGap]}
+      >
+        <Reopen {...props} step={step} />
+      </Panel>
+    );
+  const [latest] = work?.items ?? [];
+  const signing = {
+    pending: () =>
+      `${latest.signerName} was asked to sign. ${signatureMethodLabels[latest.method]}.`,
+    signed: () => `${latest.signerName} signed. Check the evidence.`,
+    declined: () => `${latest.signerName} declined to sign.`,
+  }[latest?.state];
   return (
     <Panel
       title="Customer authorization"
       text={
-        authorization
-          ? `Requested by ${contactChannelLabels[authorization.channel]}. Record the approval when you have it.`
-          : `${approval.by} approved revision ${revision}. The customer must authorize this revision before it can be filed.`
+        signing
+          ? signing()
+          : hasInvalidAuthorization
+            ? `The earlier approval of revision ${revision} has no signature that still counts. Request a new one.`
+            : `${approval.by} approved revision ${revision}. It needs a signature that you checked before it can be filed.`
       }
     >
       <Reopen {...props} step={step} />
       {can("cases.prepare") && (
-        <>
-          <Button variant="outline" onClick={() => step.setDialog("request")}>
-            <Send data-icon="inline-start" />
-            {authorization ? "Remind" : "Request"}
-          </Button>
-          <Button onClick={() => step.setDialog("record")}>
-            <PenLine data-icon="inline-start" />
-            Record approval
-          </Button>
-          <StepDialog step={step} name="request" title="Request authorization">
-            <RequestForm {...props} step={step} />
-          </StepDialog>
-          <StepDialog
-            step={step}
-            name="record"
-            title="Record the customer’s approval"
-          >
-            <RecordForm {...props} step={step} />
-          </StepDialog>
-        </>
+        <ButtonLink href={signatureHref(id)}>
+          {{ pending: "Open request", signed: "Check signature" }[
+            latest?.state
+          ] ?? "Request signature"}
+          <ArrowRight data-icon="inline-end" />
+        </ButtonLink>
       )}
     </Panel>
-  );
-}
-function RequestForm({ customer, step }) {
-  const allowed = getRequestChannels(customer);
-  const [channel, setChannel] = useState(
-    allowed.includes(customer.preferredChannel)
-      ? customer.preferredChannel
-      : allowed[0],
-  );
-  if (!channel)
-    return (
-      <Notice icon={LockKeyhole} tone="blocked">
-        {contactBlockLabels[getContactBlock(customer, "email")]}
-      </Notice>
-    );
-  return (
-    <StepForm
-      step={step}
-      label="Log request"
-      icon={Send}
-      onSave={() =>
-        step.run(
-          "requestAuthorization",
-          { channel },
-          "Request logged in the demo. Nothing was sent.",
-        )
-      }
-    >
-      <SelectField
-        label="Send by"
-        hint="Verified, and the customer allows it."
-        value={channel}
-        onChange={setChannel}
-        error={step.error?.fields.channel}
-        options={toOptions(allowed, contactChannelLabels)}
-      />
-      <p className="text-xs text-muted-foreground">
-        Demonstration only. The request is logged, and no form is sent. A
-        request is not an approval.
-      </p>
-    </StepForm>
-  );
-}
-function RecordForm({ preparation, customer, step }) {
-  const { revision } = preparation;
-  const [method, setMethod] = useState(null);
-  const [signedOn, setSignedOn] = useState(getToday());
-  const [confirmed, setConfirmed] = useState(false);
-  return (
-    <StepForm
-      step={step}
-      label="Record approval"
-      icon={PenLine}
-      disabled={!confirmed || !method}
-      onSave={() =>
-        step.run(
-          "recordAuthorization",
-          { revision, method, signedOn, confirmed },
-          "Authorization recorded. Ready to file",
-        )
-      }
-    >
-      <SelectField
-        label="How it was given"
-        placeholder="Choose one"
-        value={method}
-        onChange={setMethod}
-        error={step.error?.fields.method}
-        options={toOptions(
-          authorizationMethods.filter(
-            (item) =>
-              item !== "portal_approval" ||
-              customer.accessMode === "registered",
-          ),
-          authorizationMethodLabels,
-        )}
-      />
-      <Field label="Date signed" error={step.error?.fields.signedOn}>
-        {(control) => (
-          <Input
-            {...control}
-            type="date"
-            max={getToday()}
-            value={signedOn}
-            onChange={(event) => setSignedOn(event.target.value)}
-          />
-        )}
-      </Field>
-      <Confirm checked={confirmed} onChange={setConfirmed}>
-        I have the approval of {customer.displayName} for revision {revision}.
-      </Confirm>
-      <p className="text-xs text-muted-foreground">
-        Demonstration only. No form is stored, and nothing goes to the CRA.
-      </p>
-    </StepForm>
   );
 }
 
@@ -581,6 +503,10 @@ function Finished(props) {
       }
     >
       <Reopen {...props} step={step} />
+      <ButtonLink variant="outline" href={folderHref(props.engagement.id)}>
+        <FileCheck2 data-icon="inline-start" />
+        Customer copies
+      </ButtonLink>
     </Panel>
   );
 }

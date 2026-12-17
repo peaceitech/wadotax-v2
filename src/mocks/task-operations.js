@@ -39,6 +39,7 @@ export function createTaskOperations({
     });
   };
   const now = () => new Date().toISOString();
+  const ownsDetails = (source) => ["appointment", "ticket"].includes(source);
   const record = (kind, { customerId, engagementId, task }) =>
     log(kind, customerId, engagementId, { subject: task });
 
@@ -86,6 +87,10 @@ export function createTaskOperations({
     if (!waiting && open) close(open);
   }
 
+  // One open request for a call per customer, however often they ask.
+  const findCallback = (customerId) =>
+    findOpen((task) => task.customerId === customerId && task.callbackTopic);
+
   // Whether the reason for a finished task still stands.
   function isStillNeeded(task) {
     const { engagementId, checkKey, appointmentId } = task;
@@ -102,8 +107,10 @@ export function createTaskOperations({
         );
       case "appointment":
         return store.find("appointments", appointmentId).status === "booked";
-      // An answer is checked again by correcting the intake, and a document
-      // by returning it to review.
+      case "callback":
+        return !findCallback(task.customerId);
+      // An answer is checked again by correcting the intake, a document by
+      // returning it to review, and a question by opening it again.
       default:
         return false;
     }
@@ -124,11 +131,11 @@ export function createTaskOperations({
         mayDo("follow_ups.manage") &&
         mayDo(getTaskPermission(task)) &&
         isStillNeeded(task),
-      // An appointment sets the details of its own task.
+      // An appointment or a question sets the details of its own task.
       mayEdit:
         task.status === "open" &&
         mayDo("follow_ups.manage") &&
-        getTaskSource(task) !== "appointment",
+        !ownsDetails(getTaskSource(task)),
     };
   }
 
@@ -189,7 +196,7 @@ export function createTaskOperations({
       const changes = parse(updateFollowUpSchema, input);
       const task = store.find("followUps", changes.id);
       const source = getTaskSource(task);
-      if (task.status !== "open" || source === "appointment")
+      if (task.status !== "open" || ownsDetails(source))
         throw new ServiceError("conflict");
       const changed = (key) => key in changes && changes[key] !== task[key];
       if (changed("task") && source !== "manual")
@@ -242,5 +249,13 @@ export function createTaskOperations({
     const { open, reminders } = countTasks(store.all("followUps"), getToday());
     return { open, reminders };
   };
-  return { operations, add, close, findOpen, syncReview, summarize };
+  return {
+    operations,
+    add,
+    close,
+    findOpen,
+    findCallback,
+    syncReview,
+    summarize,
+  };
 }

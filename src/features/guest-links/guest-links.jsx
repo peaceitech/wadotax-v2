@@ -22,6 +22,7 @@ const variants = {
   active: "success",
   expired: "secondary",
   revoked: "destructive",
+  used: "info",
 };
 
 // The links that a customer can use for one case without an account. Making

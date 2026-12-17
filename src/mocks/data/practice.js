@@ -35,6 +35,14 @@ export const proofs = [
     "Tesfaye Logistics Ltd. confirms Samuel Tesfaye as director for company services.",
   ],
   [
+    "director_1024",
+    "cus_1024",
+    "org_031",
+    "director",
+    "services",
+    "Miller Home Care Inc. confirms Nathan Girma as director for company services.",
+  ],
+  [
     "letter_027_A",
     "cus_1042",
     "org_027",

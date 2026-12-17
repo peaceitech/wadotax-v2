@@ -9,6 +9,7 @@ import {
   ClipboardList,
   FileText,
   MessageCircleQuestion,
+  Plus,
   ReceiptText,
 } from "lucide-react";
 import {
@@ -24,6 +25,7 @@ import {
   engagementHref,
   intakeHref,
   preparationHref,
+  ticketHref,
 } from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { getDuePhrase } from "@/features/work-queue/due-date";
@@ -146,16 +148,30 @@ export function CompletedWork({ work }) {
 }
 
 // Questions and requests that are not a paid service.
-export function Tickets({ customerId }) {
-  const { revision } = useStaff();
+export function Tickets({ customer, openWork }) {
+  const { revision, can, openPanel } = useStaff();
+  const customerId = customer.id;
   const request = useRequest(
     (signal) => tickets.list({ customerId }, { signal }),
     `${customerId} ${revision}`,
     { keepPrevious: true },
   );
   return (
-    <Section title="Tickets" count={request.data?.items.length}>
-      <Loaded request={request} label="Loading tickets">
+    <Section
+      title="Questions and requests"
+      count={request.data?.items.length}
+      action={
+        can("tickets.manage") && (
+          <SectionAction
+            onClick={() => openPanel({ kind: "ticket", customer, openWork })}
+          >
+            <Plus data-icon="inline-start" />
+            New request
+          </SectionAction>
+        )
+      }
+    >
+      <Loaded request={request} label="Loading questions">
         {({ items }) =>
           items.length ? (
             <ul>
@@ -168,15 +184,26 @@ export function Tickets({ customerId }) {
                     item.reference,
                     ticketKindLabels[item.kind],
                     item.ownerName,
-                    item.dueOn && getDuePhrase(item.dueOn),
+                    item.status === "open" &&
+                      item.dueOn &&
+                      getDuePhrase(item.dueOn),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
+                  href={ticketHref(item.id)}
                   end={
                     <Badge
-                      variant={item.status === "open" ? "info" : "secondary"}
+                      variant={
+                        item.needsReview
+                          ? "warning"
+                          : item.status === "open"
+                            ? "info"
+                            : "secondary"
+                      }
                     >
-                      {ticketStatusLabels[item.status]}
+                      {item.needsReview
+                        ? "Check deadline"
+                        : ticketStatusLabels[item.status]}
                     </Badge>
                   }
                 />

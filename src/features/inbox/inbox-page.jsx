@@ -13,6 +13,7 @@ import {
   LockKeyhole,
   Mail,
   MessageCircle,
+  MessageCircleQuestion,
   MessageSquareText,
   MessagesSquare,
   MonitorSmartphone,
@@ -228,9 +229,10 @@ function Thread({ customerId, asked, wanted }) {
 
   // Opening a conversation reads it for the whole team, up to its newest
   // message here.
-  const newest = data?.history.items.find(
+  const received = data?.history.items.find(
     ({ direction }) => direction === "inbound",
-  )?.id;
+  );
+  const newest = received?.id;
   const unread = data?.conversation.unread ?? 0;
   const mayRead = asked && can("customers.contact");
   useEffect(() => {
@@ -295,6 +297,18 @@ function Thread({ customerId, asked, wanted }) {
             >
               <ListPlus data-icon="inline-start" />
               New task
+            </Button>
+          )}
+          {can("tickets.manage") && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                openPanel({ kind: "ticket", ...context, source: received })
+              }
+            >
+              <MessageCircleQuestion data-icon="inline-start" />
+              New request
             </Button>
           )}
           {can("appointments.manage") && (

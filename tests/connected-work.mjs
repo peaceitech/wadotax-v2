@@ -464,6 +464,7 @@ test("an upload link takes one item and opens nothing else", async () => {
     "scope",
     "service",
     "taxYear",
+    "used",
   ]);
   for (const refused of [
     access.getHome(),
@@ -551,7 +552,7 @@ test("the portal shows one customer their own work and no staff details", async 
   provider.openPortal(MERON);
   const home = await access.getHome();
   assert.equal(home.services[0].id, MERON_CASE);
-  assert.equal(home.nextAction.kind, "upload");
+  assert.equal(home.actions[0].kind, "upload");
   assert.equal(home.appointments[0].time, "10:00");
   assert.equal(draft.status, "draft");
   assert.deepEqual(home.invoices, []);
@@ -572,7 +573,7 @@ test("one story: book, upload as the customer, move, cancel", async () => {
   const { access } = customer;
   const booked = await book({ customerId: MERON, engagementId: MERON_CASE });
   provider.openPortal(MERON);
-  const { nextAction } = await access.getHome();
+  const [nextAction] = (await access.getHome()).actions;
   await access.uploadToCase({
     engagementId: nextAction.serviceId,
     requirementKey: nextAction.document.key,
@@ -608,6 +609,13 @@ test("progress uses the customer's words for every stage", () => {
   assert.equal(
     at("in_progress", { preparation: { state: "awaiting_authorization" } }),
     "needs_approval",
+  );
+  // Nothing to ask for while the filing requirement is open.
+  assert.equal(
+    at("in_progress", {
+      preparation: { state: "awaiting_authorization", filingGap: "no_form" },
+    }),
+    "reviewed",
   );
   assert.equal(at("ready", { closedAt: today }), "completed");
 });

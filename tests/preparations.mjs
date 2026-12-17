@@ -251,23 +251,28 @@ test("new evidence withdraws an approval", async () => {
 });
 
 test("authorization is separate, and belongs to one revision", async () => {
-  const { get, step, engagements } = setup();
-  const values = { revision: 1, confirmed: true, signedOn: today };
-  const asked = await step("requestAuthorization", T2, { channel: "email" });
-  assert.equal(asked.state, "awaiting_authorization");
-  await assert.rejects(
-    step("recordAuthorization", T2, { ...values, method: "portal_approval" }),
-    failsWith("validation_failed", "method"),
+  const { get, step, engagements, signatures } = setup();
+  // Staff have no way to record an approval themselves.
+  assert.ok(
+    !("recordAuthorization" in createServices(() => ({})).preparations),
   );
-  await assert.rejects(
-    step("recordAuthorization", T2, {
-      ...values,
-      method: "signed_form",
-      signedOn: "2026-01-01",
-    }),
-    failsWith("validation_failed", "signedOn"),
-  );
-  await step("recordAuthorization", T2, { ...values, method: "signed_form" });
+  const { id, version } = await signatures.create({
+    engagementId: T2,
+    revision: 1,
+    signerId: "cus_1024",
+    method: "paper",
+  });
+  assert.equal((await get(T2)).state, "awaiting_authorization");
+  const received = await signatures.recordPaper({
+    id,
+    version,
+    pages: 2,
+    location: "Tray A",
+    signedOn: today,
+  });
+  // Receiving the paper is not checking it.
+  assert.equal((await get(T2)).state, "awaiting_authorization");
+  await signatures.verify({ id, version: received.version, confirmed: true });
   const { preparation, stage, closedAt } = await engagements.get({ id: T2 });
   assert.equal(preparation.state, "ready_to_file");
   assert.equal(preparation.filingStatus, "ready_to_file");
@@ -280,6 +285,25 @@ test("authorization is separate, and belongs to one revision", async () => {
   });
   assert.equal(reopened.authorization, null);
   assert.equal((await get(T2)).filingStatus, "not_filed");
+});
+
+test("an approved GST/HST return waits for its filing requirement", async () => {
+  const { get, step, signatures } = setup();
+  const approved = await step("approve", GST, { revision: 1, confirmed: true });
+  assert.equal(approved.state, "awaiting_authorization");
+  assert.equal(approved.filingStatus, "not_filed");
+  assert.equal(approved.filingGap, "no_form");
+  for (const method of ["portal", "email", "paper"])
+    await assert.rejects(
+      signatures.create({
+        engagementId: GST,
+        revision: 1,
+        signerId: "cus_1042",
+        method,
+      }),
+      failsWith("conflict"),
+    );
+  assert.equal((await get(GST)).filingStatus, "not_filed");
 });
 
 test("bookkeeping ends with the approval and is never filed", async () => {
@@ -295,10 +319,7 @@ test("bookkeeping ends with the approval and is never filed", async () => {
     [done.state, done.filingStatus],
     ["approved", "not_applicable"],
   );
-  await assert.rejects(
-    step("requestAuthorization", "eng_3213", { channel: "email" }),
-    failsWith("conflict"),
-  );
+  assert.equal(done.filingGap, null);
 });
 
 test("other roles see the work and cannot decide on it", async () => {

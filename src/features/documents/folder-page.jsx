@@ -20,6 +20,7 @@ import { DocumentActions, RoleNotice } from "./documents-page";
 import { Documents } from "./documents";
 import { FileEntries } from "./file-entries";
 import { describeCase } from "./parts";
+import { Releases } from "./releases";
 
 // The folder of one case: its own checklist and its own files.
 export function FolderPage({ engagementId }) {
@@ -91,6 +92,7 @@ function Folder({ engagementId }) {
         <Documents customer={customer} engagementId={engagement.id} />
         <div className="min-w-0 space-y-4">
           <FileEntries engagementId={engagement.id} />
+          <Releases engagementId={engagement.id} />
           <div className="flex flex-wrap gap-2.5">
             <ButtonLink variant="outline" href={engagementHref(engagement.id)}>
               Open case

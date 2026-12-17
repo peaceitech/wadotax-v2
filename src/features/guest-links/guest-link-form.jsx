@@ -1,25 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import {
-  CircleCheck,
-  Copy,
-  Link2,
-  LockKeyhole,
-  MonitorSmartphone,
-} from "lucide-react";
+import { CircleCheck, Link2, LockKeyhole } from "lucide-react";
 import { ErrorNotice } from "@/components/shared/error-notice";
-import { Field, SelectField } from "@/components/shared/field";
+import { SelectField } from "@/components/shared/field";
+import { SecretLink } from "@/components/shared/secret-link";
 import { Loaded, Notice } from "@/components/shared/section";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { useRequest } from "@/hooks/use-request";
 import { useSave } from "@/hooks/use-save";
 import { guestLinkDays, guestScopes } from "@/lib/constants";
-import { formatDate, getToday } from "@/lib/dates";
+import { getToday } from "@/lib/dates";
 import {
   contactBlockLabels,
   getWorkLabel,
@@ -27,10 +20,6 @@ import {
   toOptions,
 } from "@/lib/labels";
 import { documentRequirements, engagements, guestLinks } from "@/services";
-
-// The secret follows the #, so browsers never send it to a server or in a
-// referrer. The guest page takes it out of the address at once.
-const guestPath = (token) => `/guest#${token}`;
 
 // Makes a link with one purpose for one case. Staff hand it over themselves.
 export function GuestLinkForm({ engagementId }) {
@@ -87,7 +76,12 @@ function Form({ engagement, missing }) {
     return (
       <div className="space-y-4">
         {who}
-        <Made link={link} onDone={closePanel} />
+        <SecretLink
+          label="Guest link"
+          path={`/guest#${link.token}`}
+          expiresOn={getToday(new Date(link.expiresAt))}
+          onDone={closePanel}
+        />
       </div>
     );
   return (
@@ -147,60 +141,5 @@ function Form({ engagement, missing }) {
         </Button>
       </div>
     </form>
-  );
-}
-
-// The only time that the secret is shown.
-function Made({ link, onDone }) {
-  const router = useRouter();
-  const [copied, setCopied] = useState(false);
-  const address = `${window.location.origin}${guestPath(link.token)}`;
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(address);
-      setCopied(true);
-    } catch {
-      // Not allowed here. The address can still be selected.
-    }
-  }
-  return (
-    <>
-      <Notice icon={CircleCheck}>
-        Link created. Copy it now, because it is not shown again. It stops
-        working on{" "}
-        {formatDate(getToday(new Date(link.expiresAt)), { dateStyle: "long" })}.
-        Nothing was sent.
-      </Notice>
-      <Field label="Guest link">
-        {(control) => (
-          <Input
-            {...control}
-            readOnly
-            value={address}
-            onFocus={(event) => event.target.select()}
-          />
-        )}
-      </Field>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Demonstration only. The link works in this tab until you refresh.
-      </p>
-      <div className="flex flex-wrap justify-end gap-3 border-t pt-4">
-        <Button
-          variant="ghost"
-          onClick={() => {
-            onDone();
-            router.push(guestPath(link.token));
-          }}
-        >
-          <MonitorSmartphone data-icon="inline-start" />
-          Open as the customer
-        </Button>
-        <Button variant="outline" onClick={copy}>
-          <Copy data-icon="inline-start" />
-          {copied ? "Copied" : "Copy link"}
-        </Button>
-        <Button onClick={onDone}>Done</Button>
-      </div>
-    </>
   );
 }

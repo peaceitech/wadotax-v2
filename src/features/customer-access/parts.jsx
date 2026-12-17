@@ -43,35 +43,47 @@ const tones = {
 };
 
 // How far one service is, in five steps.
-export function ServiceProgress({ item, children }) {
-  const { step, status } = item.progress;
+export function ServiceSteps({ progress: { step, status } }) {
   const current = customerSteps.indexOf(step);
   const finished = status === "completed";
+  return (
+    <ol className={styles.steps}>
+      {customerSteps.map((name, index) => (
+        <li
+          key={name}
+          data-state={
+            index < current || finished
+              ? "past"
+              : index === current
+                ? "now"
+                : "next"
+          }
+          aria-current={index === current ? "step" : undefined}
+        >
+          {customerStepLabels[name]}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// One service. `turn` says who has to do something now.
+export function ServiceProgress({ item, turn, children }) {
+  const { status } = item.progress;
   return (
     <section aria-label={describeService(item)} className={styles.card}>
       <div className={styles.cardTitle}>
         <h2>{describeService(item)}</h2>
         <Badge dot variant={tones[status] ?? "info"}>
-          {customerStatusLabels[status]}
+          {turn ?? customerStatusLabels[status]}
         </Badge>
       </div>
-      <ol className={styles.steps}>
-        {customerSteps.map((name, index) => (
-          <li
-            key={name}
-            data-state={
-              index < current || finished
-                ? "past"
-                : index === current
-                  ? "now"
-                  : "next"
-            }
-            aria-current={index === current ? "step" : undefined}
-          >
-            {customerStepLabels[name]}
-          </li>
-        ))}
-      </ol>
+      {turn && (
+        <p className={styles.quiet}>
+          Case {item.reference} · {customerStatusLabels[status]}
+        </p>
+      )}
+      <ServiceSteps progress={item.progress} />
       {children}
     </section>
   );
@@ -134,7 +146,8 @@ export function SendButton({ item, send, onSent, ...button }) {
   );
 }
 
-function SendForm({ item, send, onSent, onClose }) {
+// The portal opens this in its own dialog.
+export function SendForm({ item, send, onSent, onClose }) {
   const { saving, error, save } = useSave();
   const [sample, setSample] = useState("pdf");
   const [refused, setRefused] = useState(false);

@@ -39,13 +39,18 @@ export function getNextStep(item, can) {
     case "review":
       return to(folderHref(item.id));
     case "ready":
-    case "in_progress":
+    case "in_progress": {
+      const { state, filingGap } = item.preparation;
+      // There is nothing to ask for while the filing requirement is open.
+      const label =
+        filingGap && state === "awaiting_authorization"
+          ? "Open preparation"
+          : preparing[state];
       return to(
         preparationHref(item.id),
-        can("cases.prepare")
-          ? preparing[item.preparation.state]
-          : "View preparation",
+        can("cases.prepare") ? label : "View preparation",
       );
+    }
     case "awaiting_reply":
       return to(inboxHref(item.customer.id, item.id));
     default:

@@ -18,6 +18,7 @@ const booked = [
   [1040, 3203, "daniel", tomorrow, "11:30", "office"],
   [1036, 3212, "aman", toWorkday(today), "16:30", "phone"],
   [1034, 3208, "maya", later, "10:00", "office"],
+  [1039, 3204, "daniel", later, "14:00", "office"],
 ].map(([customer, engagement, owner, date, time, kind], index) => ({
   date,
   time,
@@ -29,6 +30,7 @@ const booked = [
     kind,
     startsAt: toInstant(date, time),
     status: "booked",
+    confirmedAt: null,
     history: [
       { event: "booked", detail: null, at: at(-3), actorId: "usr_aman" },
     ],

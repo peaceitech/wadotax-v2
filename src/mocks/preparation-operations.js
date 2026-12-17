@@ -3,8 +3,6 @@ import {
   changePreparationSchema,
   decideCheckSchema,
   listPreparationsSchema,
-  recordAuthorizationSchema,
-  requestAuthorizationSchema,
   returnPreparationSchema,
   submitPreparationSchema,
 } from "../lib/schemas.js";
@@ -16,6 +14,7 @@ import {
   getFilingStatus,
   getPreparationState,
   isConfirmed,
+  isAuthorized,
   isFlagged,
   isInPreparationView,
   isReadyForReview,
@@ -46,6 +45,7 @@ export function createPreparationOperations({
   presentEngagement,
   staffName,
   tasks,
+  getSignatures,
 }) {
   const recordOf = (engagementId) =>
     store
@@ -124,8 +124,10 @@ export function createPreparationOperations({
     return { record, checks };
   }
 
-  // Approval and authorization belong to the revision they were given for.
+  // Approval and authorization belong to the revision they were given for. A
+  // request to sign it is superseded, so nobody has to settle it any more.
   function startRevision(record) {
+    getSignatures().closeTasks(record.engagementId);
     record.state = "preparing";
     record.revision += 1;
     record.submittedBy = null;
@@ -163,7 +165,8 @@ export function createPreparationOperations({
 
   const summarizeCase = (engagement) => {
     const { record, checks } = open(engagement);
-    const state = getPreparationState({ record, engagement });
+    const signature = getSignatures().getVerified(engagement);
+    const state = getPreparationState({ record, engagement, signature });
     return {
       state,
       revision: record?.revision ?? null,
@@ -172,6 +175,10 @@ export function createPreparationOperations({
       total: checks.length,
       reviewer: person(record?.reviewerId),
       filingStatus: getFilingStatus(engagement, state),
+      // Why no signature can authorize this return yet, or null.
+      filingGap: filesWithCra(engagement.service)
+        ? getSignatures().getGap(engagement)
+        : null,
     };
   };
 
@@ -204,10 +211,20 @@ export function createPreparationOperations({
         ...record.approval,
         by: staffName(record.approval.by),
       },
-      authorization: record?.authorization && {
-        ...record.authorization,
-        recordedBy: staffName(record.authorization.recordedBy),
-      },
+      authorization: isAuthorized(
+        record,
+        getSignatures().getVerified(engagement),
+      )
+        ? {
+            ...record.authorization,
+            recordedBy: staffName(record.authorization.recordedBy),
+          }
+        : null,
+      // An earlier record that no longer counts, or never had evidence.
+      hasInvalidAuthorization:
+        record?.state === "approved" &&
+        Boolean(record.authorization?.recordedAt) &&
+        !isAuthorized(record, getSignatures().getVerified(engagement)),
       history: (record?.history ?? [])
         .map(({ actorId, checkKey, ...entry }) => ({
           ...entry,
@@ -473,68 +490,20 @@ export function createPreparationOperations({
       record("preparation_returned", engagement, check.label);
       return saveChanges(engagement, next);
     },
-
-    // Asking is not having: only evidence of approval counts. Nothing is sent.
-    requestAuthorization(input) {
-      const values = parse(requestAuthorizationSchema, input);
-      const { engagement, record: next } = edit(
-        values,
-        "cases.prepare",
-        "approved",
-      );
-      if (!filesWithCra(engagement.service) || next.authorization?.recordedAt)
-        throw new ServiceError("conflict");
-      checkContact(
-        store.find("customers", engagement.customerId),
-        values.channel,
-      );
-      next.authorization = {
-        revision: next.revision,
-        requestedAt: new Date().toISOString(),
-        channel: values.channel,
-        recordedAt: null,
-      };
-      addEvent(next, "authorization_requested", { detail: values.channel });
-      record("authorization_requested", engagement);
-      return saveChanges(engagement, next);
-    },
-    recordAuthorization(input) {
-      const values = parse(recordAuthorizationSchema, input);
-      const { engagement, record: next } = edit(
-        values,
-        "cases.prepare",
-        "approved",
-      );
-      if (!filesWithCra(engagement.service) || next.authorization?.recordedAt)
-        throw new ServiceError("conflict");
-      if (values.revision !== next.revision)
-        throw new ServiceError("stale_record");
-      if (values.signedOn > getToday())
-        refuse("signedOn", "Choose today or an earlier date.");
-      // An approval from before the review was for something else.
-      if (values.signedOn < getToday(new Date(next.approval.at)))
-        refuse("signedOn", "This is before the revision was approved.");
-      if (
-        values.method === "portal_approval" &&
-        store.find("customers", engagement.customerId).accessMode !==
-          "registered"
-      )
-        refuse("method", "This customer has no portal account.");
-      next.authorization = {
-        requestedAt: null,
-        channel: null,
-        ...next.authorization,
-        revision: next.revision,
-        method: values.method,
-        signedOn: values.signedOn,
-        recordedAt: new Date().toISOString(),
-        recordedBy: getUserId(),
-      };
-      addEvent(next, "authorization_recorded", { detail: values.method });
-      record("authorization_recorded", engagement);
-      return saveChanges(engagement, next);
-    },
   };
+  function authorize(engagement, next, { signatureId, method, signedOn }) {
+    next.authorization = {
+      signatureId,
+      revision: next.revision,
+      method,
+      signedOn,
+      recordedAt: new Date().toISOString(),
+      recordedBy: getUserId(),
+    };
+    addEvent(next, "authorization_recorded", { detail: method });
+    record("authorization_recorded", engagement);
+    return saveChanges(engagement, next);
+  }
 
   function checkReviewer(record) {
     const userId = getUserId();
@@ -545,6 +514,52 @@ export function createPreparationOperations({
   return {
     operations,
     summarizeCase,
+    // The approved revision of today, or null.
+    getApproval(engagement) {
+      const { record } = open(engagement);
+      return record?.state === "approved"
+        ? { revision: record.approval.revision }
+        : null;
+    },
+    // The only way to authorize a return: after staff checked the evidence of a
+    // signature. Nothing on the staff side can call it directly.
+    recordSignature: (engagement, values) =>
+      authorize(engagement, structuredClone(open(engagement).record), values),
+    /*
+     * For demonstrations only: the same case after its preparation and review
+     * by two colleagues, so that signing can be shown at once.
+     */
+    approveSample(engagementId, preparerId, reviewerId) {
+      const engagement = store.find("engagements", engagementId);
+      const { record, checks } = open(engagement);
+      if (record.state === "approved") return;
+      const at = new Date().toISOString();
+      const next = structuredClone(record);
+      next.workingFile = {
+        name: `${engagement.reference}_working_file_r${record.revision}.pdf`,
+        revision: record.revision,
+        by: preparerId,
+      };
+      store.update("preparations", next);
+      const current = structuredClone(recordOf(engagementId));
+      for (const { key, evidence } of deriveChecks(engagement, current))
+        current.checks[key] = {
+          decision: "confirmed",
+          by: preparerId,
+          at,
+          stamp: evidence.stamp,
+        };
+      Object.assign(current, {
+        state: "approved",
+        submittedBy: preparerId,
+        submittedAt: at,
+        reviewerId,
+        approval: { by: reviewerId, at, revision: current.revision },
+      });
+      checks.forEach(({ key }) => closeTask(record.checks[key]));
+      addEvent(current, "approved", { actorId: reviewerId });
+      store.update("preparations", current);
+    },
     countViews: () => countViews(listCases()),
   };
 }

@@ -25,6 +25,8 @@ export const {
   relationships,
   reports,
   practice,
+  signatures,
+  releases,
   tickets,
   serviceOfferings,
   staffUsers,

@@ -249,5 +249,16 @@ export function createRelationshipOperations({
       );
     },
   };
-  return { operations, mayStart };
+  // Everyone whose link to a company is confirmed today, with what it allows.
+  const membersOf = (organizationId) =>
+    memberships()
+      .filter((item) => item.organizationId === organizationId)
+      .map((item) => ({
+        id: item.id,
+        customerId: item.customerId,
+        role: item.role,
+        scope: effectiveScope(item),
+      }))
+      .filter(({ scope }) => scope !== "none");
+  return { operations, mayStart, membersOf };
 }

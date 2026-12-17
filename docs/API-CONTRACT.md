@@ -110,6 +110,8 @@ The four roles are those of the prototype. The owner has not confirmed who may d
 | `documents.request`        | Yes            | Yes          | Yes       | Yes               |
 | `documents.review`         | Yes            | Yes          |           | Yes               |
 | `documents.receive`        | Yes            | Yes          |           | Yes               |
+| `documents.release`        | Yes            | Yes          |           |                   |
+| `tickets.manage`           | Yes            | Yes          | Yes       |                   |
 | `intake.manage`            | Yes            | Yes          | Yes       |                   |
 | `follow_ups.manage`        | Yes            | Yes          | Yes       | Yes               |
 | `appointments.manage`      | Yes            | Yes          | Yes       |                   |
@@ -133,7 +135,9 @@ Gaps to settle:
 - `intake.manage` covers saving, submitting and correcting an intake. Every role may read one. Reception has it because most customers answer by phone or at the desk. Completing a follow-up about an answer also needs `engagements.update`, so reception cannot settle it. The same applies to a correction from a preparation check. When reception corrects such an answer, the follow-up stays open for a preparer or admin. Confirmed by the owner on 2026-12-17.
 
 - `appointments.manage` covers booking, moving, completing and cancelling. Every role may read the schedule. `guest_links.manage` covers making and revoking a link.
-- `cases.prepare` covers decisions about checks, the working file, sending to review and the customer's authorization. `cases.review` covers approving, returning and reopening. Having both never allows someone to approve their own work. Every role may read a preparation.
+- `documents.release` covers approving, recording and withdrawing a customer copy. Verifying a document does not include it.
+- `tickets.manage` covers recording, assigning, answering and closing a request. Every role may read one and add an internal note. Checking the deadline on a notice needs `cases.prepare`.
+- `cases.prepare` covers decisions about checks, the working file, sending to review, the customer's authorization, and requesting and checking a signature. `cases.review` covers approving, returning and reopening. Having both never allows someone to approve their own work. Every role may read a preparation.
 - `billing.view` covers reading, printing and downloading. `billing.manage` covers drafts, issuing and recording payments. Without `billing.view`, billing entries are left out of a customer's activity too.
 
 **Escalation (Proposed, not built):** staff who cannot reassign or change priority send a request with a reason. Only a supervisor with the permission approves it or makes the change. The server records the requester, approver, target, reason, old and new values, outcome and time. This needs something like `POST /engagements/{id}/escalations` and a required `reason` on those changes.
@@ -471,7 +475,9 @@ The checks, review and authorization of one engagement. The server creates it wh
 - A correction or follow-up needs `reason`, `assignedTo` and `dueOn`, and creates a follow-up with a `checkKey`. Confirming that check needs a `resolution` and completes the follow-up.
 - If evidence changes during or after the review, the server starts a new revision, and the approval and authorization no longer count. Returning or reopening does the same.
 - The reviewer is named when the work is sent. The server refuses anyone who decided a check, attached the working file or sent it. `reviewers` lists who is left, and `mayReview` says whether the current person may decide.
-- Authorization applies to T1, T2 and GST/HST, for one `revision`. It has a `method` (`signed_in_person`, `signed_form` or `portal_approval`, the last for portal customers only) and `signedOn`, which is not before the approval. A request only records the channel, under the [contact rules](#when-staff-may-contact-a-customer).
+- T1, T2 and GST/HST returns need an authorization for one `revision`. It exists only when staff [verified a signature](#signature-request-proposed), and has its `signatureId`, `method` (`signed_in_person`, `portal_approval` or `e_signature`) and `signedOn`. Staff cannot record one themselves. `signed_form` exists only in earlier records.
+- `hasInvalidAuthorization` says that an earlier authorization no longer counts, or never had a checked signature. `authorization` is then `null`.
+- `filingGap` is `no_form` (GST/HST) or `quebec` while nobody has decided what such a return needs. It then stays in `awaiting_authorization`. `null` otherwise.
 - `filingStatus`: `not_applicable`, `not_tracked` (earlier work), `not_filed` or `ready_to_file`. No operation goes further.
 - `history` keeps every decision with its actor, time, revision, reason and evidence. Nothing removes an entry.
 
@@ -534,11 +540,12 @@ A conversation is a customer's messages, calls and notes. It is read from the ac
 ```
 
 - `questionKey`: set when the follow-up is about an intake answer. The task names the question and never the answer.
-- This is the only store of tasks. `source` is calculated from the other fields: `manual`, `intake`, `preparation`, `document` or `appointment`. A task points to the work and never copies it.
+- This is the only store of tasks. `source` is calculated from the other fields: `manual`, `intake`, `preparation`, `document`, `appointment` or `callback`. A task points to the work and never copies it.
 - `status`: `open`, `done`, `cancelled`. The date is today or later. Without `assignedTo`, the owner is the person who creates it.
 - `mayComplete`, `mayReopen` and `mayEdit` come from the server, for the person who asks.
 - A file that arrives makes one `document` task for its item, with no second one while the first is open. It ends when the item is decided, and cannot be completed by hand.
 - An `appointment` task follows its appointment. Completing it does not complete the appointment.
+- A `callback` task has a `callbackTopic`: `document`, `questions`, `appointment`, `billing` or `cra_letter`. A customer asked for it in the portal. It has no owner, and there is one open at most for each customer.
 - `remind` is for staff, on the due date. Nothing is sent to the customer.
 - `GET /follow-ups` takes `view` (`open`, `today`, `overdue`, `done`, `reminders`), `ownerId`, `search`, `customerId` and `engagementId`, and returns `viewCounts` for every view.
 - The dashboard's `follow_ups` view still counts engagements with the status `follow_up`, which is a different thing. Decide whether to join or rename them.
@@ -557,6 +564,7 @@ A conversation is a customer's messages, calls and notes. It is read from the ac
   "time": "09:30",
   "minutes": 30,
   "status": "booked",
+  "confirmedAt": null,
   "mayComplete": false,
   "version": 1
 }
@@ -567,6 +575,7 @@ A conversation is a customer's messages, calls and notes. It is read from the ac
 - The list is a hint. The server must check again in one transaction, and answers 409 `conflict` with the reason in `fields.time`. Two people who book at once must not both succeed.
 - Booking and its preparation task are saved together, as are moving and cancelling. A repeated request must not book twice.
 - A phone appointment follows the [contact rules](#when-staff-may-contact-a-customer) for calls. An office visit is allowed for a restricted customer.
+- `confirmedAt`: when the customer confirmed, in the portal or through staff. Confirming twice changes nothing. A new time or kind clears it, and a new staff member does not.
 - It can be completed on its day or later. Opening hours and length are samples.
 
 ### Relationships and organizations
@@ -629,7 +638,53 @@ A conversation is a customer's messages, calls and notes. It is read from the ac
 
 ### Ticket
 
-Questions and requests that are not a paid service: `id`, `reference` (`T-502`), `customerId`, `kind` (`question`, `correction`, `billing`), `subject`, `status` (`open`, `closed`), `assignedTo`, `ownerName` and `dueOn`. Screens only show them.
+Questions and requests that are not a paid service. A case is optional.
+
+- `id`, `reference` (`T-502`), `version`, `customerId`, `engagementId` or `null`, `subject`, `status` (`open`, `closed`), `assignedTo`, `priority`, `dueOn`, `escalatedAt`.
+- `kind`: `question`, `billing`, `correction`, `complaint`, `form` or `cra_letter`.
+- `channel` is how it arrived, and `activityId` the message it came from. Neither changes later.
+- `notice`, for a letter only: `customerDate` is what the customer read on it. `kind`, `period`, `deadline`, `reviewedAt` and `reviewedBy` come from a qualified person. The server never works out a deadline from the customer's date.
+- A letter is urgent from the start and cannot be closed before its deadline is checked (422).
+- `disposition` on closing: `answered`, `service_started` (needs a linked case), `no_action` or `duplicate`. Reopening keeps the history.
+- `entries`: `message` (customer), `reply` (team, for the customer), `note` (internal) and `event`. Customers get `message` and `reply` only. The server leaves the others out of the answer, not the screen.
+- `reply` tells staff how an answer reaches the customer, or the reason it cannot. A restricted contact gets none.
+- A ticket has one open task. A retry makes neither a second ticket nor a second task. Closing ends the task.
+- An attachment is a normal document with a `ticketId`. It waits for review and can be matched only to a case of the same customer.
+- `subject` and `body` are refused when they look like a SIN.
+
+### Signature request (Proposed)
+
+Asks one person to sign the form for one approved revision. The request and its evidence are not the authorization. Only `verify` authorizes a return.
+
+- `id`, `version`, `engagementId`, `revision`, `form` (`t183`, `t183corp`), `signerId`, `method` (`portal`, `email`, `paper`), `expiresAt` (7 days), `signedAt`, `signedOn`, `help`, `reason`, `evidence` and `history`.
+
+| `state`      | Meaning                                                                       |
+| ------------ | ----------------------------------------------------------------------------- |
+| `pending`    | Waits for the signer                                                          |
+| `signed`     | Evidence arrived. Staff have not checked it, and nothing is authorized        |
+| `verified`   | Staff compared the evidence. The revision is authorized                       |
+| `expired`    | The time ended                                                                |
+| `declined`   | The signer said no                                                            |
+| `void`       | Staff ended it: wrong details, another method or evidence that does not match |
+| `superseded` | The approved revision changed. The record stays and authorizes nothing        |
+
+- The signer is the customer for a T1, and a verified director with the `services` scope for a T2. GST/HST and Quebec have no form, so `gap` is `no_form` or `quebec`, and the return cannot become ready to file. Neither is exempt: the owner must review what they need first.
+- `block` is `restricted`, `authority`, `contact_changed` or `unverified`. It is checked when the request is made, opened, signed and verified. A change of email or phone stops an open request for good, also when the old details return. The same goes for a director whose link was revoked and confirmed again. Compare a counter of contact changes and the ID of the link, not the values. Releases follow the same rule.
+- Only `portal` needs an account. `email` gives a one-time token for `/sign#token`, which opens this document only. It is a separate grant from a guest link.
+- For paper, staff record the pages, the place and the date. No operation lets staff sign.
+- A new request replaces a pending one. Signed evidence must be checked or voided first. Nothing is deleted.
+- Needing staff, such as evidence to check, help, paper or a decline, makes one task.
+
+### Release (Proposed)
+
+A copy for one recipient. Approval, delivery and opening are three facts.
+
+- `id`, `version`, `engagementId`, `recipientId`, `method` (`portal`, `protected_email`, `pickup`), `files`, `approvedBy`, `approvedAt`, `deliveredAt`, `openedAt`, `withdrawnAt`.
+- `state`: `approved`, `released` (in the portal), `opened`, `delivered`, `on_hold` or `withdrawn`.
+- The server lists the files that may be chosen: the approved work, a verified signed form and verified documents of this case. Drafts, unchecked, rejected, held and unmatched files, certificates and notes are never in the list.
+- The recipient is the customer, or for a company also a verified member with a fitting scope.
+- A changed contact, revision, file or authority puts an open copy `on_hold`. The record stays. Each opening checks all of it again.
+- A protected email is recorded by staff after it was sent elsewhere. Nothing is sent.
 
 ### Staff user
 
@@ -652,6 +707,22 @@ Intake, work, filing and billing are separate facts about an engagement. Prepara
 - The stage stays `in_progress` from the start of the work until it is completed. `awaiting_reply` means waiting for the customer's answer, not for approval, and pauses the decisions.
 - `filingStatus` still needs `submitted`, `accepted` and `rejected`. Submitted, accepted and assessed are different events. An assessment arrives later and may change the amounts.
 - Still to decide: from `rejected` back to preparation, a customer who withdraws an approval, cancelled work, reopening completed work, and the completion criteria for each service. Nothing in the mock completes a case.
+
+### Required before filing (Step 26)
+
+The owner confirmed this rule on 2026-12-17. The mock follows it in `authorizesFiling` (`src/lib/workflow/signatures.js`). The screens only explain it, so **the API must enforce all of it**:
+
+1. Work out `ready_to_file` from the records on every read. Never accept it, or an authorization, from a client or a staff role, also not from an admin.
+2. Require a signature request that is `verified`, on the form of the service, for the same customer or company, engagement, period and approved revision, from someone who may still sign.
+3. Require complete evidence: the signed file and the provider's certificate for an electronic signature, and the scan, pages and place for paper. Check the provider's events and the checksum of the files before `verified`.
+4. A receipt of paper, a signature that nobody checked, a phone call, an intake, an engagement agreement or access to the CRA account authorizes nothing.
+5. Refuse `pending`, `signed`, `expired`, `declined`, `void` and `superseded`. A director whose link was revoked no longer authorizes, also after the signature was verified.
+6. Check it again in the same transaction that records a filing, and answer 409 `conflict` when it fails.
+7. Earlier approvals without such a signature do not count. When data is moved, keep them as history and mark them as not authorized.
+8. GST/HST and Quebec returns stay blocked until the owner decided what they need. No default and no exemption.
+9. Write each verification, refusal and end of an authorization to the audit record, with the actor and the time.
+
+Still open: whether a change of contact details after a signature was verified matters (today it does not), and how a customer takes back an approval. Today staff reopen the work, which starts a new revision.
 
 **Adjusting a filed T1.** The filed return stays unchanged. The proposal is a linked adjustment with `originalEngagementId`, a reason, an owner, a date and evidence. It is never a second original T1.
 
@@ -854,44 +925,49 @@ A file counts as `received` only after the server confirms it. Developer 1 decid
 
 The frontend already works against these operations, using fictional data. This table is for mapping them to the API; the paths are proposals.
 
-| Service operation                                                                                           | Proposed request                                                         |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `customers.list`, `get`, `create`, `update`                                                                 | `/customers`, `/customers/{id}`                                          |
-| `customers.getPosition`                                                                                     | `GET /customers/{id}/position`                                           |
-| `customers.findMatches`                                                                                     | `POST /customers/duplicate-check`                                        |
-| `engagements.list`, `get`, `create`, `update`                                                               | `/engagements`, `/engagements/{id}`                                      |
-| `intake.get`, `saveDraft`, `submit`, `reopen`                                                               | `/engagements/{id}/intake`, `…/draft`, `…/submit`, `…/reopen`            |
-| `documentRequirements.list`, `update`                                                                       | `/engagements/{id}/document-requirements`, `/document-requirements/{id}` |
-| `documentRequirements.request`                                                                              | `POST /engagements/{id}/document-requests`                               |
-| `documents.list`, `get`, `receive`                                                                          | `/documents`, `/documents/{id}`                                          |
-| `documents.attachScan`, `match`, `unmatch`                                                                  | `POST /documents/{id}/scan`, `…/match`, `…/unmatch`                      |
-| `documents.verify`, `reject`, `reopen`                                                                      | `POST /documents/{id}/verify`, `…/reject`, `…/reopen`                    |
-| `documents.upload`                                                                                          | `POST /document-requirements/{id}/uploads`, for customer sessions        |
-| `documents.listFolders`, `listMissing`                                                                      | `/document-folders`, `/missing-documents`                                |
-| `documents.listRequests`, `listActivity`                                                                    | `/document-requests`, `/document-activity`                               |
-| `preparations.list`, `get`                                                                                  | `/preparations`, `/engagements/{id}/preparation`                         |
-| `preparations.decide`, `attachWorkingFile`                                                                  | `POST …/preparation/decisions`, `…/working-file`                         |
-| `preparations.submit`, `approve`, `sendBack`                                                                | `POST …/preparation/submit`, `…/approve`, `…/return`                     |
-| `preparations.requestAuthorization`                                                                         | `POST …/preparation/authorization-requests`                              |
-| `preparations.recordAuthorization`                                                                          | `POST …/preparation/authorization`                                       |
-| `invoices.list`, `getSummary`, `get`                                                                        | `/invoices`, `/invoices/summary`, `/invoices/{id}`                       |
-| `invoices.create`, `update`, `issue`                                                                        | `POST /invoices`, `PATCH /invoices/{id}`, `POST /invoices/{id}/issue`    |
-| `invoices.recordPayment`, `payments.list`                                                                   | `POST /invoices/{id}/payments`, `GET /payments`                          |
-| `activity.list`, `notes.create`, `communications.create`                                                    | `/customers/{id}/activity`, `…/notes`, `…/communications`                |
-| `followUps.list`, `create`, `update`                                                                        | `/follow-ups`, `/follow-ups/{id}`                                        |
-| `followUps.complete`, `reopen`                                                                              | `POST /follow-ups/{id}/complete`, `…/reopen`                             |
-| `conversations.list`, `get`, `markRead`                                                                     | `/conversations`, `/conversations/{customerId}`, `…/read`                |
-| `appointments.list`, `get`, `getDay`                                                                        | `/appointments`, `/appointments/{id}`, `/appointments/availability`      |
-| `appointments.create`, `move`, `complete`, `cancel`                                                         | `POST /appointments`, `PATCH /appointments/{id}`, `POST …/{action}`      |
-| `guestLinks.list`, `create`, `revoke`                                                                       | `/engagements/{id}/guest-links`, `DELETE /guest-links/{id}`              |
-| `relationships.addFamily`, `removeFamily`, `organizations`, `addMembership`, `evidence`, `verify`, `revoke` | See Relationship changes below                                           |
-| `reports.list`, `exportCsv`                                                                                 | See Practice reports below                                               |
-| `practice.team`, `updateStaff`, `office`, `updateOffice`, `activity`                                        | See Practice administration below                                        |
-| `relationships.list`, `tickets.list`                                                                        | `/customers/{id}/relationships`, `…/tickets`                             |
-| `serviceOfferings.list`                                                                                     | `GET /service-offerings` (new): services and fees. A fee may be `null`   |
-| `staffUsers.list`                                                                                           | `GET /staff-users` (new): for assigning work                             |
-| `currentUser.get`, `update`                                                                                 | `GET /me`, `PATCH /me`                                                   |
-| `dashboard.getSummary`, `getTrends`                                                                         | `/dashboard/summary`, `/dashboard/trends`                                |
+| Service operation                                                                                           | Proposed request                                                                  |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `customers.list`, `get`, `create`, `update`                                                                 | `/customers`, `/customers/{id}`                                                   |
+| `customers.getPosition`                                                                                     | `GET /customers/{id}/position`                                                    |
+| `customers.findMatches`                                                                                     | `POST /customers/duplicate-check`                                                 |
+| `engagements.list`, `get`, `create`, `update`                                                               | `/engagements`, `/engagements/{id}`                                               |
+| `intake.get`, `saveDraft`, `submit`, `reopen`                                                               | `/engagements/{id}/intake`, `…/draft`, `…/submit`, `…/reopen`                     |
+| `documentRequirements.list`, `update`                                                                       | `/engagements/{id}/document-requirements`, `/document-requirements/{id}`          |
+| `documentRequirements.request`                                                                              | `POST /engagements/{id}/document-requests`                                        |
+| `documents.list`, `get`, `receive`                                                                          | `/documents`, `/documents/{id}`                                                   |
+| `documents.attachScan`, `match`, `unmatch`                                                                  | `POST /documents/{id}/scan`, `…/match`, `…/unmatch`                               |
+| `documents.verify`, `reject`, `reopen`                                                                      | `POST /documents/{id}/verify`, `…/reject`, `…/reopen`                             |
+| `documents.upload`                                                                                          | `POST /document-requirements/{id}/uploads`, for customer sessions                 |
+| `documents.listFolders`, `listMissing`                                                                      | `/document-folders`, `/missing-documents`                                         |
+| `documents.listRequests`, `listActivity`                                                                    | `/document-requests`, `/document-activity`                                        |
+| `preparations.list`, `get`                                                                                  | `/preparations`, `/engagements/{id}/preparation`                                  |
+| `preparations.decide`, `attachWorkingFile`                                                                  | `POST …/preparation/decisions`, `…/working-file`                                  |
+| `preparations.submit`, `approve`, `sendBack`                                                                | `POST …/preparation/submit`, `…/approve`, `…/return`                              |
+| `invoices.list`, `getSummary`, `get`                                                                        | `/invoices`, `/invoices/summary`, `/invoices/{id}`                                |
+| `invoices.create`, `update`, `issue`                                                                        | `POST /invoices`, `PATCH /invoices/{id}`, `POST /invoices/{id}/issue`             |
+| `invoices.recordPayment`, `payments.list`                                                                   | `POST /invoices/{id}/payments`, `GET /payments`                                   |
+| `activity.list`, `notes.create`, `communications.create`                                                    | `/customers/{id}/activity`, `…/notes`, `…/communications`                         |
+| `followUps.list`, `create`, `update`                                                                        | `/follow-ups`, `/follow-ups/{id}`                                                 |
+| `followUps.complete`, `reopen`                                                                              | `POST /follow-ups/{id}/complete`, `…/reopen`                                      |
+| `conversations.list`, `get`, `markRead`                                                                     | `/conversations`, `/conversations/{customerId}`, `…/read`                         |
+| `appointments.list`, `get`, `getDay`                                                                        | `/appointments`, `/appointments/{id}`, `/appointments/availability`               |
+| `customers.listActions`                                                                                     | `GET /customers/{id}/actions`                                                     |
+| `appointments.create`, `move`, `confirm`, `complete`, `cancel`                                              | `POST /appointments`, `PATCH /appointments/{id}`, `POST …/{action}`               |
+| `guestLinks.list`, `create`, `revoke`                                                                       | `/engagements/{id}/guest-links`, `DELETE /guest-links/{id}`                       |
+| `relationships.addFamily`, `removeFamily`, `organizations`, `addMembership`, `evidence`, `verify`, `revoke` | See Relationship changes below                                                    |
+| `reports.list`, `exportCsv`                                                                                 | See Practice reports below                                                        |
+| `practice.team`, `updateStaff`, `office`, `updateOffice`, `activity`                                        | See Practice administration below                                                 |
+| `relationships.list`, `tickets.list`                                                                        | `/customers/{id}/relationships`, `…/tickets`                                      |
+| `tickets.get`, `create`, `update`                                                                           | `/tickets/{id}`, `POST /tickets`, `PATCH /tickets/{id}`                           |
+| `tickets.reviewNotice`, `reply`, `addNote`, `close`, `reopen`                                               | `POST /tickets/{id}/notice-review`, `…/replies`, `…/notes`, `…/close`, `…/reopen` |
+| `signatures.list`, `create`                                                                                 | `/engagements/{id}/signature-requests`                                            |
+| `signatures.recordPaper`, `verify`, `void`                                                                  | `POST /signature-requests/{id}/paper`, `…/verify`, `…/void`                       |
+| `releases.list`, `create`                                                                                   | `/engagements/{id}/releases`, `/customers/{id}/releases`                          |
+| `releases.recordDelivery`, `withdraw`                                                                       | `POST /releases/{id}/delivery`, `…/withdraw`                                      |
+| `serviceOfferings.list`                                                                                     | `GET /service-offerings` (new): services and fees. A fee may be `null`            |
+| `staffUsers.list`                                                                                           | `GET /staff-users` (new): for assigning work                                      |
+| `currentUser.get`, `update`                                                                                 | `GET /me`, `PATCH /me`                                                            |
+| `dashboard.getSummary`, `getTrends`                                                                         | `/dashboard/summary`, `/dashboard/trends`                                         |
 
 Customers use a separate set, in `src/services/customer.js`. See [Guest access and the portal](#guest-access-and-the-portal-proposed).
 
@@ -964,23 +1040,36 @@ The mock server had to choose a behaviour for these. None is decided.
 32. Anyone with `follow_ups.manage` may give a task to any active colleague.
 33. Opening a conversation reads it for the whole team.
 34. Guest links are refused for a customer whose contact is restricted, and for a completed case. An upload link needs a document that is missing.
-35. An upload link keeps working after the file arrives, and then shows only that it was received. If the file is rejected, the same link accepts another.
-36. The portal shows issued invoices and never a draft. It offers no downloads, because nobody has decided who releases a file.
+35. An upload link takes one file. Afterwards it shows only whether that file was received, and a second file answers 409 `conflict`. If the file is rejected, staff make a new link. A file that is refused at once, such as a ZIP, does not use the link.
+36. The portal shows issued invoices and never a draft. It offers only copies that staff released.
 37. Review tasks are made for files that arrive from now on, not for older ones.
+38. The date of a customer's action is the `dueOn` of its engagement, the date of the next action and not the legal deadline. Confirming a visit is due on the day of the visit.
+39. Customers may see that paper was received, and that a document was verified. They see a rejection reason only as one of the fixed reasons, never the note of the reviewer.
+40. A reply about a case is given by phone or at the office until there is a sign-in.
+41. A call back goes to the whole team, due on the next working day. It is refused when the customer may not be called, and the portal does not say why.
+42. The portal shows the last digits of the phone number and part of the email, and changes neither.
 
 ## Guest access and the portal (Proposed)
 
-| Method and path                      | Service operation                   | Purpose                                     |
-| ------------------------------------ | ----------------------------------- | ------------------------------------------- |
-| `GET /engagements/{id}/guest-links`  | `guestLinks.list`                   | Links of a case, without their secrets      |
-| `POST /engagements/{id}/guest-links` | `guestLinks.create`                 | Staff create a link with scope and expiry   |
-| `DELETE /guest-links/{id}`           | `guestLinks.revoke`                 | Staff revoke a link                         |
-| `POST /guest/sessions`               | `access.openLink`                   | Exchange a link token for a limited session |
-| `GET /guest/engagement`              | `access.getLink`                    | Only what the link permits                  |
-| `POST /guest/uploads`                | `access.uploadToLink`               | Send the one document of the link           |
-| `GET /portal`                        | `access.getHome`                    | Everything on the portal home               |
-| `POST /portal/uploads`               | `access.uploadToCase`               | Send a missing document of an own case      |
-| `/portal/engagements/{id}/intake`    | `intake.get`, `saveDraft`, `submit` | The shared intake, for an own case          |
+| Method and path                                             | Service operation                                      | Purpose                                     |
+| ----------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------- |
+| `GET /engagements/{id}/guest-links`                         | `guestLinks.list`                                      | Links of a case, without their secrets      |
+| `POST /engagements/{id}/guest-links`                        | `guestLinks.create`                                    | Staff create a link with scope and expiry   |
+| `DELETE /guest-links/{id}`                                  | `guestLinks.revoke`                                    | Staff revoke a link                         |
+| `POST /guest/sessions`                                      | `access.openLink`                                      | Exchange a link token for a limited session |
+| `GET /guest/engagement`                                     | `access.getLink`                                       | Only what the link permits                  |
+| `POST /guest/uploads`                                       | `access.uploadToLink`                                  | Send the one document of the link           |
+| `GET /portal`                                               | `access.getHome`                                       | Everything the portal shows                 |
+| `POST /portal/appointments/{id}/confirmation`               | `access.confirmAppointment`                            | Confirm an own, coming visit                |
+| `POST /portal/callback-requests`                            | `access.requestCallback`                               | Ask for a call, with a `topic`              |
+| `POST /portal/uploads`                                      | `access.uploadToCase`                                  | Send a missing document of an own case      |
+| `/portal/engagements/{id}/intake`                           | `intake.get`, `saveDraft`, `submit`                    | The shared intake, for an own case          |
+| `POST /sign/sessions`                                       | `access.openInvitation`                                | Exchange an invitation for one document     |
+| `GET /portal/signature-requests/{id}`, `GET /sign/document` | `access.getSignature`                                  | The whole document, before signing          |
+| `POST …/sign`, `…/decline`, `…/help`                        | `access.sign`, `declineSignature`, `askAboutSignature` | Sign, refuse, or ask for help or paper      |
+| `POST /portal/downloads/{id}`                               | `access.openFile`                                      | Open a released copy                        |
+| `POST /portal/tickets`, `GET /portal/tickets/{id}`          | `access.createTicket`, `getTicket`                     | Ask, and read the own thread                |
+| `POST /portal/tickets/{id}/messages`                        | `access.replyToTicket`                                 | Add to the own thread                       |
 
 - A link has one `scope`: `upload`, with one `requirementKey`, or `status`. It expires after 1, 3, 7 or 14 days.
 - The `token` is in the answer to creating the link, and never again. The address is `/guest#token`: the part after `#` is not sent to a server, and the page removes it at once.
@@ -988,6 +1077,9 @@ The mock server had to choose a behaviour for these. None is decided.
 - An unknown, expired and revoked link all answer 410 `guest_link_expired`, so that nobody learns which tokens exist. Every request checks the link again.
 - No portal operation takes a customer ID. The session says who is asking. Another customer's case answers 404.
 - The portal's answer is built field by field. It never has notes, tasks, internal statuses, staff names, rejected files or draft invoices. Progress is one of five steps: intake, documents, preparation, review, completed.
+- The answer of `GET /portal` has `customer`, `actions`, `services`, `completed`, `appointments`, `invoices`, `downloads` (released copies for this person only), `tickets` and `callback`.
+- Each of `actions` has a stable `id`, such as `upload:eng_example:general_ledger`, with `kind` (`intake`, `upload`, `signature`, `approval`, `reply`, `appointment`), `done`, `serviceId`, `dueOn` and the document or appointment it is about. Open ones come first, then urgent cases, then the earliest date. They are calculated for each request and never stored. `customers.listActions` gives staff the same list, for any access mode.
+- A document in `services` is `missing`, `paper`, `received`, `verified` or `not_needed`.
 - Without a session, the answer is 401. A customer whose access mode is not `registered` gets 403.
 - A file from a guest or the portal waits for review like any other. It never changes the access mode.
 
@@ -1041,7 +1133,7 @@ All routes require server checks on every request, including repeated requests, 
 
 ## Later modules
 
-Contracts still needed include CRA authorization, bookkeeping, tickets, refunds and online payments, loyalty and referrals, booking by customers and downloads in the portal.
+Contracts still needed include CRA authorization, bookkeeping, the result of filing, refunds and online payments, loyalty and referrals, booking by customers, company summaries, granting a director signing authority, reading signature evidence with its time and time zone, an engagement agreement, several signers, and confirming a customer's phone, email and consent. [COVERAGE.md](COVERAGE.md) lists the gaps by requirement.
 
 ## Questions for Developer 1
 
@@ -1065,6 +1157,9 @@ Contracts still needed include CRA authorization, bookkeeping, tickets, refunds 
 18. Which calendar is the source of appointments, and how is a double booking prevented?
 19. Which provider carries WhatsApp, SMS and calls, how do incoming messages reach a customer, and what happens to one from an unknown number?
 20. What second check does a guest link need, and may a customer answer a whole intake through one?
+21. Which provider carries signatures, what evidence does it return, how are its events checked, and where is the evidence kept apart from the customer's copy?
+22. How is a released file delivered: a short-lived link, a protected email, or both? How does the recipient get the password?
+23. Which forms does Quebec need, and how do several people sign one form?
 
 ## Change log
 
@@ -1082,3 +1177,7 @@ Contracts still needed include CRA authorization, bookkeeping, tickets, refunds 
 | 2026-12-17 | Invoices rewritten with lines, tax, issuing and calculated status. Payments added        | No                    |
 | 2026-12-17 | Inbox, one task store, appointments, guest links by scope and the portal home added      | No                    |
 | 2026-12-17 | Relationship changes, practice reports, exports, staff, office settings and activity     | No                    |
+| 2026-12-17 | Customer actions, confirmed visits, requests for a call, and guest links for one file    | No                    |
+| 2026-12-17 | Only a verified signature authorizes a return. Two operations for staff removed          | No                    |
+| 2026-12-17 | Old requests and copies never revive. Gaps from the review of SIG-01 to SIG-18           | No                    |
+| 2026-12-17 | Signature requests, released copies, and tickets with notices, replies and notes         | No                    |

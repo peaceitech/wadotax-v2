@@ -7,6 +7,9 @@ import { taskViews } from "../constants.js";
  *   checkKey        a flag of the preparation
  *   requirementKey  received files to review
  *   appointmentId   preparing for a visit or call
+ *   callbackTopic   a customer asked for a call
+ *   signatureId     a request to sign that needs someone
+ *   ticketId        a question or request
  * At most one task is open for each of them.
  */
 export const getTaskSource = (task) =>
@@ -18,7 +21,13 @@ export const getTaskSource = (task) =>
         ? "document"
         : task.appointmentId
           ? "appointment"
-          : "manual";
+          : task.callbackTopic
+            ? "callback"
+            : task.signatureId
+              ? "signature"
+              : task.ticketId
+                ? "ticket"
+                : "manual";
 
 // Deciding about an answer or a check is a decision about the case.
 export const getTaskPermission = (task) =>
@@ -26,8 +35,10 @@ export const getTaskPermission = (task) =>
     ? "engagements.update"
     : "follow_ups.manage";
 
-// A review task ends when the files are reviewed, never by ticking it off.
-export const isSettledElsewhere = (task) => getTaskSource(task) === "document";
+// Ends when the files are reviewed, the signature is settled or the question
+// is closed, never by ticking it off.
+export const isSettledElsewhere = (task) =>
+  ["document", "signature", "ticket"].includes(getTaskSource(task));
 
 const isOpen = ({ status }) => status === "open";
 const views = {

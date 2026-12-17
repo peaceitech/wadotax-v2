@@ -12,6 +12,13 @@ export const { access, intake, documentRequirements } = createServices(
   customerOperations,
 );
 
+// For demonstrations only. Prepares a situation that takes many steps.
+export async function previewScenario(name) {
+  const provider = await loadProvider();
+  if (!provider.runScenario) throw new ServiceError("not_configured");
+  provider.runScenario(name);
+}
+
 // For demonstrations only. Stands in for the sign-in of a registered customer.
 export async function previewPortal(customerId) {
   const provider = await loadProvider();

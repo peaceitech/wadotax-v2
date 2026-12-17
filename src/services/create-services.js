@@ -8,7 +8,15 @@ import { ServiceError, isAbort } from "./errors.js";
  * Shapes are in docs/API-CONTRACT.md.
  */
 export const operations = {
-  customers: ["list", "get", "getPosition", "findMatches", "create", "update"],
+  customers: [
+    "list",
+    "get",
+    "getPosition",
+    "findMatches",
+    "create",
+    "update",
+    "listActions",
+  ],
   engagements: ["list", "get", "create", "update"],
   intake: ["get", "saveDraft", "submit", "reopen"],
   documentRequirements: ["list", "update", "request"],
@@ -36,8 +44,6 @@ export const operations = {
     "submit",
     "approve",
     "sendBack",
-    "requestAuthorization",
-    "recordAuthorization",
   ],
   invoices: [
     "list",
@@ -60,6 +66,7 @@ export const operations = {
     "getDay",
     "create",
     "move",
+    "confirm",
     "complete",
     "cancel",
   ],
@@ -76,7 +83,19 @@ export const operations = {
   ],
   reports: ["list", "exportCsv"],
   practice: ["team", "updateStaff", "office", "updateOffice", "activity"],
-  tickets: ["list"],
+  signatures: ["list", "create", "void", "recordPaper", "verify"],
+  releases: ["list", "create", "recordDelivery", "withdraw"],
+  tickets: [
+    "list",
+    "get",
+    "create",
+    "update",
+    "reviewNotice",
+    "reply",
+    "addNote",
+    "close",
+    "reopen",
+  ],
   serviceOfferings: ["list"],
   staffUsers: ["list"],
   currentUser: ["get", "update"],
@@ -85,7 +104,24 @@ export const operations = {
 
 // What guests and registered customers may call. Never the staff operations.
 export const customerOperations = {
-  access: ["openLink", "getLink", "uploadToLink", "getHome", "uploadToCase"],
+  access: [
+    "openLink",
+    "getLink",
+    "uploadToLink",
+    "getHome",
+    "uploadToCase",
+    "confirmAppointment",
+    "requestCallback",
+    "openInvitation",
+    "getSignature",
+    "sign",
+    "declineSignature",
+    "askAboutSignature",
+    "openFile",
+    "getTicket",
+    "createTicket",
+    "replyToTicket",
+  ],
   intake: ["get", "saveDraft", "submit"],
   documentRequirements: ["list"],
 };

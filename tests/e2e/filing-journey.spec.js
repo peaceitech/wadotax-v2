@@ -108,6 +108,8 @@ test("one staff-assisted case goes from a call to Ready to file", async ({
   // Documents.
   await link(page, "Open folder").click();
   await expect(page).toHaveURL(at());
+  // The case page has a list of documents too, so wait for the folder itself.
+  await expect(region(page, /^Released copies/)).toBeVisible();
   const documents = region(page, /^Documents/);
   await expect(documents).toContainText(/\d+ of \d+ reviewed/);
   const [, total] = (await documents.textContent()).match(
@@ -153,11 +155,29 @@ test("one staff-assisted case goes from a call to Ready to file", async ({
   );
   await button(page, /^End demo as/).click();
 
-  // The customer's approval of this revision.
-  await button(page, "Record approval").click();
-  await choose(page, "How it was given", "Signed form returned");
+  // Selam signs this revision on paper. Staff cannot approve for her.
+  await expect(button(page, "Record approval")).toHaveCount(0);
+  await link(page, "Request signature").click();
+  await expect(page).toHaveURL(at("/signature"));
+  await button(page, "Paper at the office").click();
+  await button(page, "Prepare paper").click();
+  await button(page, "Record signed paper").click();
+  await dialog(page).getByLabel("Signed pages").fill("2");
+  await dialog(page).getByRole("button", { name: "Record paper" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+
+  // Receiving the paper is not enough. Someone checks it first.
+  await link(page, "Back to preparation").click();
+  await expect(region(page, "Customer authorization")).toContainText(
+    "Check the evidence",
+  );
+  await expect(region(page, "Ready to file")).toHaveCount(0);
+  await link(page, "Check signature").click();
+  await button(page, "Check evidence").click();
   await dialog(page).getByRole("checkbox").click();
-  await dialog(page).getByRole("button", { name: "Record approval" }).click();
+  await dialog(page).getByRole("button", { name: "Verify signature" }).click();
+  await expect(main(page)).toContainText("The signature matches revision 1");
+  await link(page, "Back to preparation").click();
   await expect(region(page, "Ready to file")).toContainText(
     "No return was submitted to the CRA",
   );

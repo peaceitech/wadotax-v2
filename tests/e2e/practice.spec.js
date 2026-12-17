@@ -34,7 +34,7 @@ test("family links work both ways and company authority stays separate", async (
   await page.getByRole("tab", { name: "Relationships" }).click();
   await expect(family).toContainText("Parent");
   await visit(page, "/dev/customer?view=portal&customer=cus_1028");
-  await expect(main(page)).toContainText("Welcome, Meron");
+  await expect(main(page)).toContainText("Hello, Meron");
   await expect(main(page)).not.toContainText("Selam");
   await visit(page, links);
   await button(family, "Unlink Meron Assefa").click();

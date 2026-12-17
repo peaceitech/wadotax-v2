@@ -33,9 +33,10 @@ Useful semantic tokens: `bg-surface` for the page, `bg-card` for panels, `bg-mut
 
 ### Dark theme
 
-The staff workspace has a dark theme. Customer pages and the prototype do not.
+The staff workspace, the portal and the guest pages have a dark theme. The welcome page and the prototype do not.
 
 - `StaffTheme` adds `.dark` to the page before it is drawn, and removes it outside `/staff`. The choice is stored with the other display preferences.
+- The portal and guest pages have their own switch and their own stored choice, `wadotax-customer-theme`. On a shared computer, neither side changes the other.
 - `globals.css` gives each token a dark value. A component that uses tokens needs no `dark:` classes.
 - Extra tokens: `soft` and `hover` for quiet fills, `overlay` behind panels, `sidebar-*`, `chart-*`, and one colour for each summary metric.
 

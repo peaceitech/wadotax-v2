@@ -10,6 +10,8 @@ export const createDocument = (number, values) => ({
   reference: `D-${number}`,
   engagementId: null,
   requirementKey: null,
+  // The question that it came with, if any.
+  ticketId: null,
   fileName: "Attachment.pdf",
   // Size of a file, or pages of a paper copy.
   sizeKb: 348,

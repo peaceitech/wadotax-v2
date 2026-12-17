@@ -149,11 +149,13 @@ export const followUpReasons = [
   "missing_support",
   "ask_preparer",
 ];
-// How the customer approved one revision of the return.
+// How the customer approved one revision of the return. "signed_form" is only in
+// earlier records. It has no checked signature, so it authorizes nothing.
 export const authorizationMethods = [
   "signed_in_person",
   "signed_form",
   "portal_approval",
+  "e_signature",
 ];
 export const filingStatuses = [
   "not_applicable",
@@ -203,6 +205,53 @@ export const appointmentStatuses = ["booked", "completed", "cancelled"];
 export const guestScopes = ["upload", "status"];
 export const guestLinkDays = [1, 3, 7, 14];
 
+// What a customer can ask us to call them about.
+export const callbackTopics = [
+  "document",
+  "questions",
+  "appointment",
+  "billing",
+  "cra_letter",
+];
+
+// How a customer can sign, and what became of a request. The rules are in
+// lib/workflow/signatures.js.
+export const signatureMethods = ["portal", "email", "paper"];
+export const signatureStates = [
+  "pending",
+  "signed",
+  "verified",
+  "expired",
+  "declined",
+  "void",
+  "superseded",
+];
+export const signatureVoidReasons = [
+  "wrong_details",
+  "other_method",
+  "evidence_mismatch",
+];
+
+// How a released copy reaches the customer. See lib/workflow/delivery.js.
+export const deliveryMethods = ["portal", "protected_email", "pickup"];
+
+// Questions and requests without a paid service. See lib/workflow/tickets.js.
+export const ticketKinds = [
+  "question",
+  "billing",
+  "correction",
+  "complaint",
+  "form",
+  "cra_letter",
+];
+export const noticeKinds = ["review", "assessment", "balance", "other"];
+export const ticketDispositions = [
+  "answered",
+  "service_started",
+  "no_action",
+  "duplicate",
+];
+
 // Entries of the history that need the right to see billing.
 export const billingKinds = ["invoice_issued", "payment_recorded"];
 
@@ -241,8 +290,22 @@ export const activityKinds = [
   "appointment_moved",
   "appointment_completed",
   "appointment_cancelled",
+  "appointment_confirmed",
+  "callback_requested",
   "guest_link_created",
   "guest_link_revoked",
+  "signature_requested",
+  "signature_signed",
+  "signature_declined",
+  "signature_help",
+  "signature_voided",
+  "copy_released",
+  "copy_delivered",
+  "copy_opened",
+  "copy_withdrawn",
+  "ticket_opened",
+  "ticket_replied",
+  "ticket_closed",
 ];
 
 // Proposed. The server decides and checks them; see docs/API-CONTRACT.md.
@@ -258,11 +321,13 @@ export const permissions = [
   "documents.request",
   "documents.receive",
   "documents.review",
+  "documents.release",
   "cases.prepare",
   "cases.review",
   "follow_ups.manage",
   "appointments.manage",
   "guest_links.manage",
+  "tickets.manage",
   "notes.create",
   "billing.view",
   "billing.manage",
