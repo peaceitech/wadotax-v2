@@ -145,6 +145,17 @@
   width: 34px;
   height: 34px;
 }
+.service a {
+  border-radius: 4px;
+  outline: none;
+}
+.service a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.service a:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
 .service small,
 .card small {
   display: block;

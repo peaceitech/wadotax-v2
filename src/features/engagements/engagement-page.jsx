@@ -49,11 +49,11 @@ import {
   filingStatusLabels,
   getWorkLabel,
   nextActionHelp,
-  nextActionLabels,
 } from "@/lib/labels";
 import { getNextAction } from "@/lib/workflow/work-queue";
 import { activity, customers, engagements, staffUsers } from "@/services";
 import { CaseForm } from "./case-form";
+import { getNextStep } from "./next-action";
 import { describePeriod } from "./period";
 
 const toWork = {
@@ -196,7 +196,7 @@ function EngagementRecord({ engagementId }) {
 
 function Status({ engagement }) {
   const { closedAt, owner, dueOn, customer, intakeChannel } = engagement;
-  const next = getNextAction(engagement);
+  const { can } = useStaff();
   return (
     <Section title="Current status">
       {closedAt ? (
@@ -208,10 +208,10 @@ function Status({ engagement }) {
             priority={engagement.priority}
           />
           <h3 className="mt-3.5 text-sm font-semibold">
-            {nextActionLabels[next]}
+            {getNextStep(engagement, can).label}
           </h3>
           <p className="mt-1 leading-relaxed text-muted-foreground">
-            {nextActionHelp[next]}
+            {nextActionHelp[getNextAction(engagement)]}
           </p>
         </>
       )}

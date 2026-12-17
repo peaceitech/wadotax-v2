@@ -674,6 +674,14 @@
   }
 }
 @media (max-width: 355px) {
+  .title {
+    flex-wrap: wrap;
+    padding-bottom: 0;
+  }
+  .date {
+    position: static;
+    white-space: normal;
+  }
   .title h1 {
     font-size: 19px;
   }

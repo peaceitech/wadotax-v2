@@ -75,7 +75,7 @@ The staff workspace has a dark theme. Customer pages and the prototype do not.
 | Loading                       | `DataTable loading`, `CardSkeleton` or `FormSkeleton`. Wrap custom skeletons in `LoadingRegion` so they are announced once |
 
 - Use one primary button per view.
-- Make the next action visible in each row. Its accessible name includes the customer, such as "Review files for Noah Tesfaye".
+- Make the next action visible in each row. Its accessible name includes the customer, such as "Review files for Noah Tesfaye". Take its label and address from `getNextStep` in `src/features/engagements/next-action.js`, so it opens the page it names.
 - In tabs, arrow keys move focus and Enter or Space opens the tab.
 - `shadcn/tailwind.css` defines its own utilities, including `shimmer`. Check it before naming a custom utility, because two with the same name merge.
 

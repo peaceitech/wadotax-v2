@@ -117,8 +117,8 @@ export const nextActionLabels = {
   missing_documents: "Follow up",
   review: "Review files",
   ready: "Start preparation",
-  in_progress: "Open case",
-  awaiting_reply: "Check status",
+  in_progress: "Continue preparation",
+  awaiting_reply: "Check for a reply",
 };
 export const nextActionHelp = {
   review_notice: "Confirm the notice deadline, then assign a preparer.",

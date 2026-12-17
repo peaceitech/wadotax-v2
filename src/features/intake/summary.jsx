@@ -15,11 +15,12 @@ const nameOf = (actor) =>
 
 /*
  * A submitted intake, read-only. Every version stays as it was confirmed.
- * `requirements` gives the latest version the current status of its files.
+ * `requirements` gives the latest version the current status of its files. It
+ * is left out until that status is known.
  */
 export function IntakeSummary({ record, requirements, next, children }) {
   const [latest, ...earlier] = record.versions;
-  const missing = requirements.filter(
+  const missing = requirements?.filter(
     ({ status }) => status === "missing",
   ).length;
   const reviews = latest.reviewKeys.length;
@@ -33,7 +34,8 @@ export function IntakeSummary({ record, requirements, next, children }) {
           {nameOf(latest.submittedBy)}. This does not authorize a tax filing.
         </p>
         <p>
-          {missing} missing {missing === 1 ? "document" : "documents"} ·{" "}
+          {requirements &&
+            `${missing} missing ${missing === 1 ? "document" : "documents"} · `}
           {reviews} {reviews === 1 ? "answer" : "answers"} for staff to check
         </p>
         {next && (

@@ -12,6 +12,7 @@ import { Pager } from "@/components/shared/pager";
 import { SearchInput } from "@/components/shared/search-input";
 import { sortableColumn } from "@/components/shared/sortable";
 import { Button } from "@/components/ui/button";
+import { getNextStep } from "@/features/engagements/next-action";
 import {
   customerHref,
   engagementHref,
@@ -22,13 +23,7 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { useListState } from "@/hooks/use-list-state";
 import { usePagedList } from "@/hooks/use-paged-list";
 import { workScopes } from "@/lib/constants";
-import {
-  accessModeLabels,
-  nextActionLabels,
-  serviceLabels,
-  workViewLabels,
-} from "@/lib/labels";
-import { getNextAction } from "@/lib/workflow/work-queue";
+import { accessModeLabels, serviceLabels, workViewLabels } from "@/lib/labels";
 import { engagements } from "@/services";
 import { DueDate } from "./due-date";
 import { StatusBadge } from "./status-badge";
@@ -49,7 +44,7 @@ export function ownerName(owner) {
  * Give it a new key when `base` changes.
  */
 export function WorkQueue({ title, base = {} }) {
-  const { revision } = useStaff();
+  const { revision, can } = useStaff();
   const [{ pageSize }] = usePreferences();
   const [view, change] = useListState(`work ${JSON.stringify(base)}`, {
     search: "",
@@ -81,16 +76,19 @@ export function WorkQueue({ title, base = {} }) {
   const tabs = workScopes.filter((item) => item !== base.view);
 
   const clear = () => change({ search: "", filters: {}, scope: "all" });
-  const nextAction = (item) => (
-    <Link
-      href={engagementHref(item.id)}
-      className={styles.action}
-      aria-label={`${nextActionLabels[getNextAction(item)]} for ${item.customer.displayName}, ${serviceLabels[item.service]}`}
-    >
-      {nextActionLabels[getNextAction(item)]}
-      <ArrowRight />
-    </Link>
-  );
+  const nextAction = (item) => {
+    const { label, href } = getNextStep(item, can);
+    return (
+      <Link
+        href={href}
+        className={styles.action}
+        aria-label={`${label} for ${item.customer.displayName}, ${serviceLabels[item.service]}`}
+      >
+        {label}
+        <ArrowRight />
+      </Link>
+    );
+  };
   const identity = (item) => (
     <Identity
       name={item.customer.displayName}
@@ -101,7 +99,13 @@ export function WorkQueue({ title, base = {} }) {
   );
   const service = (item) => (
     <div className={styles.service}>
-      {serviceLabels[item.service]}
+      {/* The case itself. The next action often opens another page. */}
+      <Link
+        href={engagementHref(item.id)}
+        aria-label={`Open case, ${serviceLabels[item.service]}, ${item.customer.displayName}`}
+      >
+        {serviceLabels[item.service]}
+      </Link>
       <small>
         {item.taxYear} · {accessModeLabels[item.customer.accessMode]}
       </small>

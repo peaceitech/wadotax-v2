@@ -11,7 +11,7 @@ import { formatMomentInText } from "@/lib/dates";
 export function getIntakeLabel({ intake, closedAt }, mayManage) {
   if (intake.state === "submitted") return "View submission";
   if (!mayManage || closedAt) return "View intake";
-  return intake.state === "not_started" ? "Start intake" : "Resume intake";
+  return intake.state === "not_started" ? "Start intake" : "Continue intake";
 }
 
 const names = {

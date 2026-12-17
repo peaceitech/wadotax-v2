@@ -1,22 +1,11 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  CircleCheck,
-  ClipboardCheck,
-  ClipboardList,
-  Clock3,
-} from "lucide-react";
-import { getIntakeLabel } from "@/features/intake/intake-card";
-import {
-  engagementHref,
-  intakeHref,
-  preparationHref,
-} from "@/features/staff-shell/navigation";
+import { ArrowRight, CircleCheck, Clock3 } from "lucide-react";
+import { getNextStep } from "@/features/engagements/next-action";
+import { engagementHref, intakeHref } from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { getDuePhrase } from "@/features/work-queue/due-date";
 import { ownerName } from "@/features/work-queue/work-queue";
-import { accessModeLabels, getWorkLabel, nextActionLabels } from "@/lib/labels";
-import { getNextAction } from "@/lib/workflow/work-queue";
+import { accessModeLabels, getWorkLabel } from "@/lib/labels";
 import styles from "./customer.module.css";
 
 // The most urgent open service: what to do, who does it and by when.
@@ -35,6 +24,15 @@ export function NextStep({ item }) {
         </div>
       </section>
     );
+  const step = getNextStep(item, can);
+  const caseHref = engagementHref(item.id);
+  // An inquiry or a notice is read on its case. Its intake can start here.
+  const startsIntake =
+    item.intake.state === "not_started" && can("intake.manage");
+  const first =
+    step.href !== caseHref
+      ? step
+      : startsIntake && { label: "Start intake", href: intakeHref(item.id) };
   return (
     <section aria-label="Next step" className={styles.next}>
       <div>
@@ -42,27 +40,19 @@ export function NextStep({ item }) {
           <Clock3 aria-hidden="true" />
           {getDuePhrase(item.dueOn)} · {ownerName(item.owner)}
         </p>
-        <h2>{nextActionLabels[getNextAction(item)]}</h2>
+        <h2>{step.label}</h2>
         <p>
           {getWorkLabel(item)} · {accessModeLabels[item.customer.accessMode]}
         </p>
       </div>
       <div className={styles.nextLinks}>
-        <Link href={engagementHref(item.id)}>
-          Open case
-          <ArrowRight aria-hidden="true" />
-        </Link>
-        {item.status === "ready" || item.preparation.state !== "not_started" ? (
-          <Link href={preparationHref(item.id)}>
-            <ClipboardCheck aria-hidden="true" />
-            Preparation
-          </Link>
-        ) : (
-          <Link href={intakeHref(item.id)}>
-            <ClipboardList aria-hidden="true" />
-            {getIntakeLabel(item, can("intake.manage"))}
+        {first && (
+          <Link href={first.href}>
+            {first.label}
+            <ArrowRight aria-hidden="true" />
           </Link>
         )}
+        <Link href={caseHref}>Open case</Link>
       </div>
     </section>
   );

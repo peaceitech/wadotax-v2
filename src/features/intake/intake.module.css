@@ -795,3 +795,8 @@
     padding: 12px 15px;
   }
 }
+@media (max-width: 345px) {
+  .actions {
+    flex-wrap: wrap;
+  }
+}

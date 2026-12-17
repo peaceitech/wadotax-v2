@@ -97,7 +97,7 @@ test.describe("a returning customer", () => {
     page,
   }) => {
     await page.goto("/staff/customers/cus_1042");
-    await link(page, "Resume intake").click();
+    await link(page, "Continue intake").click();
     await expect(page).toHaveURL(/eng_3202\/intake$/);
     await expect(step(page, "Income sources")).toBeVisible();
     await expect(link(page, "Back to Customer 360")).toBeVisible();
@@ -164,7 +164,7 @@ test.describe("a returning customer", () => {
     await answer(page, "Are your contact details still correct?", "Yes");
     await button(page, "Save & exit").click();
     await expect(page).toHaveURL(/eng_3230$/);
-    await expect(link(page, "Resume intake")).toBeVisible();
+    await expect(link(page, "Continue intake")).toBeVisible();
     await link(page, "Aman Girma").click();
     await expect(region(page, "Open work 2")).toBeVisible();
     await expect(region(page, "Customer details")).toContainText(
@@ -243,7 +243,7 @@ test.describe("a new customer", () => {
     await button(page, "Save & exit").click();
     await expect(page).toHaveURL(/eng_3206$/);
     await expect(region(page, "Intake")).toContainText("Draft");
-    await expect(link(page, "Resume intake")).toBeVisible();
+    await expect(link(page, "Continue intake")).toBeVisible();
   });
 });
 
@@ -398,7 +398,7 @@ test.describe("saving", () => {
     await button(page, "Try again").click();
     await expect(main(page).getByText("Draft saved")).toBeVisible();
     await button(page, "Save & exit").click();
-    await link(page, "Resume intake").click();
+    await link(page, "Continue intake").click();
     await expect(income(page, /Pension/)).toBeChecked();
   });
 
@@ -430,7 +430,7 @@ test.describe("saving", () => {
     page,
   }) => {
     await page.goto("/staff/customers/cus_1042");
-    await link(page, "Resume intake").click();
+    await link(page, "Continue intake").click();
     await income(page, /Rental/).check({ force: true });
     // Left at once, before the draft saves by itself.
     await link(page, "Back to Customer 360").click();
@@ -447,7 +447,7 @@ test.describe("saving", () => {
     );
     await page.goBack();
     await page.goBack();
-    await link(page, "Resume intake").click();
+    await link(page, "Continue intake").click();
     await expect(income(page, /Rental/)).toBeChecked();
   });
 });
@@ -461,7 +461,7 @@ test.describe("permissions", () => {
 
   test("a reviewer reads an intake and cannot change it", async ({ page }) => {
     await page.goto("/staff/engagements/eng_3202");
-    await expect(link(page, "Resume intake")).toBeVisible();
+    await expect(link(page, "Continue intake")).toBeVisible();
     await previewRole(page, "Document reviewer");
     await link(page, "View intake").click();
     await expect(region(page, "Answers so far")).toContainText(
@@ -473,12 +473,12 @@ test.describe("permissions", () => {
 
   test("reception can take the answers", async ({ page }) => {
     await page.goto("/staff/engagements/eng_3202");
-    await expect(link(page, "Resume intake")).toBeVisible();
+    await expect(link(page, "Continue intake")).toBeVisible();
     await previewRole(page, "Reception");
-    await link(page, "Resume intake").click();
+    await link(page, "Continue intake").click();
     await income(page, /Pension/).check({ force: true });
     await button(page, "Save & exit").click();
-    await expect(link(page, "Resume intake")).toBeVisible();
+    await expect(link(page, "Continue intake")).toBeVisible();
   });
 
   test("an unknown case opens nothing", async ({ page }) => {
@@ -508,7 +508,7 @@ test.describe("customers", () => {
     await answer(page, "Are your contact details still correct?", "Yes");
     await button(page, "Save & exit").click();
     await expect(step(page, "Draft saved")).toBeVisible();
-    await button(page, "Resume intake").click();
+    await button(page, "Continue intake").click();
     await expect(
       question(page, "Are your contact details still correct?").getByRole(
         "radio",

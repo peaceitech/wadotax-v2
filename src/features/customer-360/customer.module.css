@@ -270,7 +270,7 @@
   justify-content: flex-end;
   gap: 9px;
 }
-.nextLinks a:last-child {
+.nextLinks a + a {
   background: rgb(255 255 255 / 12%);
   color: var(--brand-white);
 }
@@ -604,5 +604,16 @@
   }
   .position {
     gap: 6px;
+  }
+}
+@media (max-width: 345px) {
+  .crumbs {
+    flex-wrap: wrap;
+  }
+}
+/* A laptop window at 200% zoom: without icons, all six tabs fit. */
+@media (min-width: 571px) and (max-width: 700px) {
+  .page .tab svg {
+    display: none;
   }
 }

@@ -77,7 +77,7 @@ export function CustomerIntake({ engagementId, services }) {
                   openAgain();
                 }}
               >
-                Resume intake
+                Continue intake
                 <ArrowRight data-icon="inline-end" />
               </Button>
             </div>

@@ -76,6 +76,7 @@ export function Paper({ invoice }) {
           alt="WadoTax Services"
           width={88}
           height={84}
+          loading="eager"
           unoptimized
         />
         <div>
@@ -172,7 +173,7 @@ export const BillingError = ({ error, onRetry, title }) =>
         description={
           error.code === "forbidden"
             ? "Ask a business admin."
-            : "This address does not match an invoice."
+            : "This address does not match an invoice or a case."
         }
       />
     </Card>

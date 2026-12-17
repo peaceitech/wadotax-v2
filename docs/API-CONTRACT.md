@@ -1036,7 +1036,7 @@ All routes require server checks on every request, including repeated requests, 
 ### Practice administration
 
 - `GET /practice/team` returns staff summaries, versions and the read-only matrix derived from action permissions. `PATCH /practice/team/{id}` takes role, active flag, version and reason. Prevent self-lockout and loss of the last active admin transactionally. Revoke sessions and invalidate cached grants on suspension or changed permissions. Preserve assignment history.
-- `GET /practice/settings` and `PATCH /practice/settings` cover office contact fields, time zone and default language. Require version and reason. Never overwrite existing customer preferences. Confirm effects on scheduling and issued documents before rollout.
+- `GET /practice/settings` and `PATCH /practice/settings` cover office contact fields, time zone and default language. Require version and reason. Never overwrite existing customer preferences. Confirm effects on scheduling and issued documents before rollout: the public pages, invoices and bookings do not read these settings yet. An issued invoice should keep the office details it was issued with.
 - `GET /practice/activity` takes search and pagination. Append events atomically with the change. Include actor ID, time, action, target IDs, permitted changes and reason. Keep private data out of reasons and log field names only for office edits. Developer 1 to agree audit retention, redaction, concurrency and session expiry. The demo log lasts one tab until refresh.
 
 ## Later modules

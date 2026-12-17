@@ -18,6 +18,7 @@ import {
   getBack,
 } from "@/features/staff-shell/navigation";
 import { PageHeader } from "@/features/staff-shell/page-header";
+import { getNextStep } from "@/features/engagements/next-action";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { useRequest } from "@/hooks/use-request";
 import { useSave } from "@/hooks/use-save";
@@ -26,11 +27,9 @@ import {
   contactChannelLabels,
   intakeTitles,
   languageLabels,
-  nextActionLabels,
 } from "@/lib/labels";
 import { maskEmail, maskPhone } from "@/lib/workflow/contact";
 import { getVisibleQuestions } from "@/lib/workflow/intake";
-import { getNextAction } from "@/lib/workflow/work-queue";
 import {
   customers,
   documentRequirements,
@@ -165,6 +164,8 @@ function IntakeRecord({ engagementId }) {
     sidebarSlot && createPortal(progress, sidebarSlot);
 
   const submitted = record.state === "submitted";
+  // Right after submitting, the case is still the one from before.
+  const current = around.status !== "loading";
   const mayManage = can("intake.manage") && !engagement.closedAt;
   const fixedSteps = (
     <Progress
@@ -190,9 +191,11 @@ function IntakeRecord({ engagementId }) {
         {inSidebar(fixedSteps)}
         <IntakeSummary
           record={record}
-          requirements={requirements}
+          requirements={current ? requirements : undefined}
           next={
-            !engagement.closedAt && nextActionLabels[getNextAction(engagement)]
+            current &&
+            !engagement.closedAt &&
+            getNextStep(engagement, can).label
           }
         >
           {mayManage && (

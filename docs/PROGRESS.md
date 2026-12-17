@@ -6,9 +6,9 @@ Update this file after each completed milestone. Keep the current state accurate
 
 ## Current state
 
-The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Steps 5 to 11 are committed locally; Step 11, document management, is `a4833ea`. Steps 12 and 13, case preparation and invoicing, are accepted and committed as `8eda674`. Steps 14 to 17, the inbox, the portal and guest links, and tasks and appointments, are accepted and committed as `f755caa`. Steps 18 to 20, relationships, practice reports and administration, are built as one batch. They are not committed and wait for review. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer portal at `/portal`, guest links at `/guest`, the welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
+The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Steps 5 to 11 are committed locally; Step 11, document management, is `a4833ea`. Steps 12 and 13, case preparation and invoicing, are accepted and committed as `8eda674`. Steps 14 to 17, the inbox, the portal and guest links, and tasks and appointments, are accepted and committed as `f755caa`. Steps 18 to 20, relationships, practice reports and administration, are committed as `2a08402`. Steps 21 to 25, one integration pass over these screens, are committed after them. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer portal at `/portal`, guest links at `/guest`, the welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
 
-The scheduled full browser regression ran on 2026-12-17 after Step 12, at three screen sizes: 517 passed and 2 failed, for one cause in the new workspace, which was fixed and passed again. Later steps were checked with targeted tests. For Steps 14 to 17 these are their own browser tests on desktop and phone, with one walkthrough from a note to a cancelled visit, and the customer, staff, intake, preparation and document tests on desktop. Their tablet and dark theme checks followed with Steps 18 to 20. Those steps have their own browser tests at three sizes, and the customer, staff, start, preparation and connected-work tests ran again on desktop. All 184 unit and integration tests, lint, formatting and the build pass. The next full regression, at three sizes, is due before the branch is merged.
+The scheduled full browser regression ran on 2026-12-17 after Step 12, at three screen sizes: 517 passed and 2 failed, for one cause in the new workspace, which was fixed and passed again. Later steps were checked with targeted tests. For Steps 14 to 17 these are their own browser tests on desktop and phone, with one walkthrough from a note to a cancelled visit, and the customer, staff, intake, preparation and document tests on desktop. Their tablet and dark theme checks followed with Steps 18 to 20. Those steps have their own browser tests at three sizes, and the customer, staff, start, preparation and connected-work tests ran again on desktop. Steps 21 to 25 add `journey.spec.js`, a staff-assisted customer from the phone call to a partial payment. It passes at three sizes. `filing-journey.spec.js` takes one case from the phone call to Ready to file, on desktop and phone. All 184 unit and integration tests, lint and the build pass. The next full regression, at three sizes, is due before the branch is merged.
 
 ### Foundation
 
@@ -59,7 +59,7 @@ Built to the approved Start service design:
 
 Built to the approved intake design, at `/staff/engagements/{id}/intake`:
 
-- Five steps for every service: details, situation, activity, documents and review. The case page, Customer 360 and the end of Start service lead to it as Start intake, Resume intake or View submission
+- Five steps for every service: details, situation, activity, documents and review. The case page, Customer 360 and the end of Start service lead to it as Start intake, Continue intake or View submission
 - Questions for all six services that change with the answers, the year, and whether the customer is new or returning. The last T1 is shown as a suggestion and never filled in
 - The document checklist follows the answers. Files already received stay
 - Every question accepts "I'm not sure". It becomes a follow-up for staff, with the question and not the answer
@@ -216,6 +216,18 @@ Limits of Steps 18 to 20:
 | Office details do not change invoices, bookings or `/welcome` | Owner decision       |
 | Records reset on refresh                                      | The API              |
 
+### Integration pass (Steps 21 to 25)
+
+- One rule, `src/features/engagements/next-action.js`, gives the label and the address of the next action. The work queue and Customer 360 use it, so "Continue intake" opens the intake, "Review files" the folder and "Continue preparation" the preparation. Before, every label opened the case
+- In the queue, the service opens the case itself. Customer 360 keeps **Open case** beside the next action
+- "Resume intake" is now "Continue intake" everywhere
+- The appointments page, Customer 360 and the intake fit a screen 320 pixels wide
+- At 200% zoom in a laptop window, 25 pages and 5 dialogs fit without sideways scrolling. With reduced motion, nothing moves on those pages
+- After submitting an intake, the missing documents and the next step show once they are current, never from before
+- Dialogs keep the focus, close with Escape and return the focus to their button
+
+Where the office details from `/staff/admin/settings` are read: the settings page, the time zone of the reports, and the default language of a new customer. These do not read them: the contact details on `/welcome`, portal and guest pages, the invoice, and the time zone and hours of bookings. Decision 45 settles whether they should.
+
 ### Customer directory and Customer 360
 
 Built to the approved Customer 360 V2 design:
@@ -267,36 +279,35 @@ The approved customer landing page, in English and French, with no backend behin
 
 ## Module status
 
-| Module                | Status                                    |
-| --------------------- | ----------------------------------------- |
-| Dashboard             | Built on fictional data                   |
-| Dynamic intake        | Built for staff on fictional data         |
-| Service engagements   | Started (work lists and case page)        |
-| Document management   | Built for staff on fictional data         |
-| Case preparation      | Built for staff on fictional data         |
-| Invoices and payments | Built for staff on fictional data         |
-| CRA authorization     | Started (approval of a return, status)    |
-| Customer registration | Built for staff on fictional data         |
-| Customer 360          | Built on fictional data                   |
-| Family relationships  | Built on fictional data, in review        |
-| Corporate management  | Membership and authority built, in review |
-| Appointments          | Built for staff on fictional data         |
-| Tasks and follow-ups  | Built on fictional data                   |
-| Support tickets       | Started (view only)                       |
-| Communications        | Inbox built. Nothing is sent              |
-| Bookkeeping           | Not started (service type only)           |
-| Loyalty and referrals | Started (view only)                       |
-| Reports               | Built on fictional data, in review        |
-| User administration   | Built on fictional data, in review        |
-| Customer portal       | Home built. No sign-in                    |
-| Guest access          | Upload and status links built             |
+| Module                | Status                                 |
+| --------------------- | -------------------------------------- |
+| Dashboard             | Built on fictional data                |
+| Dynamic intake        | Built for staff on fictional data      |
+| Service engagements   | Started (work lists and case page)     |
+| Document management   | Built for staff on fictional data      |
+| Case preparation      | Built for staff on fictional data      |
+| Invoices and payments | Built for staff on fictional data      |
+| CRA authorization     | Started (approval of a return, status) |
+| Customer registration | Built for staff on fictional data      |
+| Customer 360          | Built on fictional data                |
+| Family relationships  | Built on fictional data                |
+| Corporate management  | Membership and authority built         |
+| Appointments          | Built for staff on fictional data      |
+| Tasks and follow-ups  | Built on fictional data                |
+| Support tickets       | Started (view only)                    |
+| Communications        | Inbox built. Nothing is sent           |
+| Bookkeeping           | Not started (service type only)        |
+| Loyalty and referrals | Started (view only)                    |
+| Reports               | Built on fictional data                |
+| User administration   | Built on fictional data                |
+| Customer portal       | Home built. No sign-in                 |
+| Guest access          | Upload and status links built          |
 
 ## Next step
 
-1. Review Steps 18 to 20, and commit them when accepted.
-2. Run the full browser regression before the branch is merged.
-3. Settle the owner's decisions 31 to 46 before these modules are used with real work.
-4. Agree the open contract questions with Developer 1.
+1. Run the full browser regression before the branch is merged.
+2. Settle the owner's decisions 31 to 46 before these modules are used with real work.
+3. Agree the open contract questions with Developer 1.
 
 ## Confirmed decisions
 
@@ -375,21 +386,22 @@ The project blueprint is confidential and is kept in `docs/reference/`, which Gi
 
 ## Milestone log
 
-| Date       | Milestone                                                                      |
-| ---------- | ------------------------------------------------------------------------------ |
-| 2026-12-16 | Initial commit of the staff workspace prototype                                |
-| 2026-12-16 | Project documentation and AI instructions written                              |
-| 2026-12-16 | Step 5: frontend foundation and branding                                       |
-| 2026-12-16 | Step 5.1: refined buttons, tables, tabs and loading states                     |
-| 2026-12-16 | Step 5.2: customer welcome page                                                |
-| 2026-12-16 | Step 5.3: language preference saved and frontend work committed locally        |
-| 2026-12-16 | Step 6: frontend data and service layer                                        |
-| 2026-12-16 | Step 7: staff workspace and dashboard                                          |
-| 2026-12-16 | Step 8: customer directory, Customer 360 and case page                         |
-| 2026-12-16 | Step 9: customer registration and service creation                             |
-| 2026-12-17 | Step 10: dynamic customer intake                                               |
-| 2026-12-17 | Step 11: document management                                                   |
-| 2026-12-17 | Step 12: case preparation and review                                           |
-| 2026-12-17 | Step 13: invoicing and payments                                                |
-| 2026-12-17 | Steps 14 to 17: inbox, portal, guest links, tasks and appointments             |
-| 2026-12-17 | Steps 18 to 20: relationships, practice reports and administration (in review) |
+| Date       | Milestone                                                               |
+| ---------- | ----------------------------------------------------------------------- |
+| 2026-12-16 | Initial commit of the staff workspace prototype                         |
+| 2026-12-16 | Project documentation and AI instructions written                       |
+| 2026-12-16 | Step 5: frontend foundation and branding                                |
+| 2026-12-16 | Step 5.1: refined buttons, tables, tabs and loading states              |
+| 2026-12-16 | Step 5.2: customer welcome page                                         |
+| 2026-12-16 | Step 5.3: language preference saved and frontend work committed locally |
+| 2026-12-16 | Step 6: frontend data and service layer                                 |
+| 2026-12-16 | Step 7: staff workspace and dashboard                                   |
+| 2026-12-16 | Step 8: customer directory, Customer 360 and case page                  |
+| 2026-12-16 | Step 9: customer registration and service creation                      |
+| 2026-12-17 | Step 10: dynamic customer intake                                        |
+| 2026-12-17 | Step 11: document management                                            |
+| 2026-12-17 | Step 12: case preparation and review                                    |
+| 2026-12-17 | Step 13: invoicing and payments                                         |
+| 2026-12-17 | Steps 14 to 17: inbox, portal, guest links, tasks and appointments      |
+| 2026-12-17 | Steps 18 to 20: relationships, practice reports and administration      |
+| 2026-12-17 | Steps 21 to 25: integration, navigation, layout and accessibility       |
