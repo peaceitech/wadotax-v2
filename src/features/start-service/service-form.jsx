@@ -82,7 +82,7 @@ export function ServiceForm({
 
   // Only companies that staff verified. Being linked is not authority.
   const linked = isCompany ? [] : (links?.organizations ?? []);
-  const verified = linked.filter((item) => item.verified);
+  const verified = linked.filter((item) => item.mayStart);
   const getDefaultTaxpayer = (next) => {
     if (next !== "corporate_t2" || isCompany) return SELF;
     return verified.length === 1 ? verified[0].organization.id : "";

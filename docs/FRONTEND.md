@@ -87,26 +87,29 @@ Pages inside `src/app/staff` get the sidebar, top bar and shared forms from the 
 
 The owner approved Customer 360 V2 as the design reference. Choose the pattern by the action:
 
-| Action                                     | Pattern                                                     |
-| ------------------------------------------ | ----------------------------------------------------------- |
-| Internal note, language, preferred contact | Edit in place, with Save and Cancel                         |
-| WhatsApp and SMS                           | Conversation inside the page, with recipient and consent    |
-| Phone call                                 | Small confirmation, then the outcome                        |
-| Email, file request, customer search       | Centred form                                                |
-| Follow-up                                  | Calendar popover beside the button                          |
-| Conversation                               | A page with the list beside it. On a phone, one at a time   |
-| Task, booking, guest link                  | Centred form, with the customer and case already chosen     |
-| Moving or cancelling an appointment        | Centred form, and a confirmation before cancelling          |
-| Start service, new customer                | A page, with the service and review steps in a centred form |
-| Case, settings                             | A page of its own, with a way back                          |
-| Intake                                     | A page with five steps, opened from the case                |
-| Receiving or requesting documents          | Centred form, with the case already chosen when it is known |
-| Reviewing, matching or scanning a document | A page of its own, with the document beside its case        |
-| Deciding about a check                     | A card that turns to its evidence, then a separate decision |
-| Review, authorization and payment          | Centred form with a confirmation                            |
-| Creating or changing an invoice            | A page of its own, with a live preview                      |
-| Checklist item or company preview          | Right drawer, for reading only                              |
-| Priority alerts                            | Dropdown under the bell                                     |
+| Action                                     | Pattern                                                         |
+| ------------------------------------------ | --------------------------------------------------------------- |
+| Internal note, language, preferred contact | Edit in place, with Save and Cancel                             |
+| WhatsApp and SMS                           | Conversation inside the page, with recipient and consent        |
+| Phone call                                 | Small confirmation, then the outcome                            |
+| Email, file request, customer search       | Centred form                                                    |
+| Follow-up                                  | Calendar popover beside the button                              |
+| Conversation                               | A page with the list beside it. On a phone, one at a time       |
+| Task, booking, guest link                  | Centred form, with the customer and case already chosen         |
+| Moving or cancelling an appointment        | Centred form, and a confirmation before cancelling              |
+| Start service, new customer                | A page, with the service and review steps in a centred form     |
+| Case, settings                             | A page of its own, with a way back                              |
+| Intake                                     | A page with five steps, opened from the case                    |
+| Receiving or requesting documents          | Centred form, with the case already chosen when it is known     |
+| Reviewing, matching or scanning a document | A page of its own, with the document beside its case            |
+| Deciding about a check                     | A card that turns to its evidence, then a separate decision     |
+| Review, authorization and payment          | Centred form with a confirmation                                |
+| Creating or changing an invoice            | A page of its own, with a live preview                          |
+| Family links and company membership        | Customer 360, with short forms for selection and review         |
+| Practice reports                           | Choose a card or chart to narrow the rows and export            |
+| Staff and shared office settings           | Manage a colleague in a dialog, edit the office on its own page |
+| Checklist item or company preview          | Right drawer, for reading only                                  |
+| Priority alerts                            | Dropdown under the bell                                         |
 
 ### Rules for staff pages
 
@@ -115,6 +118,8 @@ The owner approved Customer 360 V2 as the design reference. Choose the pattern b
 - `WorkQueue` takes `base` for the filters that define a page. Staff can narrow the list but not remove those filters.
 - After saving, call `refresh()` so that lists and counts reload, and `notify()` to confirm.
 - Show an action only when `can("…")` allows it. Test permissions, not role names. Say why when an action is blocked for a reason staff can fix.
+- My cases uses the existing `my_tasks` view and scope. Tasks opens the shared task list. Keep personal preferences separate from Practice settings.
+- Practice pages wait for the staff identity before loading restricted data. The service checks permissions again. Report exports use the full selected scope and omit customer names.
 - Use a real link to open a customer or case, so that staff can open several in tabs.
 - Key a record page by its ID, such as `<CustomerPage key={customerId}>`. Everything on it, including drafts, then starts again for the next customer.
 - Keep search, filters and pages of a list in `useListState`. It lasts until the page is refreshed, and never reaches the address or the browser's storage, because search text can be a name.

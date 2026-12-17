@@ -84,6 +84,7 @@ export function Entry({
   href,
   onSelect,
   endIcon: EndIcon = ChevronRight,
+  action,
 }) {
   const opens = Boolean(href || onSelect);
   const inside = (
@@ -107,11 +108,18 @@ export function Entry({
           </span>
         )}
       </span>
-      {end && <span className="shrink-0 text-xs">{end}</span>}
+      {end && (
+        <span className={cn("shrink-0 text-xs", action && "max-sm:hidden")}>
+          {end}
+        </span>
+      )}
       {opens && (
         <EndIcon
           aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground"
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground",
+            action && "max-sm:hidden",
+          )}
         />
       )}
     </>
@@ -121,7 +129,13 @@ export function Entry({
     "rounded-md transition-colors outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
   );
   return (
-    <li className="border-t">
+    <li
+      className={cn(
+        "border-t",
+        action &&
+          "flex items-center gap-1 [&>:first-child]:min-w-0 [&>:first-child]:flex-1",
+      )}
+    >
       {href ? (
         <Link href={href} className={target}>
           {inside}
@@ -132,6 +146,12 @@ export function Entry({
         </button>
       ) : (
         <div className={row}>{inside}</div>
+      )}
+      {action && (
+        <div className="flex flex-col items-end gap-1 py-2">
+          <span className="sm:hidden">{end}</span>
+          {action}
+        </div>
       )}
     </li>
   );

@@ -1,3 +1,6 @@
+import { createPracticeOperations } from "./practice-operations.js";
+import { createReportOperations } from "./report-operations.js";
+import { createRelationshipOperations } from "./relationship-operations.js";
 import {
   accessModes,
   billingKinds,
@@ -521,20 +524,35 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     return engagement;
   }
 
-  // Work for a company needs a membership that is still verified.
+  // Practice events exclude contact details, private notes and document contents.
+  function audit(action, targets, changes, reason = null) {
+    store.insert("practiceEvents", {
+      id: "evt_" + (store.all("practiceEvents").length + 1),
+      actorId: userId,
+      actorName: staffName(userId),
+      at: new Date().toISOString(),
+      action,
+      targets,
+      changes,
+      reason,
+    });
+  }
+  const practiceContext = {
+    store,
+    allow,
+    parse,
+    audit,
+    getUserId: () => userId,
+  };
+  const links = createRelationshipOperations(practiceContext);
+
+  // Work for a company requires current authority for company services.
   function checkAuthority(engagement) {
     const { organizationId, customerId } = engagement;
     if (
       organizationId &&
       organizationOf(organizationId).customerId !== customerId &&
-      !store
-        .all("memberships")
-        .some(
-          (item) =>
-            item.customerId === customerId &&
-            item.organizationId === organizationId &&
-            item.verified,
-        )
+      !links.mayStart(customerId, organizationId)
     )
       throw new ServiceError("forbidden");
   }
@@ -621,14 +639,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     }
     if (!organizationId) return null;
     if (!usesPeriod(service)) refuse("This service belongs to a person.");
-    const isMember = store
-      .all("memberships")
-      .some(
-        (item) =>
-          item.customerId === customerId &&
-          item.organizationId === organizationId &&
-          item.verified,
-      );
+    const isMember = links.mayStart(customerId, organizationId);
     // The same answer for an unknown company, so that nothing is revealed.
     if (!isMember) refuse("Verify this person's authority for the company.");
     if (organizationOf(organizationId).customerId)
@@ -728,6 +739,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     ...user,
     roles: [currentRole()],
     permissions: permissionsOf(currentRole()),
+    defaultLanguage: store.all("offices")[0]?.language ?? "en",
     // Only here: someone is continuing as a colleague. See previewPerson.
     isPreview: user.id !== currentUserId,
   });
@@ -821,9 +833,10 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     // The case's owner, if they may review files. Otherwise the team.
     getReviewer({ assignedTo }) {
       const owner = store.all("staffUsers").find(({ id }) => id === assignedTo);
-      return owner?.roles.some((role) =>
-        permissionsOf(role).includes("documents.review"),
-      )
+      return owner?.active &&
+        owner.roles.some((role) =>
+          permissionsOf(role).includes("documents.review"),
+        )
         ? owner.id
         : null;
     },
@@ -936,6 +949,10 @@ export function createMockProvider(settings = {}, tables = staffTables) {
           "customers",
           createCustomer(nextNumber("customers"), values.displayName, {
             ...values,
+            preferredLanguage:
+              input.preferredLanguage ??
+              store.all("offices")[0]?.language ??
+              values.preferredLanguage,
             firstChannel: values.firstChannel ?? "phone",
             customerSince: Number(getToday().slice(0, 4)),
           }),
@@ -1067,13 +1084,15 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       },
       update(input) {
         const changes = parse(updateEngagementSchema, input);
-        checkAssignee(changes.assignedTo);
         const current = store.find("engagements", changes.id);
         checkOpen(current);
         const changed = (key) =>
           key in changes && changes[key] !== current[key];
         const reassigned = changed("assignedTo");
-        if (reassigned) allow("engagements.reassign");
+        if (reassigned) {
+          allow("engagements.reassign");
+          checkAssignee(changes.assignedTo);
+        }
         if (changed("priority")) allow("engagements.set_priority");
         const others = Object.keys(changes).filter(
           (key) => !["id", "version", "assignedTo", "priority"].includes(key),
@@ -1298,56 +1317,18 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     followUps: tasks.operations,
     appointments: appointmentWork.operations,
     conversations: conversationWork.operations,
-    relationships: {
-      list({ customerId }) {
-        store.find("customers", customerId);
-        const nameOf = (id) => {
-          const { reference, displayName } = store.find("customers", id);
-          return { id, reference, displayName };
-        };
-        const companies = store.all("organizations");
-        const ownCompany = companies.find(
-          (item) => item.customerId === customerId,
-        );
-        return {
-          people: store
-            .all("relationships")
-            .filter(({ customerIds }) => customerIds.includes(customerId))
-            .map(({ id, kind, authorized, customerIds }) => ({
-              id,
-              kind,
-              authorized,
-              customer: nameOf(customerIds.find((item) => item !== customerId)),
-            })),
-          organizations: store
-            .all("memberships")
-            .filter((item) => item.customerId === customerId)
-            .map(({ id, role, verified, organizationId }) => ({
-              id,
-              role,
-              verified,
-              organization: companies.find(
-                (item) => item.id === organizationId,
-              ),
-            })),
-          // For a company's own record: the people who act for it.
-          company: ownCompany
-            ? {
-                ...ownCompany,
-                members: store
-                  .all("memberships")
-                  .filter((item) => item.organizationId === ownCompany.id)
-                  .map(({ id, role, verified, ...item }) => ({
-                    id,
-                    role,
-                    verified,
-                    customer: nameOf(item.customerId),
-                  })),
-              }
-            : null,
-        };
-      },
-    },
+    relationships: links.operations,
+    practice: createPracticeOperations({
+      ...practiceContext,
+      paginate,
+      includes,
+    }),
+    reports: createReportOperations({
+      ...practiceContext,
+      paginate,
+      presentEngagement,
+      collectedFor: billingWork.collectedFor,
+    }),
     tickets: {
       list: ({ customerId }) => ({
         items: store
@@ -1492,7 +1473,10 @@ export function createMockProvider(settings = {}, tables = staffTables) {
           failure in errorStatus ? failure : "server_error",
         );
       const key = idempotencyKey && `${name} ${getScope()} ${idempotencyKey}`;
-      if (completed.has(key)) return structuredClone(completed.get(key));
+      if (completed.has(key)) {
+        if (name.startsWith("customer.")) access.checkRetry(input);
+        return structuredClone(completed.get(key));
+      }
       const result = structuredClone(handler(structuredClone(input)));
       if (key) completed.set(key, result);
       return result;
@@ -1511,7 +1495,9 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       ]),
     );
   return {
-    ...wrap(handlers),
+    ...wrap(handlers, "", () =>
+      [userId, currentRole(), session?.engagementId, session?.scope].join("/"),
+    ),
     // The same records for a guest or a registered customer, with their own
     // few operations. Failures are named "customer.access.getHome".
     customer: wrap(access.customer, "customer.", access.getGrantKey),
@@ -1527,7 +1513,8 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     // Continues as a colleague, with their own role. null returns to the
     // first person.
     previewPerson(id) {
-      if (id) store.find("staffUsers", id);
+      if (id && !store.find("staffUsers", id).active)
+        throw new ServiceError("forbidden");
       userId = id ?? currentUserId;
       previewedRole = null;
     },

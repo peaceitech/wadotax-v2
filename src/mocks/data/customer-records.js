@@ -131,12 +131,18 @@ export const memberships = [
   ["org_018", 1042, "director", true],
   ["org_027", 1021, "director", true],
   ["org_027", 1041, "bookkeeper", false],
+  ["org_027", 1042, "bookkeeper", false],
 ].map(([organizationId, customer, role, verified], index) => ({
   id: `mem_${index + 1}`,
   organizationId,
   customerId: `cus_${customer}`,
   role,
-  verified,
+  state: verified ? "verified" : "pending",
+  scope: verified ? "services" : "upload",
+  proofId: verified ? "director_" + customer : null,
+  verifiedBy: verified ? "usr_maya" : null,
+  verifiedAt: verified ? at(-30) : null,
+  version: 1,
 }));
 
 // A family link, seen from both sides. `authorized` means that staff recorded
@@ -149,6 +155,7 @@ export const relationships = [
   customerIds: [`cus_${first}`, `cus_${second}`],
   kind,
   authorized,
+  version: 1,
 }));
 
 // Questions and requests that are not a paid service.

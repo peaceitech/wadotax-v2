@@ -23,6 +23,8 @@ export const {
   appointments,
   guestLinks,
   relationships,
+  reports,
+  practice,
   tickets,
   serviceOfferings,
   staffUsers,

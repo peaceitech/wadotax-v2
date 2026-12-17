@@ -102,10 +102,14 @@ export function CaseForm({ staff, backHref, ...loaded }) {
           value={values.assignedTo ?? UNASSIGNED}
           onChange={(id) => set("assignedTo")(id === UNASSIGNED ? null : id)}
           options={[
-            ...staff.map(({ id, displayName }) => ({
-              value: id,
-              label: displayName,
-            })),
+            ...staff
+              .filter(
+                (person) => person.active || person.id === values.assignedTo,
+              )
+              .map(({ id, displayName }) => ({
+                value: id,
+                label: displayName,
+              })),
             { value: UNASSIGNED, label: "Unassigned" },
           ]}
           disabled={!can("engagements.reassign")}

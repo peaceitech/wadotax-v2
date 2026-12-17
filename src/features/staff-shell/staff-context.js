@@ -7,6 +7,7 @@ import { createContext, useContext } from "react";
  *   openPanel(panel), closePanel()
  *   notify(message)        short confirmation at the bottom of the screen
  *   can(permission)        whether to offer an action. The server decides.
+ *   beforeLeaveRef            optional confirmation for programmatic navigation
  *   sidebarSlot            where an intake shows its steps, or null
  *   previousHref           the staff page before this one, or null
  */

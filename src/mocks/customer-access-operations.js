@@ -346,6 +346,12 @@ export function createCustomerAccess({
     customer,
     // Keeps the answers of one session apart from those of another.
     getGrantKey: () => (grant ? Object.values(grant).join(" ") : "none"),
+    // Even an idempotent retry needs a current grant before returning a receipt.
+    checkRetry(input) {
+      if (grant?.kind === "guest") openGuestLink();
+      else if (input.engagementId) openOwn(input.engagementId);
+      else openPortal();
+    },
     setGrant(next) {
       grant = next;
     },

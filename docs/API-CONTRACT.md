@@ -86,7 +86,7 @@ Developer 1 decides the method. The frontend needs:
 }
 ```
 
-The staff workspace also uses `email`, `workPhone`, `photoUrl` and `version`.
+The staff workspace also uses `email`, `workPhone`, `photoUrl`, `version` and the practice default `defaultLanguage` for new records.
 
 `PATCH /me` changes `displayName`, `workPhone` and `photoUrl` only. Email and role belong to the account. The mock takes the photo as a data URL of up to 2 MB. This is provisional: a real upload should go through a checked file upload and return an address.
 
@@ -119,6 +119,10 @@ The four roles are those of the prototype. The owner has not confirmed who may d
 | `cases.review`             | Yes            | Yes          |           |                   |
 | `billing.view`             | Yes            | Yes          |           |                   |
 | `billing.manage`           | Yes            |              |           |                   |
+| `relationships.manage`     | Yes            | Yes          |           |                   |
+| `memberships.manage`       | Yes            |              |           |                   |
+| `reports.view`             | Yes            |              |           |                   |
+| `practice.manage`          | Yes            |              |           |                   |
 
 Gaps to settle:
 
@@ -215,6 +219,7 @@ A SIN is never part of this response. If staff must view or enter one, it needs 
   "owner": null,
   "onHold": false,
   "craAuthorization": "unchecked",
+  "openedAt": "2026-12-10T15:00:00Z",
   "closedAt": null,
   "customer": {
     "id": "cus_example",
@@ -573,6 +578,7 @@ A conversation is a customer's messages, calls and notes. It is read from the ac
   "people": [
     {
       "id": "rel_example",
+      "version": 1,
       "kind": "spouse",
       "authorized": false,
       "customer": {
@@ -585,6 +591,11 @@ A conversation is a customer's messages, calls and notes. It is read from the ac
   "organizations": [
     {
       "id": "mem_example",
+      "version": 1,
+      "state": "verified",
+      "scope": "services",
+      "access": "services",
+      "mayStart": true,
       "role": "director",
       "verified": true,
       "organization": {
@@ -608,9 +619,9 @@ A conversation is a customer's messages, calls and notes. It is read from the ac
 | Customer                                              | Result                                                                            |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
 | A corporation                                         | The server fills in the corporation's own organization                            |
-| A person with a verified membership                   | Accepted, and the work stays on that person's record                              |
+| A person with verified company service authority      | Accepted, and the work stays on that person's record                              |
 | The same, but the company has its own customer record | 422: start it on the company's record                                             |
-| A person whose membership is missing or not verified  | 422 on `organizationId`. The answer is the same for a company that does not exist |
+| A person without current service authority            | 422 on `organizationId`. The answer is the same for a company that does not exist |
 
 - A person's T2 always needs `organizationId` and both fiscal dates. The same work under another person returns 409 without naming that person or their engagement.
 - Registering a corporation also creates its organization. Who may act for a new company is not verified at that point.
@@ -843,41 +854,44 @@ A file counts as `received` only after the server confirms it. Developer 1 decid
 
 The frontend already works against these operations, using fictional data. This table is for mapping them to the API; the paths are proposals.
 
-| Service operation                                        | Proposed request                                                         |
-| -------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `customers.list`, `get`, `create`, `update`              | `/customers`, `/customers/{id}`                                          |
-| `customers.getPosition`                                  | `GET /customers/{id}/position`                                           |
-| `customers.findMatches`                                  | `POST /customers/duplicate-check`                                        |
-| `engagements.list`, `get`, `create`, `update`            | `/engagements`, `/engagements/{id}`                                      |
-| `intake.get`, `saveDraft`, `submit`, `reopen`            | `/engagements/{id}/intake`, `…/draft`, `…/submit`, `…/reopen`            |
-| `documentRequirements.list`, `update`                    | `/engagements/{id}/document-requirements`, `/document-requirements/{id}` |
-| `documentRequirements.request`                           | `POST /engagements/{id}/document-requests`                               |
-| `documents.list`, `get`, `receive`                       | `/documents`, `/documents/{id}`                                          |
-| `documents.attachScan`, `match`, `unmatch`               | `POST /documents/{id}/scan`, `…/match`, `…/unmatch`                      |
-| `documents.verify`, `reject`, `reopen`                   | `POST /documents/{id}/verify`, `…/reject`, `…/reopen`                    |
-| `documents.upload`                                       | `POST /document-requirements/{id}/uploads`, for customer sessions        |
-| `documents.listFolders`, `listMissing`                   | `/document-folders`, `/missing-documents`                                |
-| `documents.listRequests`, `listActivity`                 | `/document-requests`, `/document-activity`                               |
-| `preparations.list`, `get`                               | `/preparations`, `/engagements/{id}/preparation`                         |
-| `preparations.decide`, `attachWorkingFile`               | `POST …/preparation/decisions`, `…/working-file`                         |
-| `preparations.submit`, `approve`, `sendBack`             | `POST …/preparation/submit`, `…/approve`, `…/return`                     |
-| `preparations.requestAuthorization`                      | `POST …/preparation/authorization-requests`                              |
-| `preparations.recordAuthorization`                       | `POST …/preparation/authorization`                                       |
-| `invoices.list`, `getSummary`, `get`                     | `/invoices`, `/invoices/summary`, `/invoices/{id}`                       |
-| `invoices.create`, `update`, `issue`                     | `POST /invoices`, `PATCH /invoices/{id}`, `POST /invoices/{id}/issue`    |
-| `invoices.recordPayment`, `payments.list`                | `POST /invoices/{id}/payments`, `GET /payments`                          |
-| `activity.list`, `notes.create`, `communications.create` | `/customers/{id}/activity`, `…/notes`, `…/communications`                |
-| `followUps.list`, `create`, `update`                     | `/follow-ups`, `/follow-ups/{id}`                                        |
-| `followUps.complete`, `reopen`                           | `POST /follow-ups/{id}/complete`, `…/reopen`                             |
-| `conversations.list`, `get`, `markRead`                  | `/conversations`, `/conversations/{customerId}`, `…/read`                |
-| `appointments.list`, `get`, `getDay`                     | `/appointments`, `/appointments/{id}`, `/appointments/availability`      |
-| `appointments.create`, `move`, `complete`, `cancel`      | `POST /appointments`, `PATCH /appointments/{id}`, `POST …/{action}`      |
-| `guestLinks.list`, `create`, `revoke`                    | `/engagements/{id}/guest-links`, `DELETE /guest-links/{id}`              |
-| `relationships.list`, `tickets.list`                     | `/customers/{id}/relationships`, `…/tickets`                             |
-| `serviceOfferings.list`                                  | `GET /service-offerings` (new): services and fees. A fee may be `null`   |
-| `staffUsers.list`                                        | `GET /staff-users` (new): for assigning work                             |
-| `currentUser.get`, `update`                              | `GET /me`, `PATCH /me`                                                   |
-| `dashboard.getSummary`, `getTrends`                      | `/dashboard/summary`, `/dashboard/trends`                                |
+| Service operation                                                                                           | Proposed request                                                         |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `customers.list`, `get`, `create`, `update`                                                                 | `/customers`, `/customers/{id}`                                          |
+| `customers.getPosition`                                                                                     | `GET /customers/{id}/position`                                           |
+| `customers.findMatches`                                                                                     | `POST /customers/duplicate-check`                                        |
+| `engagements.list`, `get`, `create`, `update`                                                               | `/engagements`, `/engagements/{id}`                                      |
+| `intake.get`, `saveDraft`, `submit`, `reopen`                                                               | `/engagements/{id}/intake`, `…/draft`, `…/submit`, `…/reopen`            |
+| `documentRequirements.list`, `update`                                                                       | `/engagements/{id}/document-requirements`, `/document-requirements/{id}` |
+| `documentRequirements.request`                                                                              | `POST /engagements/{id}/document-requests`                               |
+| `documents.list`, `get`, `receive`                                                                          | `/documents`, `/documents/{id}`                                          |
+| `documents.attachScan`, `match`, `unmatch`                                                                  | `POST /documents/{id}/scan`, `…/match`, `…/unmatch`                      |
+| `documents.verify`, `reject`, `reopen`                                                                      | `POST /documents/{id}/verify`, `…/reject`, `…/reopen`                    |
+| `documents.upload`                                                                                          | `POST /document-requirements/{id}/uploads`, for customer sessions        |
+| `documents.listFolders`, `listMissing`                                                                      | `/document-folders`, `/missing-documents`                                |
+| `documents.listRequests`, `listActivity`                                                                    | `/document-requests`, `/document-activity`                               |
+| `preparations.list`, `get`                                                                                  | `/preparations`, `/engagements/{id}/preparation`                         |
+| `preparations.decide`, `attachWorkingFile`                                                                  | `POST …/preparation/decisions`, `…/working-file`                         |
+| `preparations.submit`, `approve`, `sendBack`                                                                | `POST …/preparation/submit`, `…/approve`, `…/return`                     |
+| `preparations.requestAuthorization`                                                                         | `POST …/preparation/authorization-requests`                              |
+| `preparations.recordAuthorization`                                                                          | `POST …/preparation/authorization`                                       |
+| `invoices.list`, `getSummary`, `get`                                                                        | `/invoices`, `/invoices/summary`, `/invoices/{id}`                       |
+| `invoices.create`, `update`, `issue`                                                                        | `POST /invoices`, `PATCH /invoices/{id}`, `POST /invoices/{id}/issue`    |
+| `invoices.recordPayment`, `payments.list`                                                                   | `POST /invoices/{id}/payments`, `GET /payments`                          |
+| `activity.list`, `notes.create`, `communications.create`                                                    | `/customers/{id}/activity`, `…/notes`, `…/communications`                |
+| `followUps.list`, `create`, `update`                                                                        | `/follow-ups`, `/follow-ups/{id}`                                        |
+| `followUps.complete`, `reopen`                                                                              | `POST /follow-ups/{id}/complete`, `…/reopen`                             |
+| `conversations.list`, `get`, `markRead`                                                                     | `/conversations`, `/conversations/{customerId}`, `…/read`                |
+| `appointments.list`, `get`, `getDay`                                                                        | `/appointments`, `/appointments/{id}`, `/appointments/availability`      |
+| `appointments.create`, `move`, `complete`, `cancel`                                                         | `POST /appointments`, `PATCH /appointments/{id}`, `POST …/{action}`      |
+| `guestLinks.list`, `create`, `revoke`                                                                       | `/engagements/{id}/guest-links`, `DELETE /guest-links/{id}`              |
+| `relationships.addFamily`, `removeFamily`, `organizations`, `addMembership`, `evidence`, `verify`, `revoke` | See Relationship changes below                                           |
+| `reports.list`, `exportCsv`                                                                                 | See Practice reports below                                               |
+| `practice.team`, `updateStaff`, `office`, `updateOffice`, `activity`                                        | See Practice administration below                                        |
+| `relationships.list`, `tickets.list`                                                                        | `/customers/{id}/relationships`, `…/tickets`                             |
+| `serviceOfferings.list`                                                                                     | `GET /service-offerings` (new): services and fees. A fee may be `null`   |
+| `staffUsers.list`                                                                                           | `GET /staff-users` (new): for assigning work                             |
+| `currentUser.get`, `update`                                                                                 | `GET /me`, `PATCH /me`                                                   |
+| `dashboard.getSummary`, `getTrends`                                                                         | `/dashboard/summary`, `/dashboard/trends`                                |
 
 Customers use a separate set, in `src/services/customer.js`. See [Guest access and the portal](#guest-access-and-the-portal-proposed).
 
@@ -936,7 +950,7 @@ The mock server had to choose a behaviour for these. None is decided.
 18. Contact restrictions do not stop staff from starting a service or its intake.
 19. Only staff can reopen a submitted intake. A customer asks the team.
 20. When a preparer or admin corrects an intake, follow-ups about answers that changed are closed. After a correction by reception they stay open. In both cases, new ones are made for answers that need a check.
-21. Intake for a company needs a membership that is still verified each time it is opened.
+21. Intake for a company on a person's record requires verified company service authority each time it is opened.
 22. A CRA letter or form is an engagement with an intake, not a support ticket.
 23. A scan must have as many pages as the paper that was recorded.
 24. A file that looks the same as another in the case is flagged for the reviewer, not rejected.
@@ -1003,9 +1017,31 @@ Any other engagement returns 404, and any other operation 403. Customers see tha
 - Use fixed, trusted addresses. Never take a redirect address from the URL.
 - Status must never be available from a name, email or reference number alone.
 
+## Relationships, reports and practice administration (Proposed)
+
+All routes require server checks on every request, including repeated requests, exports and downloads. Keep the existing contact, document and billing permissions. The table above is provisional.
+
+### Relationship changes
+
+- `POST /relationships` takes `customerId`, `relativeId` and the relative's `kind`. Require two distinct people and one active link per unordered pair. Return the inverse label on the other record. `DELETE /relationships/{id}` checks the version and ends only the link. Family never grants shared access or changes consent.
+- `GET /organizations` supplies ID, name and reference. `POST /memberships` takes person `customerId`, `organizationId`, `role` and requested `scope`. A pending membership grants nothing. The existing relationship list adds versions, membership state, requested scope and effective access. Keep verification distinct from authority to start services.
+- `GET /memberships/{id}/evidence` returns eligible proof references for authorized verifiers only. `POST /memberships/{id}/verify` requires a version and proof ID. Independently check the issuer, validity, person, firm, role and exact scope. Never manufacture proof from form input. `POST /memberships/{id}/revoke` ends access immediately, including active sessions and links for that grant. Record actor, time and proof reference. Require fresh proof and verification after revocation. Recheck scope and ownership on every read and write. Upload, status and released summaries never grant general case authority. No new portal data or downloads in the preview.
+
+### Practice reports
+
+- Add immutable UTC `openedAt` to engagements. `GET /reports/cases` takes period, optional service and access mode, view and pagination. Group once per authorized engagement by local calendar date in the practice zone. Use the same filters for chart totals, rows and export. Cards show counts before the view is applied. Open includes inquiries. Waiting provisionally includes missing files and awaiting reply.
+- Collected is CAD cents allocated to issued invoices on those cases, regardless of payment date. Confirm reversal and refund treatment with Developer 1. The preview has no reversal or refund records. Never count draft invoices.
+- `POST /reports/cases/export` recomputes the scope without pagination and audits the filters and row count. Quote CSV fields, guard against spreadsheet formulas and exclude names, internal IDs, contact details, notes and file contents. Confirm the permitted display reference before live export.
+
+### Practice administration
+
+- `GET /practice/team` returns staff summaries, versions and the read-only matrix derived from action permissions. `PATCH /practice/team/{id}` takes role, active flag, version and reason. Prevent self-lockout and loss of the last active admin transactionally. Revoke sessions and invalidate cached grants on suspension or changed permissions. Preserve assignment history.
+- `GET /practice/settings` and `PATCH /practice/settings` cover office contact fields, time zone and default language. Require version and reason. Never overwrite existing customer preferences. Confirm effects on scheduling and issued documents before rollout.
+- `GET /practice/activity` takes search and pagination. Append events atomically with the change. Include actor ID, time, action, target IDs, permitted changes and reason. Keep private data out of reasons and log field names only for office edits. Developer 1 to agree audit retention, redaction, concurrency and session expiry. The demo log lasts one tab until refresh.
+
 ## Later modules
 
-Contracts will be proposed before each module's screens are built: CRA authorization, bookkeeping, changes to family links, companies, tickets, refunds and online payments, loyalty and referrals, reports, user administration, booking by customers and downloads in the portal.
+Contracts still needed include CRA authorization, bookkeeping, tickets, refunds and online payments, loyalty and referrals, booking by customers and downloads in the portal.
 
 ## Questions for Developer 1
 
@@ -1045,3 +1081,4 @@ Contracts will be proposed before each module's screens are built: CRA authoriza
 | 2026-12-17 | Preparation, independent review, authorization and filing status added                   | No                    |
 | 2026-12-17 | Invoices rewritten with lines, tax, issuing and calculated status. Payments added        | No                    |
 | 2026-12-17 | Inbox, one task store, appointments, guest links by scope and the portal home added      | No                    |
+| 2026-12-17 | Relationship changes, practice reports, exports, staff, office settings and activity     | No                    |

@@ -24,8 +24,9 @@ const topics = [
 ];
 
 export function HelpPanel() {
-  const { user, refresh, closePanel, notify } = useStaff();
+  const { user, refresh, closePanel, notify, beforeLeaveRef } = useStaff();
   async function reset() {
+    if (beforeLeaveRef.current?.() === false) return;
     await resetFictionalData();
     user.reload();
     refresh();
@@ -33,6 +34,7 @@ export function HelpPanel() {
     notify("Demo data reset");
   }
   async function showRole(role) {
+    if (beforeLeaveRef.current?.() === false) return;
     await previewRole(role);
     user.reload();
     refresh();

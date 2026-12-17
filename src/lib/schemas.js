@@ -1,5 +1,11 @@
 import { z } from "zod";
 import {
+  companyRoles,
+  companyScopes,
+  familyKinds,
+  staffRoles,
+  reportViews,
+  officeZones,
   accessModes,
   activityKinds,
   appointmentKinds,
@@ -336,6 +342,53 @@ export const requestDocumentsSchema = z.strictObject({
 /* Documents */
 
 const listed = { search: z.string().default(""), ...page };
+export const addFamilySchema = z.strictObject({
+  customerId: id,
+  relativeId: id,
+  kind: z.enum(familyKinds),
+});
+export const linkChangeSchema = z.strictObject({ id, version });
+export const membershipSchema = z.strictObject({
+  customerId: id,
+  organizationId: id,
+  role: z.enum(companyRoles),
+  scope: z.enum(companyScopes),
+});
+export const verifyMembershipSchema = linkChangeSchema.extend({ proofId: id });
+export const reportSchema = z.strictObject({
+  period: z.union([z.literal(7), z.literal(30), z.literal("all")]).default(30),
+  service: z.enum(serviceTypes).optional(),
+  accessMode: z.enum(accessModes).optional(),
+  view: z.enum(reportViews).default("all"),
+});
+export const listReportSchema = reportSchema.extend(page);
+export const listAuditSchema = z.strictObject(listed);
+const changeReason = nameOf("Enter a reason for this change.", 120);
+export const updateStaffSchema = z.strictObject({
+  id,
+  version,
+  role: z.enum(staffRoles),
+  active: z.boolean(),
+  reason: changeReason,
+});
+export const officeSchema = z.strictObject({
+  version,
+  name: nameOf("Enter the business name.", 75),
+  phone: z
+    .string()
+    .trim()
+    .regex(
+      /^(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}$/,
+      "Enter a ten-digit phone number.",
+    ),
+  address: nameOf("Enter the street address.", 75),
+  suite: z.string().trim().max(75),
+  city: nameOf("Enter the city.", 75),
+  province: z.enum(provinces),
+  zone: z.enum(officeZones),
+  language: z.enum(languages),
+  reason: changeReason,
+});
 export const listDocumentsSchema = z.strictObject({
   ...listed,
   view: z.enum(documentViews).default("all"),

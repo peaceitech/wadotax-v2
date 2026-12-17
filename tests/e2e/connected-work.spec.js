@@ -1,4 +1,10 @@
-import { test, expect, expectNoSidewaysScroll, setFailures } from "./fixtures";
+import {
+  test,
+  expect,
+  expectNoSidewaysScroll,
+  findWeakText,
+  setFailures,
+} from "./fixtures";
 
 const main = (page) => page.getByRole("main");
 const dialog = (page) => page.getByRole("dialog");
@@ -29,6 +35,42 @@ async function pickTime(page, index = 0) {
   await time.click();
   return name;
 }
+
+test("tablet dark theme covers connected work and stays out of customer previews", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "tablet");
+  await page.goto(inbox("cus_1041"));
+  await page.getByRole("button", { name: "Use dark theme" }).click();
+  for (const [path, ready] of [
+    [null, thread(page).getByText("Daniel Tola").first()],
+    ["/staff/tasks", tasks(page).getByRole("listitem").first()],
+    [
+      "/staff/appointments",
+      region(page, "Schedule")
+        .getByRole("list", { name: "Appointments" })
+        .or(main(page).getByText("Nothing booked")),
+    ],
+    [
+      "/dev/customer?view=portal&customer=cus_1028",
+      region(page, "Your appointments"),
+    ],
+    [
+      "/dev/customer?view=status",
+      main(page).getByText(/progress of one service/),
+    ],
+  ]) {
+    if (path) await visit(page, path);
+    await expect(ready).toBeVisible();
+    if (path?.startsWith("/dev"))
+      await expect(page.locator("html")).not.toHaveClass(/dark/);
+    else await expect(page.locator("html")).toHaveClass(/dark/);
+    await expectNoSidewaysScroll(page);
+    await expect
+      .poll(() => page.evaluate(findWeakText), path ?? "Inbox")
+      .toEqual([]);
+  }
+});
 
 test.describe("inbox", () => {
   test("searches, filters and keeps unread until it is opened", async ({

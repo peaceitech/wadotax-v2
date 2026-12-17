@@ -34,10 +34,15 @@ const focusOnMount = (element) => element?.focus();
  * the details and the possible matches that staff ruled out.
  */
 export function NewCustomer({ search, onBack, onSelect, onContinue }) {
-  const { revision } = useStaff();
+  const { revision, user } = useStaff();
   const { register, control, handleSubmit, setValue, formState, getValues } =
     useForm({
-      defaultValues: getNewCustomerValues(search),
+      defaultValues: {
+        ...getNewCustomerValues(search),
+        ...(user.data?.defaultLanguage && {
+          preferredLanguage: user.data.defaultLanguage,
+        }),
+      },
       resolver: newCustomerResolver,
     });
   const values = useWatch({ control });

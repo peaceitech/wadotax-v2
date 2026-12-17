@@ -95,7 +95,7 @@ export const workViewLabels = {
   inquiries: "New inquiries",
   review: "Files to review",
   urgent: "Urgent cases",
-  my_tasks: "My tasks",
+  my_tasks: "My cases",
   due_today: "Due today",
   follow_ups: "Follow-ups",
   alerts: "Priority alerts",
@@ -184,6 +184,48 @@ export const relationshipLabels = {
   director: "Director",
   shareholder: "Shareholder",
   bookkeeper: "Bookkeeper",
+  contact: "Authorized contact",
+};
+
+export const scopeLabels = {
+  status: "Status only",
+  upload: "Upload only",
+  summaries: "Released summaries",
+  services: "Company services",
+  none: "No access",
+};
+export const membershipLabels = {
+  pending: "Pending",
+  verified: "Verified",
+  revoked: "Revoked",
+};
+export const reportLabels = {
+  all: "All cases",
+  open: "Open work",
+  waiting: "Waiting on client",
+  collected: "Collected",
+  intake: "Intake",
+  restricted: "Contact restricted",
+};
+export const officeLabels = {
+  name: "Business name",
+  phone: "Office phone",
+  address: "Street address",
+  suite: "Floor and suite",
+  city: "City",
+  province: "Province",
+  zone: "Office time zone",
+  language: "Default language",
+};
+export const auditLabels = {
+  family_added: "Family link added",
+  family_removed: "Family link removed",
+  company_added: "Company membership requested",
+  company_verified: "Company access verified",
+  company_revoked: "Company access revoked",
+  report_exported: "Practice report exported",
+  staff_updated: "Staff permissions updated",
+  office_updated: "Practice settings saved",
 };
 
 export const ticketKindLabels = {
@@ -370,6 +412,32 @@ export const preparationEventLabels = {
   reopened: (detail) => `Reopened · ${checkReasonLabels[detail]}`,
 };
 
+export const permissionLabels = {
+  "customers.manage": "Manage customers",
+  "customers.change_access": "Change customer access",
+  "customers.contact": "Contact customers",
+  "engagements.create": "Start services",
+  "engagements.update": "Update cases",
+  "engagements.reassign": "Reassign cases",
+  "engagements.set_priority": "Set case priority",
+  "intake.manage": "Manage intake",
+  "documents.request": "Request documents",
+  "documents.receive": "Record paper receipts and arrivals",
+  "documents.review": "Review documents",
+  "cases.prepare": "Prepare cases",
+  "cases.review": "Review cases",
+  "follow_ups.manage": "Manage tasks",
+  "appointments.manage": "Manage appointments",
+  "guest_links.manage": "Manage guest links",
+  "notes.create": "Add private notes",
+  "billing.view": "View billing",
+  "billing.manage": "Manage invoices and record payments",
+  "relationships.manage": "Manage family links",
+  "memberships.manage": "Manage company access",
+  "reports.view": "View and export practice reports",
+  "practice.manage": "Manage staff, settings and activity",
+};
+
 export const staffRoleLabels = {
   business_admin: "Business admin",
   reception: "Reception",
@@ -418,6 +486,7 @@ export const answerLabels = {
   director: "Director",
   authorized_contact: "Authorized contact",
   bookkeeper: "Bookkeeper",
+  contact: "Authorized contact",
   accounting_software: "Accounting software",
   spreadsheet: "Spreadsheet",
   paper_records: "Paper records",

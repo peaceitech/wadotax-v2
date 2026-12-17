@@ -99,6 +99,10 @@ src/
       documents/page.js   All documents, with lists and folders below it
       documents/[documentId]/page.js          Review of one document
       documents/folders/[engagementId]/page.js   Files of one engagement
+      reports/page.js     Practice reports and CSV export
+      admin/team/page.js  Staff accounts and proposed role permissions
+      admin/settings/page.js   Office information and defaults
+      admin/activity/page.js   Practice changes in this session
       settings/page.js    Own profile and display settings
     portal/page.js        Home of a registered customer
     guest/page.js         What a guest link opens
@@ -131,7 +135,9 @@ src/
     appointments/         Schedule, booking and changes
     guest-links/          Making and revoking links, for staff
     customer-access/      Portal and guest pages
-    profile/              Settings page
+    reports/              Case report, filtered charts, rows and export
+    practice/             Staff administration, settings and practice activity
+    profile/              Personal settings page
     staff-prototype/      The original prototype, until it is replaced
     welcome/
   services/               Only place that reads or writes data
@@ -242,6 +248,13 @@ To connect the API: write `src/services/api-provider.js`, which turns each opera
 - `lib/workflow/appointments.js` holds the opening hours. Times are Toronto times on screen and instants in storage, through `toInstant`.
 - An appointment finds its preparation task by `appointmentId`, never by its text.
 - Shared forms: `openPanel({ kind: "task" | "appointment", customer, openWork, engagementId })`, `"manage-appointment"` and `"guest-link"`.
+
+### Customer relationships and practice management
+
+- The Relationships tab of Customer 360 uses the existing directory picker. `mocks/relationship-operations.js` projects one family link from either side. The same membership appears on the person and the organization. Its proof must still match on each use. Only company service authority can satisfy the existing checks for starting or accessing company work.
+- `mocks/report-operations.js` selects engagements by opening date in the practice zone. It reads allocated cents from billing and uses the same filtered cases for both charts, pagination and export. The dashboard charts still link to work lists on the dashboard.
+- `mocks/practice-operations.js` uses the staff records, office settings and practice events in the shared in-memory store. Role preview still selects a fixed permission set. Suspension leaves earlier assignments in place.
+- The practice log is separate from customer conversations and document activity. No event is editable. Only the proposed server can enforce retention, session revocation and authorization.
 
 ### Portal and guest pages
 

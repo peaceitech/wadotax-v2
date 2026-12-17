@@ -460,7 +460,12 @@ function FlagForm({ decision, engagement, staff, error, saving, onSave }) {
   const [values, setValues] = useState({
     reason: null,
     note: "",
-    assignedTo: engagement.assignedTo ?? user.data?.id ?? null,
+    assignedTo:
+      staff.find(
+        (person) => person.active && person.id === engagement.assignedTo,
+      )?.id ??
+      user.data?.id ??
+      null,
     dueOn: addDays(getToday(), 1),
   });
   const change = (name) => (value) => setValues({ ...values, [name]: value });
@@ -492,10 +497,12 @@ function FlagForm({ decision, engagement, staff, error, saving, onSave }) {
           value={values.assignedTo}
           onChange={change("assignedTo")}
           error={fields.assignedTo}
-          options={staff.map(({ id, displayName }) => ({
-            value: id,
-            label: displayName,
-          }))}
+          options={staff
+            .filter((person) => person.active)
+            .map(({ id, displayName }) => ({
+              value: id,
+              label: displayName,
+            }))}
         />
         <Field label="Due date" error={fields.dueOn}>
           {(control) => (

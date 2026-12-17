@@ -6,9 +6,9 @@ Update this file after each completed milestone. Keep the current state accurate
 
 ## Current state
 
-The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Steps 5 to 11 are committed locally; Step 11, document management, is `a4833ea`. Steps 12 and 13, case preparation and invoicing, are accepted and committed as `8eda674`. Steps 14 to 17, the inbox, the portal and guest links, and tasks and appointments, are built as one batch. They are not committed and wait for review. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer portal at `/portal`, guest links at `/guest`, the welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
+The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Steps 5 to 11 are committed locally; Step 11, document management, is `a4833ea`. Steps 12 and 13, case preparation and invoicing, are accepted and committed as `8eda674`. Steps 14 to 17, the inbox, the portal and guest links, and tasks and appointments, are accepted and committed as `f755caa`. Steps 18 to 20, relationships, practice reports and administration, are built as one batch. They are not committed and wait for review. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer portal at `/portal`, guest links at `/guest`, the welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
 
-The scheduled full browser regression ran on 2026-12-17 after Step 12, at three screen sizes: 517 passed and 2 failed, for one cause in the new workspace, which was fixed and passed again. Later steps were checked with targeted tests. For Steps 14 to 17 these are their own browser tests on desktop and phone, with one walkthrough from a note to a cancelled visit, and the customer, staff, intake, preparation and document tests on desktop. All 172 unit and integration tests, lint, formatting and the build pass. The next full regression, at three sizes, is due before the branch is merged.
+The scheduled full browser regression ran on 2026-12-17 after Step 12, at three screen sizes: 517 passed and 2 failed, for one cause in the new workspace, which was fixed and passed again. Later steps were checked with targeted tests. For Steps 14 to 17 these are their own browser tests on desktop and phone, with one walkthrough from a note to a cancelled visit, and the customer, staff, intake, preparation and document tests on desktop. Their tablet and dark theme checks followed with Steps 18 to 20. Those steps have their own browser tests at three sizes, and the customer, staff, start, preparation and connected-work tests ran again on desktop. All 184 unit and integration tests, lint, formatting and the build pass. The next full regression, at three sizes, is due before the branch is merged.
 
 ### Foundation
 
@@ -38,7 +38,7 @@ Built to the approved Dashboard V3 design, at desktop, tablet and mobile sizes:
 - Shell: navy sidebar with one open section at a time, icon-only mode, drawer on small screens, customer search with Ctrl+K, priority alerts, and light and dark themes
 - Dashboard: four summary cards, trend over 7, 14 or 30 days, work by service, work by access mode, and the work queue. Every number opens the list it counts
 - Customize: reorder cards and sections by dragging, touch, buttons or keyboard, and hide charts. The layout is saved in the browser
-- Work lists at `/staff/work`: search, sorting, filters, pages, and All work, My tasks and Due today. Urgent work comes first, then the earliest deadline
+- Work lists at `/staff/work`: search, sorting, filters, pages, and All work, My cases and Due today. My cases was called My tasks, and keeps its address. Urgent work comes first, then the earliest deadline
 - Settings at `/staff/settings`: photo, display name, work phone, appearance, list length and alert indicator. Email and role are read-only
 - Role preview in Help, marked as a demonstration. Each role sees only the actions it is allowed
 
@@ -186,6 +186,36 @@ Limits of Steps 14 to 17:
 | Customers cannot book, move or cancel                        | Owner decision       |
 | Records reset on refresh                                     | The API              |
 
+### Relationships
+
+Built to the approved practice design, in the Relationships tab of Customer 360:
+
+- Link a spouse, parent, child or sibling. The link shows on both records with the matching label, and removing it keeps both files. It never shares access or consent
+- Company membership keeps the role, the requested access and the verification apart. A new request gives no access
+- Verifying needs a matching, current authority letter for the same person, company, role and scope. Without one, access stays blocked
+- Revoking ends the access at once, and the same letter cannot be used again
+- Only authority for company services lets staff start or open company work on a person's record
+
+### Reports and practice administration
+
+- `/staff/reports`: cases by opening date, with filters for period, service and access mode. The cards and charts narrow the list, and the CSV has exactly the same cases. It leaves out names and contact details
+- `/staff/admin/team`: roles and account status, changed with a reason, and a permission table read from the same policy that checks every action. Nobody can change their own account or remove the last active admin
+- `/staff/admin/settings`: shared office details with a preview. Leaving with unsaved changes asks first. The default language applies to new customers only
+- `/staff/admin/activity`: a searchable log of relationship, export, staff and office changes
+- All four are for business admins. Other roles see that access is denied, even with the address
+
+Limits of Steps 18 to 20:
+
+| Limit                                                         | Waits for            |
+| ------------------------------------------------------------- | -------------------- |
+| Authority letters are samples, and nothing can be attached    | Developer 1          |
+| Suspending someone ends no real session                       | Sign-in, Developer 1 |
+| No invitation of new staff                                    | Sign-in, Developer 1 |
+| The activity log lasts until refresh, in one tab              | The API              |
+| "Collected" knows no refunds or reversals                     | Owner decision 34    |
+| Office details do not change invoices, bookings or `/welcome` | Owner decision       |
+| Records reset on refresh                                      | The API              |
+
 ### Customer directory and Customer 360
 
 Built to the approved Customer 360 V2 design:
@@ -202,12 +232,12 @@ Limits: the signed-in person and role are a demonstration, the trend history is 
 
 These need a later module and are not in the menu, so that no menu item leads nowhere:
 
-| Destination                                          | Module it waits for        |
-| ---------------------------------------------------- | -------------------------- |
-| Editing a customer's name, phone and email           | Customer registration      |
-| Sending messages and notifications                   | Communications provider    |
-| Adding and editing tickets, family and company links | The modules of those names |
-| Reports and user admin                               | The modules of those names |
+| Destination                                | Module it waits for     |
+| ------------------------------------------ | ----------------------- |
+| Editing a customer's name, phone and email | Customer registration   |
+| Sending messages and notifications         | Communications provider |
+| Adding and editing tickets                 | Support tickets         |
+| Editing a company and its fiscal details   | Corporate management    |
 
 ### Welcome page
 
@@ -237,35 +267,35 @@ The approved customer landing page, in English and French, with no backend behin
 
 ## Module status
 
-| Module                | Status                                       |
-| --------------------- | -------------------------------------------- |
-| Dashboard             | Built on fictional data                      |
-| Dynamic intake        | Built for staff on fictional data            |
-| Service engagements   | Started (work lists and case page)           |
-| Document management   | Built for staff on fictional data            |
-| Case preparation      | Built for staff on fictional data            |
-| Invoices and payments | Built for staff on fictional data            |
-| CRA authorization     | Started (approval of a return, status)       |
-| Customer registration | Built for staff on fictional data            |
-| Customer 360          | Built on fictional data                      |
-| Family relationships  | Started (view only)                          |
-| Corporate management  | Started (view only)                          |
-| Appointments          | Built for staff on fictional data, in review |
-| Tasks and follow-ups  | Built on fictional data, in review           |
-| Support tickets       | Started (view only)                          |
-| Communications        | Inbox built, in review. Nothing is sent      |
-| Bookkeeping           | Not started (service type only)              |
-| Loyalty and referrals | Started (view only)                          |
-| Reports               | Not started                                  |
-| User administration   | Not started                                  |
-| Customer portal       | Home built, in review. No sign-in            |
-| Guest access          | Upload and status links built, in review     |
+| Module                | Status                                    |
+| --------------------- | ----------------------------------------- |
+| Dashboard             | Built on fictional data                   |
+| Dynamic intake        | Built for staff on fictional data         |
+| Service engagements   | Started (work lists and case page)        |
+| Document management   | Built for staff on fictional data         |
+| Case preparation      | Built for staff on fictional data         |
+| Invoices and payments | Built for staff on fictional data         |
+| CRA authorization     | Started (approval of a return, status)    |
+| Customer registration | Built for staff on fictional data         |
+| Customer 360          | Built on fictional data                   |
+| Family relationships  | Built on fictional data, in review        |
+| Corporate management  | Membership and authority built, in review |
+| Appointments          | Built for staff on fictional data         |
+| Tasks and follow-ups  | Built on fictional data                   |
+| Support tickets       | Started (view only)                       |
+| Communications        | Inbox built. Nothing is sent              |
+| Bookkeeping           | Not started (service type only)           |
+| Loyalty and referrals | Started (view only)                       |
+| Reports               | Built on fictional data, in review        |
+| User administration   | Built on fictional data, in review        |
+| Customer portal       | Home built. No sign-in                    |
+| Guest access          | Upload and status links built             |
 
 ## Next step
 
-1. Review Steps 14 to 17, and commit them when accepted.
+1. Review Steps 18 to 20, and commit them when accepted.
 2. Run the full browser regression before the branch is merged.
-3. Settle the owner's decisions 31 to 41 before these modules are used with real work.
+3. Settle the owner's decisions 31 to 46 before these modules are used with real work.
 4. Agree the open contract questions with Developer 1.
 
 ## Confirmed decisions
@@ -334,6 +364,11 @@ Confirmed by the owner on 2026-12-16 and 2026-12-17:
 | 39  | Who makes guest links, how long they last, and a second check             | Admin, preparer and reception. At most 14 days             | Owner, Dev 1 |
 | 40  | What the portal shows, and who releases a file for download               | As built: issued invoices, no downloads                    | Owner, Dev 1 |
 | 41  | Who may give a task to someone else, and whether unread is for the team   | Everyone with tasks, and one state for the team            | Owner        |
+| 42  | Who verifies authority for a company, with which evidence and scopes      | Admins only, with a letter for the exact scope             | Owner, Dev 1 |
+| 43  | Who sees reports and exports, and what "Waiting" and "Collected" mean     | Admins only. Definitions as built                          | Owner, Dev 1 |
+| 44  | Who manages staff and roles, and what suspension does to open work        | Admins only. Work stays with its owner until reassigned    | Owner, Dev 1 |
+| 45  | What the office details and time zone should change elsewhere             | Reports only for now. Bookings stay in Toronto time        | Owner        |
+| 46  | How long the activity log is kept, and who may read it                    | Decide before real data. Admins only                       | Owner, Dev 1 |
 | 27  | Whether "Appointment" and "Referral" become contact channels              | Keep them separate: a visit type and a source              | Owner, Dev 1 |
 
 The project blueprint is confidential and is kept in `docs/reference/`, which Git ignores. Sample intake questions still need an owner review against it.
@@ -356,4 +391,5 @@ The project blueprint is confidential and is kept in `docs/reference/`, which Gi
 | 2026-12-17 | Step 11: document management                                                   |
 | 2026-12-17 | Step 12: case preparation and review                                           |
 | 2026-12-17 | Step 13: invoicing and payments                                                |
-| 2026-12-17 | Steps 14 to 17: inbox, portal, guest links, tasks and appointments (in review) |
+| 2026-12-17 | Steps 14 to 17: inbox, portal, guest links, tasks and appointments             |
+| 2026-12-17 | Steps 18 to 20: relationships, practice reports and administration (in review) |

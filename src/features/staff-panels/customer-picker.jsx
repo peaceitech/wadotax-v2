@@ -19,13 +19,15 @@ import { customers } from "@/services";
 const LIMIT = 50;
 
 // Finds a customer and opens their record.
-export function CustomerPicker() {
-  const { closePanel } = useStaff();
+export function CustomerPicker({ onChoose, exclude = [] }) {
+  const { closePanel, beforeLeaveRef } = useStaff();
   const router = useRouter();
   const [search, setSearch] = useState("");
   const term = useDebounced(search.trim());
+  const type = onChoose ? "individual" : undefined;
   const { status, data, error, reload } = useRequest(
-    (signal) => customers.list({ search: term, limit: LIMIT }, { signal }),
+    (signal) =>
+      customers.list({ type, search: term, limit: LIMIT }, { signal }),
     term,
     { keepPrevious: true },
   );
@@ -38,13 +40,18 @@ export function CustomerPicker() {
     const wanted = search.trim();
     if (!wanted) return;
     const found = await customers
-      .list({ search: wanted, limit: 2 })
+      .list({ type, search: wanted, limit: 2 })
       .catch(() => null); // The list below shows the problem.
     if (found?.items.length !== 1 || !form.isConnected) return;
+    const match = found.items[0];
+    if (exclude.includes(match.id)) return;
+    if (onChoose) return onChoose(match);
+    if (beforeLeaveRef.current?.() === false) return;
     closePanel();
-    router.push(customerHref(found.items[0].id));
+    router.push(customerHref(match.id));
   }
 
+  const items = data?.items.filter((item) => !exclude.includes(item.id));
   return (
     <>
       <p className="text-[13px] leading-relaxed text-muted-foreground">
@@ -64,7 +71,8 @@ export function CustomerPicker() {
         role="status"
         className="mb-2 flex min-h-9 items-center text-[13px] font-medium"
       >
-        {data && `${term ? "Matches" : "Customers"} · ${data.totalCount}`}
+        {data &&
+          `${term ? "Matches" : "Customers"} · ${onChoose ? items.length : data.totalCount}`}
       </p>
       {status === "error" ? (
         <ErrorNotice error={error} onRetry={reload} />
@@ -74,14 +82,14 @@ export function CustomerPicker() {
             <IdentitySkeleton key={row} />
           ))}
         </LoadingRegion>
-      ) : data.items.length ? (
+      ) : items.length ? (
         <>
           <RecordList
             label="Customers"
-            items={data.items.map((customer) => ({
+            items={items.map((customer) => ({
               id: customer.id,
-              href: customerHref(customer.id),
-              onSelect: closePanel,
+              href: onChoose ? undefined : customerHref(customer.id),
+              onSelect: onChoose ? () => onChoose(customer) : closePanel,
               content: (
                 <Identity
                   name={customer.displayName}

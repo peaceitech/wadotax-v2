@@ -13,6 +13,9 @@ const roles = {
         "engagements.reassign",
         "engagements.set_priority",
         "billing.manage",
+        "memberships.manage",
+        "reports.view",
+        "practice.manage",
       ].includes(item),
   ),
   // Reviewing files is not reviewing a case, so the document reviewer sees

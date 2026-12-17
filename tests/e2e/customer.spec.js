@@ -552,7 +552,9 @@ test.describe("links between records", () => {
   }) => {
     await page.goto("/staff/customers/cus_1042?tab=relationships");
     await expect(region(page, "Family")).toContainText("Link only");
-    const company = region(page, "Companies").getByRole("button");
+    const company = region(page, "Companies").getByRole("button", {
+      name: /^Selam Studio/,
+    });
     await company.click();
     await expect(dialog(page)).toContainText("ORG-018");
     await page.keyboard.press("Escape");

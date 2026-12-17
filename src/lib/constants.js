@@ -266,6 +266,32 @@ export const permissions = [
   "notes.create",
   "billing.view",
   "billing.manage",
+  "relationships.manage",
+  "memberships.manage",
+  "reports.view",
+  "practice.manage",
+];
+
+export const familyKinds = ["spouse", "parent", "child", "sibling"];
+export const companyRoles = [
+  "director",
+  "shareholder",
+  "bookkeeper",
+  "contact",
+];
+export const companyScopes = ["status", "upload", "summaries"];
+export const reportViews = [
+  "all",
+  "open",
+  "waiting",
+  "collected",
+  "intake",
+  "restricted",
+];
+export const officeZones = [
+  "America/Toronto",
+  "America/Edmonton",
+  "America/Vancouver",
 ];
 
 export const staffRoles = [

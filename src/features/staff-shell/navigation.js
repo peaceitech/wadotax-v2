@@ -1,4 +1,7 @@
 import {
+  ChartColumn,
+  Settings2,
+  ShieldCheck,
   BriefcaseBusiness,
   CalendarCheck,
   CalendarDays,
@@ -39,6 +42,10 @@ export const startHref = (query = {}) => {
   const given = Object.entries(query).filter(([, value]) => value);
   return `/staff/start${given.length ? `?${new URLSearchParams(given)}` : ""}`;
 };
+export const reportsHref = "/staff/reports";
+export const teamHref = "/staff/admin/team";
+export const practiceSettingsHref = "/staff/admin/settings";
+export const practiceActivityHref = "/staff/admin/activity";
 export const settingsHref = "/staff/settings";
 export const customerHref = (id, tab) =>
   `${customersHref}/${id}${tab ? `?tab=${tab}` : ""}`;
@@ -164,7 +171,7 @@ export const navigation = [
         href: appointmentsHref(),
         count: ["appointments", "today"],
       },
-      work("My tasks", ListChecks, "my_tasks"),
+      work("My cases", ListChecks, "my_tasks"),
       work("Due today", CalendarDays, "due_today"),
     ],
   },
@@ -239,6 +246,27 @@ export const navigation = [
         href: newInvoiceHref(),
         permission: "billing.manage",
       },
+    ],
+  },
+  {
+    id: "practice",
+    label: "Practice",
+    icon: ChartColumn,
+    permission: "practice.manage",
+    items: [
+      {
+        label: "Practice reports",
+        icon: ChartColumn,
+        href: reportsHref,
+        permission: "reports.view",
+      },
+      { label: "Staff & permissions", icon: ShieldCheck, href: teamHref },
+      {
+        label: "Practice settings",
+        icon: Settings2,
+        href: practiceSettingsHref,
+      },
+      { label: "Activity log", icon: History, href: practiceActivityHref },
     ],
   },
   {

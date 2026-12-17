@@ -5,16 +5,19 @@
 const TIME_ZONE = "America/Toronto";
 const DAY = 86_400_000;
 
-const dayParts = new Intl.DateTimeFormat("en-CA", {
-  timeZone: TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
+const dateFormatter = (timeZone) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
 
-export function getToday(now = new Date()) {
+const dayParts = dateFormatter(TIME_ZONE);
+export function getToday(now = new Date(), zone = TIME_ZONE) {
+  const formatter = zone === TIME_ZONE ? dayParts : dateFormatter(zone);
   const { year, month, day } = Object.fromEntries(
-    dayParts.formatToParts(now).map(({ type, value }) => [type, value]),
+    formatter.formatToParts(now).map(({ type, value }) => [type, value]),
   );
   return `${year}-${month}-${day}`;
 }

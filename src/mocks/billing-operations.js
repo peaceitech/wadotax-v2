@@ -346,5 +346,11 @@ export function createBillingOperations({
         }),
       );
 
-  return { invoices, payments, listIssued };
+  // Reporting uses the same allocated cents as each invoice's balance.
+  function collectedFor(engagementId) {
+    return findInvoices({ engagementId })
+      .filter((item) => item.state === "issued")
+      .reduce((sum, item) => sum + paidFor(item.id), 0);
+  }
+  return { invoices, payments, listIssued, collectedFor };
 }

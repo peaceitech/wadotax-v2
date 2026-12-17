@@ -281,6 +281,6 @@ test("links say whether they were verified and never include tax details", async
   const { company } = await relationships.list({ customerId: "cus_1039" });
   assert.deepEqual(
     company.members.map(({ verified }) => verified),
-    [true, false],
+    [true, false, false],
   );
 });

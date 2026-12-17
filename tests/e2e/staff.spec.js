@@ -221,7 +221,7 @@ test.describe("statistics", () => {
     await openDashboard(page);
     const nav = page.getByRole("navigation", { name: "Staff navigation" });
     for (const [group, name] of [
-      ["Workspace", "My tasks"],
+      ["Workspace", "My cases"],
       ["Workspace", "Due today"],
       ["Customers", "Inquiries"],
       ["Customers", "Follow-ups"],
@@ -557,7 +557,7 @@ test.describe("work queue", () => {
 
   test("tabs and filters narrow the list", async ({ page }) => {
     const tabs = queue(page).getByRole("group", { name: "Show" });
-    for (const name of ["My tasks", "Due today", "All work"]) {
+    for (const name of ["My cases", "Due today", "All work"]) {
       const tab = tabs.getByRole("button", { name });
       const count = Number(await tab.locator("small").textContent());
       await tab.click();

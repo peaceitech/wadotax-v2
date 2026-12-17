@@ -18,44 +18,53 @@ const quarter = period("2026-07-01", "2026-09-30");
 const november = period("2026-11-01", "2026-11-30");
 const urgent = { priority: "urgent" };
 
-// Customer, service, goal, owner, days until due, other values.
+// Customer, service, goal, owner, days until due, days open, other values.
 const open = [
-  [1037, "cra_letter", "missing", maya, -1, urgent],
-  [1042, "personal_t1", "intake", maya, 0, y2025],
-  [1040, "gst_hst", "missing", daniel, 0, quarter],
-  [1039, "corporate_t2", "review", nora, 0, period("2025-07-01", "2026-06-30")],
-  [1035, "bookkeeping", "ready", maya, 0, november],
-  [1038, "personal_t1", "inquiry", maya, 0, y2025],
-  [1041, "personal_t1", "review", nora, 1, y2025],
-  [1034, "personal_t1", "missing", daniel, 1, y2025],
-  [1032, "cra_letter", "intake", daniel, 0, urgent],
-  [1031, "personal_t1", "inquiry", maya, 1, y2025],
-  [1030, "form", "inquiry", maya, 2],
-  [1036, "personal_t1", "review", nora, 1, y2025],
-  [1033, "bookkeeping", "in_progress", aman, 3, november],
-  [1029, "personal_t1", "awaiting_reply", maya, 1, y2025],
-  [1028, "gst_hst", "review", nora, 2],
+  [1037, "cra_letter", "missing", maya, -1, 9, urgent],
+  [1042, "personal_t1", "intake", maya, 0, 4, y2025],
+  [1040, "gst_hst", "missing", daniel, 0, 5, quarter],
+  [
+    1039,
+    "corporate_t2",
+    "review",
+    nora,
+    0,
+    9,
+    period("2025-07-01", "2026-06-30"),
+  ],
+  [1035, "bookkeeping", "ready", maya, 0, 8, november],
+  [1038, "personal_t1", "inquiry", maya, 0, 1, y2025],
+  [1041, "personal_t1", "review", nora, 1, 6, y2025],
+  [1034, "personal_t1", "missing", daniel, 1, 3, y2025],
+  [1032, "cra_letter", "intake", daniel, 0, 6, urgent],
+  [1031, "personal_t1", "inquiry", maya, 1, 1, y2025],
+  [1030, "form", "inquiry", maya, 2, 0],
+  [1036, "personal_t1", "review", nora, 1, 7, y2025],
+  [1033, "bookkeeping", "in_progress", aman, 3, 6, november],
+  [1029, "personal_t1", "awaiting_reply", maya, 1, 11, y2025],
+  [1028, "gst_hst", "review", nora, 2, 12],
   [
     1027,
     "corporate_t2",
     "in_progress",
     daniel,
     4,
+    23,
     period("2025-10-01", "2026-09-30"),
   ],
-  [1026, "cra_letter", "missing", aman, 1, urgent],
-  [1025, "personal_t1", "inquiry", maya, 0, y2025],
-  [1024, "bookkeeping", "missing", maya, 3, november],
-  [1023, "personal_t1", "in_progress", aman, 4, y2025],
-  [1022, "personal_t1", "hold", maya, 2, y2025],
-  [1021, "gst_hst", "review", nora, 2, quarter],
-  [1020, "form", "ready", maya, 3],
-  [1019, "personal_t1", "inquiry", maya, 2, y2025],
-  [1042, "gst_hst", "in_progress", daniel, 4, quarter],
-  [1041, "gst_hst", "ready", aman, 2, quarter],
-  [1039, "gst_hst", "awaiting_reply", aman, 1, quarter],
-  [1034, "form", "intake", maya, 2],
-  [1029, "bookkeeping", "review", nora, 2, november],
+  [1026, "cra_letter", "missing", aman, 1, 8, urgent],
+  [1025, "personal_t1", "inquiry", maya, 0, 1, y2025],
+  [1024, "bookkeeping", "missing", maya, 3, 13, november],
+  [1023, "personal_t1", "in_progress", aman, 4, 12, y2025],
+  [1022, "personal_t1", "hold", maya, 2, 9, y2025],
+  [1021, "gst_hst", "review", nora, 2, 10, quarter],
+  [1020, "form", "ready", maya, 3, 5],
+  [1019, "personal_t1", "inquiry", maya, 2, 0, y2025],
+  [1042, "gst_hst", "in_progress", daniel, 4, 19, quarter],
+  [1041, "gst_hst", "ready", aman, 2, 4, quarter],
+  [1039, "gst_hst", "awaiting_reply", aman, 1, 39, quarter],
+  [1034, "form", "intake", maya, 2, 2],
+  [1029, "bookkeeping", "review", nora, 2, 15, november],
 ];
 
 // Earlier work. It gives customers a history and is not in the work queue.
@@ -84,10 +93,12 @@ const firstChannels = Object.fromEntries(
 );
 const stages = ["inquiry", "in_progress", "awaiting_reply"];
 const openEngagements = open.map(
-  ([customer, service, goal, owner, due, values], index) =>
+  ([customer, service, goal, owner, due, daysOpen, values], index) =>
     createEngagement(3201 + index, `cus_${customer}`, service, {
       organizationId: organizationOf(customer, service),
       intakeChannel: firstChannels[`cus_${customer}`],
+      // Opening dates are fictional, relative to the practice calendar.
+      openedAt: addDays(today, -daysOpen) + "T15:00:00Z",
       assignedTo: `usr_${owner}`,
       dueOn: addDays(today, due),
       stage: stages.includes(goal) ? goal : "open",
@@ -101,6 +112,7 @@ export const engagements = [
   ...closed.map(([customer, service, date, values], index) =>
     createEngagement(3101 + index, `cus_${customer}`, service, {
       organizationId: organizationOf(customer, service),
+      openedAt: addDays(date, -21) + "T15:00:00Z",
       closedAt: `${date}T15:00:00Z`,
       ...values,
     }),

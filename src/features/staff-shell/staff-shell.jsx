@@ -40,6 +40,8 @@ export function StaffShell({ children }) {
   const [sidebarSlot, setSidebarSlot] = useState(null);
   const [message, setMessage] = useState(null);
   const timer = useRef(null);
+  // Settings can also be left through a search result or a demo role change.
+  const beforeLeaveRef = useRef(null);
 
   // The address of the page before this one, for "Back" links.
   const pathname = usePathname();
@@ -117,6 +119,7 @@ export function StaffShell({ children }) {
       can,
       previousHref,
       sidebarSlot,
+      beforeLeaveRef,
     }),
     [
       user,
