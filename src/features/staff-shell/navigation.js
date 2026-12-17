@@ -1,6 +1,7 @@
 import {
   BriefcaseBusiness,
   CalendarDays,
+  ClipboardCheck,
   ClipboardList,
   FileInput,
   Files,
@@ -14,12 +15,15 @@ import {
   MessagesSquare,
   PanelsTopLeft,
   PhoneCall,
+  Plus,
+  ReceiptText,
   Send,
   ShieldAlert,
   ShieldEllipsis,
   UserRoundPlus,
   UserRoundSearch,
   Users,
+  Wallet,
   Zap,
 } from "lucide-react";
 
@@ -38,12 +42,22 @@ export const customerHref = (id, tab) =>
 export const engagementHref = (id) => `/staff/engagements/${id}`;
 export const intakeHref = (id) => `${engagementHref(id)}/intake`;
 
+export const preparationQueueHref = "/staff/preparation";
+export const preparationHref = (id) => `${engagementHref(id)}/preparation`;
+
 // The document workspace: "folders", "missing", "requests" or "activity".
 export const documentsHref = (section) =>
   `/staff/documents${section ? `/${section}` : ""}`;
 export const documentHref = (id) => documentsHref(id);
 export const folderHref = (engagementId) =>
   documentsHref(`folders/${engagementId}`);
+
+export const invoicesHref = "/staff/invoices";
+export const paymentsHref = "/staff/payments";
+export const invoiceHref = (id) => `${invoicesHref}/${id}`;
+export const editInvoiceHref = (id) => `${invoiceHref(id)}/edit`;
+export const newInvoiceHref = (engagementId) =>
+  `${invoicesHref}/new${engagementId ? `?case=${engagementId}` : ""}`;
 
 export const isIntake = (pathname) =>
   /^\/staff\/engagements\/[^/]+\/intake$/.test(pathname ?? "");
@@ -54,6 +68,7 @@ export const getOpenCustomer = (pathname) =>
 
 const places = [
   [dashboardHref, "dashboard"],
+  [preparationQueueHref, "preparation"],
   ["/staff/work", "work list"],
   ["/staff/engagements/", "case"],
   [`${documentsHref("folders")}/`, "folder"],
@@ -63,6 +78,9 @@ const places = [
   [documentsHref("activity"), "activity"],
   [documentHref("doc_"), "document"],
   [documentsHref(), "documents"],
+  [`${invoicesHref}/`, "invoice"],
+  [invoicesHref, "invoices"],
+  [paymentsHref, "payments"],
   [`${customersHref}/`, "Customer 360"],
   [customersHref, "customers"],
 ];
@@ -70,6 +88,9 @@ const places = [
 export function getBack(previousHref, fallback) {
   // An intake belongs to its case, so nothing goes back to it.
   if (isIntake(previousHref)) return fallback;
+  // Neither does a form that was just saved.
+  if (/^\/staff\/invoices\/(new|.+\/edit)/.test(previousHref ?? ""))
+    return fallback;
   const place = places.find(([path]) => previousHref?.startsWith(path));
   return place
     ? { href: previousHref, label: `Back to ${place[1]}` }
@@ -89,8 +110,9 @@ const work = (label, icon, view) => ({
 
 // Each item opens a page. With `forOpenCustomer` it instead starts a service
 // for the customer whose page is open. `view` names a list of work and the
-// count beside the label, and `files` a count of documents. `panel` opens a
-// form instead, for those with the `permission`.
+// count beside the label, `files` a count of documents and `prepared` one of
+// preparation work. `panel` opens a form instead. A `permission` limits who
+// sees an item or a whole group.
 export const navigation = [
   {
     id: "workspace",
@@ -118,6 +140,12 @@ export const navigation = [
     icon: Folders,
     items: [
       work("Engagements", BriefcaseBusiness, "active"),
+      {
+        label: "Preparation",
+        icon: ClipboardCheck,
+        href: preparationQueueHref,
+        prepared: "all",
+      },
       work("File review", Files, "review"),
       work("Urgent cases", ShieldAlert, "urgent"),
     ],
@@ -150,6 +178,22 @@ export const navigation = [
         icon: ShieldEllipsis,
         href: `${documentsHref()}?view=on_hold`,
         files: "on_hold",
+      },
+    ],
+  },
+  {
+    id: "billing",
+    label: "Billing",
+    icon: ReceiptText,
+    permission: "billing.view",
+    items: [
+      { label: "Invoices", icon: ReceiptText, href: invoicesHref },
+      { label: "Payments", icon: Wallet, href: paymentsHref },
+      {
+        label: "New invoice",
+        icon: Plus,
+        href: newInvoiceHref(),
+        permission: "billing.manage",
       },
     ],
   },
@@ -192,7 +236,13 @@ export function findActive(pathname, searchParams) {
   const view = searchParams.get("view");
   if (pathname.startsWith(`${customersHref}/`))
     return { group: 1, item: navigation[1].items[0] };
-  if (pathname.startsWith(engagementHref(""))) return { group: 2, item: null };
+  if (pathname.startsWith(engagementHref("")))
+    return {
+      group: 2,
+      item: pathname.endsWith("/preparation")
+        ? navigation[2].items.find(({ href }) => href === preparationQueueHref)
+        : null,
+    };
   if (pathname.startsWith(`${documentsHref("folders")}/`))
     return { group: 3, item: navigation[3].items[1] };
   const address = [pathname, searchParams].join("?").replace(/\?$/, "");
@@ -206,6 +256,10 @@ export function findActive(pathname, searchParams) {
         item.href?.split("?")[0] === pathname &&
         (!item.view || item.view === view),
     ) ??
+    // One invoice belongs to the list of invoices.
+    (pathname.startsWith(`${invoicesHref}/`)
+      ? { group: 4, item: navigation[4].items[0] }
+      : null) ??
     // One document belongs to the list of all documents.
     (pathname.startsWith(`${documentsHref()}/`)
       ? { group: 3, item: navigation[3].items[0] }

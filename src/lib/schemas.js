@@ -2,8 +2,10 @@ import { z } from "zod";
 import {
   accessModes,
   activityKinds,
+  authorizationMethods,
   channels,
   contactChannels,
+  correctionReasons,
   craAuthorizations,
   customerTypes,
   documentSorts,
@@ -12,20 +14,27 @@ import {
   dueWindows,
   engagementStages,
   engagementStatuses,
+  followUpReasons,
   intakeSteps,
+  invoiceFilters,
+  invoiceSorts,
   languages,
   messageChannels,
   paperLocations,
+  paymentMethods,
+  preparationViews,
   priorities,
   provinces,
   rejectionReasons,
   requirementStatuses,
   sampleFiles,
   serviceTypes,
+  taxModes,
   workScopes,
   workSorts,
   workViews,
 } from "./constants.js";
+import { MAX_LINES } from "./workflow/billing.js";
 import { getUnanswered } from "./workflow/intake.js";
 
 /*
@@ -279,6 +288,141 @@ export const matchDocumentSchema = changeDocumentSchema.extend({
 export const verifyDocumentSchema = changeDocumentSchema.extend({ confirmed });
 export const rejectDocumentSchema = changeDocumentSchema.extend({
   reason: z.enum(rejectionReasons, "Choose a reason."),
+});
+
+/* Billing. Every amount is in whole cents. */
+
+export const listInvoicesSchema = z.strictObject({
+  ...listed,
+  status: z.enum(invoiceFilters).default("all"),
+  customerId: id.optional(),
+  engagementId: id.optional(),
+  sort: z.enum(invoiceSorts).default("number"),
+  direction: z.enum(["asc", "desc"]).default("desc"),
+});
+export const listPaymentsSchema = z.strictObject({
+  ...listed,
+  customerId: id.optional(),
+});
+const invoiceLine = z.strictObject({
+  description: z
+    .string()
+    .trim()
+    .min(1, "Describe the service.")
+    .max(120, "Use 120 characters or fewer."),
+  quantity: z
+    .int("Enter a whole number.")
+    .min(1, "Enter 1 or more.")
+    .max(999, "Enter 999 or less."),
+  unitCents: z
+    .int("Enter an amount such as 120.00.")
+    .min(0, "Enter an amount such as 120.00.")
+    .max(100_000_00, "Enter 100,000.00 or less."),
+});
+// A draft can be incomplete. Issuing it checks the date and the amount.
+const invoiceDraft = {
+  dueOn: z.iso.date("Choose a date.").nullable(),
+  taxMode: z.enum(taxModes, "Choose how tax applies."),
+  lines: z
+    .array(invoiceLine)
+    .max(MAX_LINES, `Use ${MAX_LINES} items or fewer.`),
+};
+export const createInvoiceSchema = z.strictObject({
+  engagementId: z.string("Choose a case.").min(1),
+  ...invoiceDraft,
+});
+export const updateInvoiceSchema = z.strictObject({
+  id,
+  version,
+  ...invoiceDraft,
+});
+export const issueInvoiceSchema = z.strictObject({ id, version, confirmed });
+export const recordPaymentSchema = z
+  .strictObject({
+    id,
+    version,
+    amountCents: z
+      .int("Enter an amount such as 50.00.")
+      .positive("Enter more than 0."),
+    method: z.enum(paymentMethods, "Choose a method."),
+    reference: z
+      .string()
+      .trim()
+      .max(40, "Use 40 characters or fewer.")
+      .default(""),
+    receivedOn: z.iso.date("Choose a date."),
+  })
+  .refine(({ method, reference }) => method === "cash" || reference, {
+    path: ["reference"],
+    message: "Enter the reference of this payment.",
+  });
+
+/* Preparation and review. `version` is that of the preparation. */
+
+export const listPreparationsSchema = z.strictObject({
+  ...listed,
+  view: z.enum(preparationViews).default("all"),
+});
+export const changePreparationSchema = z.strictObject({
+  engagementId: id,
+  version,
+});
+const note = z
+  .string()
+  .trim()
+  .max(300, "Use 300 characters or fewer.")
+  .default("");
+const followedUp = {
+  note,
+  assignedTo: z.string("Choose who resolves it.").min(1),
+  dueOn: z.iso.date("Choose a date."),
+};
+const decided = {
+  ...changePreparationSchema.shape,
+  checkKey: z.string().min(1),
+  // The evidence that was on screen.
+  stamp: z.string().min(1),
+};
+export const decideCheckSchema = z.discriminatedUnion("decision", [
+  z.strictObject({
+    ...decided,
+    decision: z.literal("confirmed"),
+    // What was done about a flag. Needed only when there is one.
+    resolution: note,
+  }),
+  z.strictObject({
+    ...decided,
+    ...followedUp,
+    decision: z.literal("correction"),
+    reason: z.enum(correctionReasons, "Choose a reason."),
+  }),
+  z.strictObject({
+    ...decided,
+    ...followedUp,
+    decision: z.literal("follow_up"),
+    reason: z.enum(followUpReasons, "Choose a reason."),
+  }),
+]);
+export const submitPreparationSchema = changePreparationSchema.extend({
+  reviewerId: z.string("Choose a reviewer.").min(1, "Choose a reviewer."),
+});
+const onRevision = changePreparationSchema.extend({
+  revision: z.int().positive(),
+  confirmed,
+});
+export const approvePreparationSchema = onRevision;
+export const returnPreparationSchema = changePreparationSchema.extend({
+  checkKey: z.string("Choose a check.").min(1, "Choose a check."),
+  reason: z.enum(correctionReasons, "Choose a reason."),
+  note,
+  dueOn: z.iso.date("Choose a date."),
+});
+export const requestAuthorizationSchema = changePreparationSchema.extend({
+  channel: z.enum(["email", ...messageChannels]),
+});
+export const recordAuthorizationSchema = onRevision.extend({
+  method: z.enum(authorizationMethods, "Choose how it was given."),
+  signedOn: z.iso.date("Choose a date."),
 });
 
 export const listEngagementsSchema = z.strictObject({

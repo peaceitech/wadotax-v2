@@ -1,5 +1,6 @@
 import {
   accessModes,
+  billingKinds,
   dashboardMetrics,
   serviceTypes,
   workScopes,
@@ -63,10 +64,13 @@ import {
   createCustomer,
   createEngagement,
   createInvoice,
+  createSampleInvoice,
   createRequirement,
   createSubmission,
 } from "./records.js";
 import { createDocumentOperations } from "./document-operations.js";
+import { createBillingOperations } from "./billing-operations.js";
+import { createPreparationOperations } from "./preparation-operations.js";
 import { createStore } from "./store.js";
 
 const DEFAULT_LATENCY = 120;
@@ -92,6 +96,9 @@ const customerOperations = [
  */
 export function createMockProvider(settings = {}, tables = staffTables) {
   const store = createStore(tables);
+  // Who is using the workspace. A demonstration can become a colleague, to
+  // show that nobody reviews their own work.
+  let userId = currentUserId;
   // The role to preview, or null for the person's own role.
   let previewedRole = null;
   // A customer's limited session, or null for staff. See openSession below.
@@ -99,7 +106,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
   const completed = new Map();
 
   const currentRole = () =>
-    previewedRole ?? store.find("staffUsers", currentUserId).roles[0];
+    previewedRole ?? store.find("staffUsers", userId).roles[0];
   const mayDo = (permission) =>
     permissionsOf(currentRole()).includes(permission);
   function allow(permission) {
@@ -182,7 +189,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
   const getActor = () =>
     session
       ? { actorType: "customer", actorId: null }
-      : { actorType: "staff", actorId: currentUserId };
+      : { actorType: "staff", actorId: userId };
 
   // Adds one entry to the customer's history.
   const log = (kind, customerId, engagementId, values) =>
@@ -362,6 +369,9 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       .find(({ id }) => id === engagement.assignedTo);
     return {
       ...engagement,
+      preparation: tables.sample
+        ? null
+        : preparationWork.summarizeCase(engagement),
       organization: organizationOf(engagement.organizationId),
       owner: owner ? { id: owner.id, displayName: owner.displayName } : null,
       intake: {
@@ -638,7 +648,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       .filter(({ closedAt }) => !closedAt)
       .map(presentEngagement);
 
-  const workContext = () => ({ today: getToday(), userId: currentUserId });
+  const workContext = () => ({ today: getToday(), userId });
 
   function saveIntake(input, { state }) {
     const { engagementId, version, definitionVersion } = input;
@@ -715,6 +725,8 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     ...user,
     roles: [currentRole()],
     permissions: permissionsOf(currentRole()),
+    // Only here: someone is continuing as a colleague. See previewPerson.
+    isPreview: user.id !== currentUserId,
   });
 
   const byEngagement = (table, { engagementId }) =>
@@ -766,7 +778,43 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     staffName,
   });
 
+  const preparationWork = createPreparationOperations({
+    store,
+    parse,
+    paginate,
+    includes,
+    allow,
+    log,
+    getUserId: () => userId,
+    openCase(engagementId) {
+      const engagement = store.find("engagements", engagementId);
+      checkAuthority(engagement);
+      checkOpen(engagement);
+      return engagement;
+    },
+    getCaseDetails(engagement) {
+      const { answers, state } = submissionOf(engagement.id);
+      const { questions } = definitionOf(engagement);
+      return {
+        customer: store.find("customers", engagement.customerId),
+        organization: organizationOf(engagement.organizationId),
+        questions: getVisibleQuestions(questions, answers),
+        answers,
+        intakeState: state,
+        requirements: requirementsOf(engagement),
+        openReviews: openReviewsOf(engagement.id).map(
+          ({ questionKey }) => questionKey,
+        ),
+      };
+    },
+    checkAssignee,
+    checkContact,
+    presentEngagement,
+    staffName,
+  });
+
   const handlers = {
+    preparations: preparationWork.operations,
     customers: {
       list(input) {
         const query = parse(listCustomersSchema, input);
@@ -921,7 +969,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         checkAssignee(values.assignedTo);
         // Giving work to someone else, or marking it urgent, needs the same
         // permission here as later. A CRA notice is urgent by nature.
-        if (values.assignedTo && values.assignedTo !== currentUserId)
+        if (values.assignedTo && values.assignedTo !== userId)
           allow("engagements.reassign");
         if (values.priority === "urgent" && values.service !== "cra_letter")
           allow("engagements.set_priority");
@@ -941,7 +989,13 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         );
         store.insert(
           "invoices",
-          createInvoice(engagement, store.all("serviceOfferings")),
+          tables.sample
+            ? createSampleInvoice(engagement, store.all("serviceOfferings"))
+            : createInvoice(
+                engagement,
+                store.all("serviceOfferings"),
+                nextNumber("invoices"),
+              ),
         );
         log("engagement_opened", engagement.customerId, engagement.id);
         return presentEngagement(engagement);
@@ -1097,7 +1151,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
             keys,
             channel,
             message,
-            requestedBy: currentUserId,
+            requestedBy: userId,
             requestedAt: new Date().toISOString(),
           });
         log("file_request", engagement.customerId, engagementId, {
@@ -1112,19 +1166,29 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     documents: tables.sample
       ? { list: (input) => ({ items: byEngagement("documents", input) }) }
       : documentWork.operations,
-    invoices: {
-      list({ customerId, ...input }) {
-        allow("billing.view");
-        return {
-          items: byEngagement("invoices", input)
-            .filter((item) => !customerId || item.customerId === customerId)
-            .map((item) => ({
-              ...item,
-              engagement: summaryOf(item.engagementId),
-            })),
-        };
-      },
-    },
+    ...(tables.sample
+      ? {
+          invoices: {
+            list: (input) => ({
+              items: byEngagement("invoices", input).map((item) => ({
+                ...item,
+                engagement: summaryOf(item.engagementId),
+              })),
+            }),
+          },
+        }
+      : createBillingOperations({
+          store,
+          parse,
+          paginate,
+          includes,
+          allow,
+          log,
+          getUserId: () => userId,
+          getCase: (engagementId) => getCase(engagementId).summary,
+          nextNumber,
+          staffName,
+        })),
 
     activity: {
       list(input) {
@@ -1138,7 +1202,8 @@ export function createMockProvider(settings = {}, tables = staffTables) {
                 item.customerId === query.customerId &&
                 (!query.engagementId ||
                   item.engagementId === query.engagementId) &&
-                (!query.kinds || query.kinds.includes(item.kind)),
+                (!query.kinds || query.kinds.includes(item.kind)) &&
+                (!billingKinds.includes(item.kind) || mayDo("billing.view")),
             ),
           query,
         );
@@ -1199,7 +1264,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
           id: `fol_${store.all("followUps").length + 1}`,
           ...values,
           status: "open",
-          assignedTo: currentUserId,
+          assignedTo: userId,
           completedAt: null,
           version: 1,
         });
@@ -1210,9 +1275,10 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       },
       complete({ id, version }) {
         allow("follow_ups.manage");
-        // Checking an answer is a decision about the case.
-        if (store.find("followUps", id).questionKey)
-          allow("engagements.update");
+        // Checking an answer, or a flag of the review, is a decision about
+        // the case.
+        const { questionKey, checkKey } = store.find("followUps", id);
+        if (questionKey || checkKey) allow("engagements.update");
         const saved = store.update("followUps", {
           id,
           version,
@@ -1302,12 +1368,12 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     },
 
     currentUser: {
-      get: () => presentMe(store.find("staffUsers", currentUserId)),
+      get: () => presentMe(store.find("staffUsers", userId)),
       update: (input) =>
         presentMe(
           store.update("staffUsers", {
             ...parse(updateCurrentUserSchema, input),
-            id: currentUserId,
+            id: userId,
           }),
         ),
     },
@@ -1338,6 +1404,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
         return {
           asOf: context.today,
           documents: tables.sample ? null : documentWork.summarize(),
+          preparations: tables.sample ? null : preparationWork.countViews(),
           metrics: Object.fromEntries(
             dashboardMetrics.map((view) => [view, metric(view)]),
           ),
@@ -1410,6 +1477,13 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     previewRole: (role) => {
       previewedRole = role;
     },
+    // Continues as a colleague, with their own role. null returns to the
+    // first person.
+    previewPerson(id) {
+      if (id) store.find("staffUsers", id);
+      userId = id ?? currentUserId;
+      previewedRole = null;
+    },
     /*
      * Limits every later call to what a customer may do, for demonstrations
      * and tests. `grant`: { engagementId, scope: "intake" or "upload" }.
@@ -1422,6 +1496,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       store.reset();
       completed.clear();
       previewedRole = null;
+      userId = currentUserId;
       session = null;
     },
   };

@@ -4,6 +4,8 @@ import * as documentFixtures from "./documents.js";
 import { customers } from "./customers.js";
 import { dailySnapshots } from "./daily-snapshots.js";
 import { details, engagements } from "./engagements.js";
+import { issuedInvoices } from "./invoices.js";
+import { preparations } from "./preparations.js";
 import { serviceOfferings } from "./service-offerings.js";
 import { staffUsers } from "./staff-users.js";
 
@@ -17,4 +19,6 @@ export const tables = buildTables({
   dailySnapshots,
   ...customerRecords,
   documentFixtures,
+  preparations,
+  issuedInvoices,
 });

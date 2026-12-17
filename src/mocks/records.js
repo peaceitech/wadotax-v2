@@ -1,4 +1,7 @@
 import { buildDocuments } from "./document-records.js";
+import { addDays } from "../lib/dates.js";
+import { getWorkLabel } from "../lib/labels.js";
+import { getInvoiceTotals, SAMPLE_TAX_RATE } from "../lib/workflow/billing.js";
 import { getRequiredDocuments } from "../lib/workflow/documents.js";
 import { getChecklist, getDefinitionVersion } from "../lib/workflow/intake.js";
 import {
@@ -87,15 +90,146 @@ export const createRequirement = (engagementId, key, values) => ({
   ...values,
 });
 
-// Every engagement starts with a draft invoice for the sample fee, if any.
-export const createInvoice = ({ id, customerId, service }, offerings) => ({
+const feeOf = (service, offerings) =>
+  offerings.find((item) => item.service === service).fee;
+
+// Every engagement starts with a draft invoice for the sample fee. Without
+// one, the draft is empty and staff add the price.
+export function createInvoice(engagement, offerings, number, values) {
+  const fee = feeOf(engagement.service, offerings);
+  return {
+    id: `inv_${number}`,
+    reference: `INV-${number}`,
+    engagementId: engagement.id,
+    customerId: engagement.customerId,
+    state: "draft",
+    issuedOn: null,
+    issuedBy: null,
+    dueOn: null,
+    billTo: null,
+    taxMode: "added",
+    taxRate: SAMPLE_TAX_RATE,
+    lines: fee
+      ? [
+          {
+            description: getWorkLabel(engagement),
+            quantity: 1,
+            unitCents: fee.amountCents,
+          },
+        ]
+      : [],
+    history: [],
+    version: 1,
+    ...values,
+  };
+}
+// The invoice of the original prototype: one fee, and no payments.
+export const createSampleInvoice = (
+  { id, customerId, service },
+  offerings,
+) => ({
   id: id.replace("eng", "inv"),
   reference: id.replace("eng_", "INV-"),
   engagementId: id,
   customerId,
   status: "draft",
-  subtotal: offerings.find((item) => item.service === service).fee,
+  subtotal: feeOf(service, offerings),
   version: 1,
+});
+
+// Issued invoices and their payments. See data/invoices.js.
+function buildBilling({
+  engagements,
+  customers,
+  organizations,
+  offerings,
+  issued,
+}) {
+  const payments = [];
+  const invoices = engagements.map((engagement) => {
+    const number = Number(engagement.id.split("_")[1]);
+    const { closedAt } = engagement;
+    const draft = createInvoice(engagement, offerings, number);
+    const given =
+      issued[engagement.id] ??
+      (closedAt && {
+        issuedOn: closedAt.slice(0, 10),
+        dueOn: addDays(closedAt.slice(0, 10), 14),
+      });
+    if (!given || !draft.lines.length) return draft;
+    const customer = customers.find(({ id }) => id === engagement.customerId);
+    const organization = organizations.find(
+      ({ id }) => id === engagement.organizationId,
+    );
+    const { issuedOn, dueOn, extraLines = [], taxMode = "added" } = given;
+    const actorId = "usr_maya";
+    const invoice = {
+      ...draft,
+      state: "issued",
+      issuedOn,
+      dueOn,
+      taxMode,
+      issuedBy: actorId,
+      billTo: {
+        name: customer.displayName,
+        reference: customer.reference,
+        organization:
+          organization && !organization.customerId
+            ? organization.displayName
+            : null,
+      },
+      lines: [...draft.lines, ...extraLines],
+      history: ["created", "issued"].map((event) => ({
+        event,
+        at: `${issuedOn}T15:00:00Z`,
+        actorId,
+      })),
+    };
+    const received =
+      given.payments ??
+      (closedAt
+        ? [
+            [
+              getInvoiceTotals(invoice).totalCents,
+              "e_transfer",
+              `DEMO-${number}`,
+              issuedOn,
+            ],
+          ]
+        : []);
+    for (const [amountCents, method, reference, receivedOn] of received)
+      payments.push({
+        id: `pay_${payments.length + 1}`,
+        customerId: customer.id,
+        amountCents,
+        method,
+        reference,
+        receivedOn,
+        allocations: [{ invoiceId: invoice.id, amountCents }],
+        recordedBy: actorId,
+        recordedAt: `${receivedOn}T15:00:00Z`,
+      });
+    return invoice;
+  });
+  return { invoices, payments };
+}
+
+export const createPreparation = (engagementId, values) => ({
+  id: engagementId.replace("eng", "prep"),
+  engagementId,
+  revision: 1,
+  state: "preparing",
+  // One decision for each check, by key.
+  checks: {},
+  workingFile: null,
+  submittedBy: null,
+  submittedAt: null,
+  reviewerId: null,
+  approval: null,
+  authorization: null,
+  history: [],
+  version: 1,
+  ...values,
 });
 
 const SUBMITTED_AT = "2026-12-01T15:00:00Z";
@@ -190,7 +324,7 @@ export function buildTables({
   serviceOfferings,
   staffUsers,
   dailySnapshots = {},
-  openInvoices = [],
+  issuedInvoices = {},
   sample = false,
   documentFixtures = {},
   ...records
@@ -283,14 +417,20 @@ export function buildTables({
     intakeVersions: [],
     documentRequirements,
     documents,
-    invoices: engagements.map((item) => ({
-      ...createInvoice(item, serviceOfferings),
-      status: item.closedAt
-        ? "paid"
-        : openInvoices.includes(item.id)
-          ? "open"
-          : "draft",
-    })),
+    ...(sample
+      ? {
+          invoices: engagements.map((item) =>
+            createSampleInvoice(item, serviceOfferings),
+          ),
+          payments: [],
+        }
+      : buildBilling({
+          engagements,
+          customers,
+          organizations: records.organizations ?? [],
+          offerings: serviceOfferings,
+          issued: issuedInvoices,
+        })),
     serviceOfferings,
     staffUsers,
     dailySnapshots,
@@ -300,6 +440,7 @@ export function buildTables({
     memberships: [],
     relationships: [],
     tickets: [],
+    preparations: [],
     sinChangePrompts: [],
     sample,
     ...records,

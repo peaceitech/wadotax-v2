@@ -2,28 +2,28 @@
 
 import { LockKeyhole, ReceiptText } from "lucide-react";
 import {
+  Details,
   Entry,
   EntryNote,
   Loaded,
   Notice,
   Section,
 } from "@/components/shared/section";
-import { Badge } from "@/components/ui/badge";
+import {
+  describeWork,
+  formatDay,
+  InvoiceBadge,
+  PaymentList,
+} from "@/features/billing/parts";
+import { invoiceHref } from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { useRequest } from "@/hooks/use-request";
-import { getWorkLabel, invoiceStatusLabels } from "@/lib/labels";
-import { invoices, isFictional } from "@/services";
-
-const currency = new Intl.NumberFormat("en-CA", {
-  style: "currency",
-  currency: "CAD",
-});
-const format = (amountCents) => currency.format(amountCents / 100);
-const variants = { draft: "secondary", open: "warning", paid: "success" };
+import { formatMoney } from "@/lib/money";
+import { invoices, isFictional, payments } from "@/services";
 
 export function Billing({ customerId }) {
   const { can } = useStaff();
-  if (can("billing.view")) return <Invoices customerId={customerId} />;
+  if (can("billing.view")) return <Account customerId={customerId} />;
   return (
     <Section title="Invoices">
       <Notice icon={LockKeyhole} tone="blocked" className="mb-3.5">
@@ -33,60 +33,88 @@ export function Billing({ customerId }) {
   );
 }
 
-function Invoices({ customerId }) {
+// What this customer was invoiced, and what they paid.
+function Account({ customerId }) {
   const { revision } = useStaff();
   const request = useRequest(
-    (signal) => invoices.list({ customerId }, { signal }),
+    async (signal) => {
+      const [list, paid, summary] = await Promise.all([
+        invoices.list({ customerId, limit: 100 }, { signal }),
+        payments.list({ customerId, limit: 100 }, { signal }),
+        invoices.getSummary({ customerId }, { signal }),
+      ]);
+      return { invoices: list.items, payments: paid.items, summary };
+    },
     `${customerId} ${revision}`,
     { keepPrevious: true },
   );
-  const items = request.data?.items ?? [];
-  const balance = items
-    .filter(({ status }) => status === "open")
-    .reduce((sum, { subtotal }) => sum + (subtotal?.amountCents ?? 0), 0);
+  const { data } = request;
   return (
-    <Section
-      title="Invoices"
-      count={request.data && items.length}
-      action={
-        request.data && <p className="font-semibold">{format(balance)} open</p>
-      }
-    >
-      <Loaded request={request} label="Loading invoices">
-        {() =>
-          items.length ? (
-            <ul>
-              {items.map((item) => (
-                <Entry
-                  key={item.id}
-                  icon={ReceiptText}
-                  title={item.reference}
-                  detail={getWorkLabel(item.engagement)}
-                  end={
-                    <span className="flex items-center gap-3">
-                      <Badge variant={variants[item.status]}>
-                        {invoiceStatusLabels[item.status]}
-                      </Badge>
-                      <span className="min-w-16 text-right text-[13px] font-medium">
-                        {item.subtotal
-                          ? format(item.subtotal.amountCents)
-                          : "Quote"}
-                      </span>
-                    </span>
-                  }
-                />
-              ))}
-            </ul>
-          ) : (
-            <EntryNote>No invoices on file.</EntryNote>
+    <>
+      <Section
+        title="Invoices"
+        count={data?.invoices.length}
+        action={
+          data && (
+            <p className="font-semibold">
+              {formatMoney(data.summary.outstandingCents)} due
+            </p>
           )
         }
-      </Loaded>
-      {isFictional && (
-        <EntryNote>
-          Sample fees before tax. Payments are not connected.
-        </EntryNote>
+      >
+        <Loaded request={request} label="Loading invoices">
+          {({ invoices: items, summary }) => (
+            <>
+              <ul>
+                {items.map((item) => (
+                  <Entry
+                    key={item.id}
+                    icon={ReceiptText}
+                    title={item.reference}
+                    detail={[
+                      describeWork(item.engagement),
+                      item.status !== "draft" && `Due ${formatDay(item.dueOn)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    href={invoiceHref(item.id)}
+                    end={
+                      <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                        <InvoiceBadge status={item.status} />
+                        <span className="min-w-16 text-right text-[13px] font-medium">
+                          {item.lines.length
+                            ? formatMoney(item.totalCents)
+                            : "No price"}
+                        </span>
+                      </span>
+                    }
+                  />
+                ))}
+              </ul>
+              {!items.length && <EntryNote>No invoices on file.</EntryNote>}
+              <Details
+                className="border-t py-1.5"
+                items={[
+                  ["Invoiced", formatMoney(summary.invoicedCents)],
+                  ["Received", formatMoney(summary.receivedCents)],
+                  ["Overdue", formatMoney(summary.overdueCents)],
+                ]}
+              />
+              {isFictional && (
+                <EntryNote>
+                  Sample prices and tax. Drafts are not counted, and no payment
+                  is processed.
+                </EntryNote>
+              )}
+            </>
+          )}
+        </Loaded>
+      </Section>
+      {data && (
+        <Section title="Payments" count={data.payments.length}>
+          <PaymentList payments={data.payments} />
+        </Section>
       )}
-    </Section>
+    </>
   );
 }

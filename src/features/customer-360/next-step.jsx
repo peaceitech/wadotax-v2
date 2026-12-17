@@ -1,7 +1,17 @@
 import Link from "next/link";
-import { ArrowRight, CircleCheck, ClipboardList, Clock3 } from "lucide-react";
+import {
+  ArrowRight,
+  CircleCheck,
+  ClipboardCheck,
+  ClipboardList,
+  Clock3,
+} from "lucide-react";
 import { getIntakeLabel } from "@/features/intake/intake-card";
-import { engagementHref, intakeHref } from "@/features/staff-shell/navigation";
+import {
+  engagementHref,
+  intakeHref,
+  preparationHref,
+} from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { getDuePhrase } from "@/features/work-queue/due-date";
 import { ownerName } from "@/features/work-queue/work-queue";
@@ -42,10 +52,17 @@ export function NextStep({ item }) {
           Open case
           <ArrowRight aria-hidden="true" />
         </Link>
-        <Link href={intakeHref(item.id)}>
-          <ClipboardList aria-hidden="true" />
-          {getIntakeLabel(item, can("intake.manage"))}
-        </Link>
+        {item.status === "ready" || item.preparation.state !== "not_started" ? (
+          <Link href={preparationHref(item.id)}>
+            <ClipboardCheck aria-hidden="true" />
+            Preparation
+          </Link>
+        ) : (
+          <Link href={intakeHref(item.id)}>
+            <ClipboardList aria-hidden="true" />
+            {getIntakeLabel(item, can("intake.manage"))}
+          </Link>
+        )}
       </div>
     </section>
   );

@@ -149,8 +149,31 @@ export const craAccessLabels = {
 
 export const invoiceStatusLabels = {
   draft: "Draft",
-  open: "Open",
+  unpaid: "Unpaid",
+  partial: "Partial",
+  overdue: "Overdue",
   paid: "Paid",
+};
+export const invoiceFilterLabels = {
+  all: "All statuses",
+  outstanding: "Outstanding",
+  ...invoiceStatusLabels,
+};
+export const taxModeLabels = {
+  added: "13% added",
+  included: "13% included",
+  none: "No tax",
+};
+export const paymentMethodLabels = {
+  e_transfer: "Interac e-Transfer",
+  card: "Card",
+  cash: "Cash",
+  cheque: "Cheque",
+};
+export const invoiceEventLabels = {
+  created: "Draft created",
+  updated: "Draft changed",
+  issued: "Issued",
 };
 
 export const relationshipLabels = {
@@ -227,6 +250,66 @@ export const documentEventLabels = {
   rejected: (detail) => `Rejected · ${rejectionLabels[detail]}`,
   reopened: () => "Returned to review",
   requested: (detail) => `Requested by ${detail}`,
+};
+
+export const preparationStateLabels = {
+  not_started: "Ready to start",
+  preparing: "Preparing",
+  in_review: "In review",
+  awaiting_authorization: "Awaiting authorization",
+  approved: "Approved",
+  ready_to_file: "Ready to file",
+  completed: "Completed",
+};
+export const preparationViewLabels = {
+  all: "All cases",
+  preparing: "Preparing",
+  in_review: "In review",
+  authorization: "Authorization",
+  approved: "Approved",
+};
+export const checkDecisionLabels = {
+  confirmed: "Confirmed",
+  correction: "Needs correction",
+  follow_up: "Follow up",
+  changed: "Evidence changed",
+};
+export const checkReasonLabels = {
+  mismatch: "Mismatch in the working file",
+  incorrect_period: "Incorrect period",
+  evidence_incorrect: "Evidence needs correction",
+  calculation: "Calculation needs correction",
+  customer_confirmation: "Awaiting customer confirmation",
+  missing_support: "Missing supporting document",
+  ask_preparer: "Question for the preparer",
+};
+export const authorizationMethodLabels = {
+  signed_in_person: "Signed at the office",
+  signed_form: "Signed form returned",
+  portal_approval: "Approved in the portal",
+};
+export const filingStatusLabels = {
+  not_applicable: "Not part of this service",
+  not_tracked: "Not tracked for earlier work",
+  not_filed: "Not filed",
+  ready_to_file: "Ready to file",
+};
+// The history of a preparation. `detail` depends on the event.
+export const preparationEventLabels = {
+  started: () => "Preparation started",
+  confirmed: () => "Confirmed",
+  correction: (detail) => `Needs correction · ${checkReasonLabels[detail]}`,
+  follow_up: (detail) => `Follow up · ${checkReasonLabels[detail]}`,
+  evidence_changed: () => "Evidence changed. Check it again",
+  working_file: (detail) => `Working file attached · ${detail}`,
+  submitted: (detail) => `Sent to ${detail} for review`,
+  returned: (detail) => `Returned · ${checkReasonLabels[detail]}`,
+  approved: () => "Approved after independent review",
+  authorization_requested: (detail) =>
+    `Authorization requested · ${contactChannelLabels[detail]}`,
+  authorization_recorded: (detail) =>
+    `Customer authorization recorded · ${authorizationMethodLabels[detail]}`,
+  reopened: (detail) => `Reopened · ${checkReasonLabels[detail]}`,
 };
 
 export const staffRoleLabels = {

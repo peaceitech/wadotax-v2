@@ -2,14 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  ArrowDown,
-  ArrowRight,
-  ArrowUp,
-  ArrowUpDown,
-  Inbox,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ArrowRight, Inbox, SlidersHorizontal } from "lucide-react";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorNotice } from "@/components/shared/error-notice";
@@ -17,6 +10,7 @@ import { Identity } from "@/components/shared/identity";
 import { IdentitySkeleton } from "@/components/shared/loading";
 import { Pager } from "@/components/shared/pager";
 import { SearchInput } from "@/components/shared/search-input";
+import { sortableColumn } from "@/components/shared/sortable";
 import { Button } from "@/components/ui/button";
 import {
   customerHref,
@@ -87,17 +81,6 @@ export function WorkQueue({ title, base = {} }) {
   const tabs = workScopes.filter((item) => item !== base.view);
 
   const clear = () => change({ search: "", filters: {}, scope: "all" });
-  // Ascending, then descending, then back to priority order.
-  function sortBy(sort) {
-    const next =
-      order?.sort !== sort
-        ? { sort, direction: "asc" }
-        : order.direction === "asc"
-          ? { sort, direction: "desc" }
-          : null;
-    change({ order: next });
-  }
-
   const nextAction = (item) => (
     <Link
       href={engagementHref(item.id)}
@@ -129,31 +112,15 @@ export function WorkQueue({ title, base = {} }) {
     </div>
   );
 
-  const sortable = (id, label, column) => {
-    const direction = order?.sort === id ? order.direction : null;
-    const Icon = { asc: ArrowUp, desc: ArrowDown }[direction] ?? ArrowUpDown;
-    return {
+  const sortable = (id, label, column) =>
+    sortableColumn({
       id,
-      header: (
-        <button
-          type="button"
-          className={styles.sort}
-          data-active={Boolean(direction)}
-          title={
-            { asc: "Sort descending", desc: "Return to priority order" }[
-              direction
-            ] ?? "Sort ascending"
-          }
-          onClick={() => sortBy(id)}
-        >
-          {label}
-          <Icon aria-hidden="true" />
-        </button>
-      ),
-      sorted: { asc: "ascending", desc: "descending" }[direction] ?? "none",
+      label,
+      order,
+      onOrder: (next) => change({ order: next }),
+      usual: "priority order",
       ...column,
-    };
-  };
+    });
   const columns = [
     sortable("customer", "Customer", {
       cell: identity,

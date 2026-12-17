@@ -113,7 +113,10 @@ The four roles are those of the prototype. The owner has not confirmed who may d
 | `intake.manage`            | Yes            | Yes          | Yes       |                   |
 | `follow_ups.manage`        | Yes            | Yes          | Yes       | Yes               |
 | `notes.create`             | Yes            | Yes          | Yes       | Yes               |
+| `cases.prepare`            | Yes            | Yes          |           |                   |
+| `cases.review`             | Yes            | Yes          |           |                   |
 | `billing.view`             | Yes            | Yes          |           |                   |
+| `billing.manage`           | Yes            |              |           |                   |
 
 Gaps to settle:
 
@@ -122,6 +125,9 @@ Gaps to settle:
 - `documents.review` covers opening, matching, scanning, verifying, rejecting and reopening a document. Every role may see the lists, but not open a file.
 - When creating an engagement, choosing another owner needs `engagements.reassign`, and marking it urgent needs `engagements.set_priority`, except for a CRA letter. Anyone who may create it can assign it to themselves or leave it unassigned.
 - `intake.manage` covers saving, submitting and correcting an intake. Every role may read one. Reception has it because most customers answer by phone or at the desk. Completing a follow-up about an answer also needs `engagements.update`, so reception cannot settle it. When reception corrects such an answer, the follow-up stays open for a preparer or admin. Confirmed by the owner on 2026-12-17.
+
+- `cases.prepare` covers decisions about checks, the working file, sending to review and the customer's authorization. `cases.review` covers approving, returning and reopening. Having both never allows someone to approve their own work. Every role may read a preparation.
+- `billing.view` covers reading, printing and downloading. `billing.manage` covers drafts, issuing and recording payments. Without `billing.view`, billing entries are left out of a customer's activity too.
 
 **Escalation (Proposed, not built):** staff who cannot reassign or change priority send a request with a reason. Only a supervisor with the permission approves it or makes the change. The server records the requester, approver, target, reason, old and new values, outcome and time. This needs something like `POST /engagements/{id}/escalations` and a required `reason` on those changes.
 
@@ -228,6 +234,7 @@ A SIN is never part of this response. If staff must view or enter one, it needs 
 - `craAuthorization`: `unchecked`, `verified`, `pending`, `not_needed`
 - `customer`: a short summary, so that a list needs no second request
 - `intake`: a summary with `state` (`not_started`, `draft` or `submitted`), `unanswered`, `openQuestions`, `savedAt` and `submittedAt`
+- `preparation`: a summary of the [preparation](#preparation): `state`, `revision`, `confirmed`, `flagged`, `total`, `reviewer` and `filingStatus`
 - `closedAt`: set when the work is finished. Lists leave out closed engagements unless `includeClosed=true`
 - `status`: the server calculates and returns it. The prototype covers only the stages before preparation:
 
@@ -239,7 +246,7 @@ A SIN is never part of this response. If staff must view or enter one, it needs 
 | `review`            | Review          | A received document awaits staff review         |
 | `ready`             | Ready           | Every document is accepted or not needed        |
 
-The rules are checked in that order, and review takes priority over missing documents. "Ready" means preparation can start. It never means authorization to file. Later stages (review of the prepared return, customer approval, filing, completion) are not defined. `in_progress` and `awaiting_reply` are placeholders until they are.
+The rules are checked in that order, and review takes priority over missing documents. "Ready" means preparation can start. It never means authorization to file. What happens during `in_progress` is in [Preparation](#preparation). It does not change the status.
 
 #### One engagement for the same work
 
@@ -337,13 +344,128 @@ One document, from `GET /documents/{id}`, also has `location` (where the paper i
   "reference": "INV-3201",
   "engagementId": "eng_example",
   "customerId": "cus_example",
-  "status": "draft",
-  "subtotal": { "amountCents": 5000, "currency": "CAD" },
-  "version": 1
+  "state": "issued",
+  "status": "partial",
+  "issuedOn": "2026-12-01",
+  "issuedByName": "Example Staff",
+  "dueOn": "2026-12-22",
+  "billTo": {
+    "name": "Selam Bekele",
+    "reference": "WT-1042",
+    "organization": null
+  },
+  "taxMode": "added",
+  "taxRate": 130000,
+  "lines": [
+    {
+      "description": "Personal T1 · 2025",
+      "quantity": 1,
+      "unitCents": 10000,
+      "amountCents": 10000
+    }
+  ],
+  "subtotalCents": 10000,
+  "taxCents": 1300,
+  "totalCents": 11300,
+  "paidCents": 5000,
+  "balanceCents": 6300,
+  "currency": "CAD",
+  "version": 2
 }
 ```
 
-`status`: `draft`, `open` (sent, not paid), `paid`. The list also returns the engagement summary. Tax, numbering, part payments and how an invoice moves between statuses are open. The screens only show invoices.
+- Every amount is in whole cents. `taxRate` is in parts per million, so 13% is 130000 and 14.975% is exact too. The server sets it. The request only chooses `taxMode`: `added`, `included` or `none`.
+- The tax is rounded once for the whole invoice, half a cent up. With `included`, the total stays the quoted price and the tax is worked out from it.
+- `state` is recorded: `draft` or `issued`. `status` is calculated: `draft`, `unpaid`, `partial`, `overdue` or `paid`. An invoice with a balance after its due date is `overdue`, even if part of it is paid.
+- A draft may be incomplete. Issuing needs a total above zero, a due date from today, `confirmed: true` and the latest version. It then fixes `billTo`, the lines and the tax. A later change returns 409.
+- `paidCents` and `balanceCents` are added up from the payments and never stored. The balance of a draft is 0.
+- The summary has `invoicedCents`, `receivedCents`, `outstandingCents` and `overdueCents`, without drafts.
+- Lists take `status` (also `outstanding`), `sort` (`number`, `customer`, `status`, `due`, `total`, `balance`), `direction`, `customerId` and `engagementId`. `GET /invoices/{id}` adds `payments` and `history`.
+- An engagement can have several invoices. Numbers come from the server and are never reused.
+
+### Payment
+
+```json
+{
+  "id": "pay_example",
+  "customerId": "cus_example",
+  "amountCents": 5000,
+  "method": "e_transfer",
+  "reference": "DEMO-310",
+  "receivedOn": "2026-12-14",
+  "recordedByName": "Example Staff",
+  "recordedAt": "2026-12-14T15:00:00Z"
+}
+```
+
+- A record of money that staff say was received. It charges nobody, and no card or bank number belongs in it.
+- `method`: `e_transfer`, `card`, `cash`, `cheque`. The `reference` is optional only for cash.
+- The server stores which invoice each payment covers as allocations. For now there is always one.
+- The amount is above 0 and at most the balance. The date is not in the future.
+- The same money is not recorded twice: the invoice's version must be the latest, an `Idempotency-Key` repeats the first answer, and a reference is unique within its method.
+- A payment changes only its invoice. It never reads or changes the stage, the review or the filing of a case.
+
+### Preparation
+
+The checks, review and authorization of one engagement. The server creates it when the stage becomes `in_progress`.
+
+```json
+{
+  "engagementId": "eng_example",
+  "state": "preparing",
+  "filingStatus": "not_filed",
+  "revision": 1,
+  "checks": [
+    {
+      "key": "income",
+      "label": "Income sources",
+      "question": "Does the return include every income source reported?",
+      "hint": "Compare the intake selections with the working file.",
+      "evidence": {
+        "text": "2 supporting documents are verified.",
+        "facts": [["How did you earn income?", "Employment"]],
+        "documents": [],
+        "source": "Document center · 2 of 2 verified",
+        "stamp": "k3x9"
+      },
+      "blockers": [],
+      "decision": "correction",
+      "reason": "mismatch",
+      "note": null,
+      "decidedBy": "Example Staff",
+      "at": "2026-12-17T15:00:00Z"
+    }
+  ],
+  "workingFile": null,
+  "reviewer": null,
+  "reviewers": [{ "id": "usr_example", "displayName": "Example Reviewer" }],
+  "mayReview": false,
+  "approval": null,
+  "authorization": null,
+  "history": [],
+  "version": 3
+}
+```
+
+| `state`                  | Meaning                                                   |
+| ------------------------ | --------------------------------------------------------- |
+| `not_started`            | The case is not in progress yet. The checks are a preview |
+| `preparing`              | Checks are being decided                                  |
+| `in_review`              | A chosen colleague reviews one revision                   |
+| `awaiting_authorization` | Approved. The customer has not authorized it yet          |
+| `approved`               | Approved, for a service without a return to file          |
+| `ready_to_file`          | Approved and authorized. Not filed                        |
+| `completed`              | The engagement is closed                                  |
+
+- The checks come from the service, the company, the period, the intake and the checklist. The texts are samples.
+- `stamp` identifies the evidence on screen. A decision sends it back, and evidence that changed since returns 409 `stale_record`.
+- `decision`: `confirmed`, `correction`, `follow_up`, or `changed` when the evidence is no longer what was confirmed. Documents that are not verified, uncertain answers and a missing working file are `blockers`, and stop a confirmation.
+- A correction or follow-up needs `reason`, `assignedTo` and `dueOn`, and creates a follow-up with a `checkKey`. Confirming that check needs a `resolution` and completes the follow-up.
+- If evidence changes during or after the review, the server starts a new revision, and the approval and authorization no longer count. Returning or reopening does the same.
+- The reviewer is named when the work is sent. The server refuses anyone who decided a check, attached the working file or sent it. `reviewers` lists who is left, and `mayReview` says whether the current person may decide.
+- Authorization applies to T1, T2 and GST/HST, for one `revision`. It has a `method` (`signed_in_person`, `signed_form` or `portal_approval`, the last for portal customers only) and `signedOn`, which is not before the approval. A request only records the channel, under the [contact rules](#when-staff-may-contact-a-customer).
+- `filingStatus`: `not_applicable`, `not_tracked` (earlier work), `not_filed` or `ready_to_file`. No operation goes further.
+- `history` keeps every decision with its actor, time, revision, reason and evidence. Nothing removes an entry.
 
 ### Activity
 
@@ -364,7 +486,8 @@ One history for each customer. The newest entry comes first.
 }
 ```
 
-- `kind`: `intake_started`, `intake_submitted`, `intake_reopened`, `note`, `phone`, `email`, `whatsapp`, `sms`, `file_request`, `document_received`, `document_reviewed`, `engagement_opened`, `engagement_assigned`, `engagement_updated`, `preferences_updated`, `access_changed`, `follow_up_scheduled`, `follow_up_completed`
+- `kind`: `preparation_submitted`, `preparation_returned`, `preparation_approved`, `authorization_requested`, `authorization_recorded`, `invoice_issued`, `payment_recorded`, `intake_started`, `intake_submitted`, `intake_reopened`, `note`, `phone`, `email`, `whatsapp`, `sms`, `file_request`, `document_received`, `document_reviewed`, `engagement_opened`, `engagement_assigned`, `engagement_updated`, `preferences_updated`, `access_changed`, `follow_up_scheduled`, `follow_up_completed`
+- Billing entries name the invoice and never an amount. Only people with `billing.view` receive them.
 - The server writes the entry as part of the change itself. Screens create only notes and communications.
 - This is a working history for staff. The audit log is separate and belongs to Developer 1.
 - A message needs a delivery status (queued, sent, delivered, failed) once a real provider is connected.
@@ -461,23 +584,13 @@ Questions and requests that are not a paid service: `id`, `reference` (`T-502`),
 
 `roles`: `business_admin`, `reception`, `tax_preparer`, `document_reviewer`
 
-## Work after "ready" (Proposed, not built)
+## Work after "ready" (Proposed)
 
-Intake, work and filing are three separate facts about an engagement. The frontend stops at `in_progress` until this is agreed. No existing code is renamed.
+Intake, work, filing and billing are separate facts about an engagement. Preparation, review and authorization work in the mock, as described in [Preparation](#preparation). Filing does not.
 
-| Work                   | Meaning                                          | Today         |
-| ---------------------- | ------------------------------------------------ | ------------- |
-| Preparing              | A preparer is working on it                      | `in_progress` |
-| Awaiting authorization | The customer has the prepared work to approve    | No equivalent |
-| Completed              | The completion criteria for that service are met | `closedAt`    |
-
-`awaiting_reply` stays as it is: waiting for the customer's answer, not for approval.
-
-`filingStatus`: `not_applicable`, `not_filed`, `ready_to_file`, `submitted`, `accepted`, `rejected`
-
-- Approval evidence (who approved what, when and how) is its own record. A status must not stand in for it.
-- Submitted, accepted and assessed are different events. An assessment arrives later and may change the amounts.
-- Missing transitions to decide: from `rejected` back to preparation, withdrawn approval, changes to the work after approval, cancelled work, reopening completed work, and the completion criteria for each service.
+- The stage stays `in_progress` from the start of the work until it is completed. `awaiting_reply` means waiting for the customer's answer, not for approval, and pauses the decisions.
+- `filingStatus` still needs `submitted`, `accepted` and `rejected`. Submitted, accepted and assessed are different events. An assessment arrives later and may change the amounts.
+- Still to decide: from `rejected` back to preparation, a customer who withdraws an approval, cancelled work, reopening completed work, and the completion criteria for each service. Nothing in the mock completes a case.
 
 **Adjusting a filed T1.** The filed return stays unchanged. The proposal is a linked adjustment with `originalEngagementId`, a reason, an owner, a date and evidence. It is never a second original T1.
 
@@ -485,47 +598,56 @@ Intake, work and filing are three separate facts about an engagement. The fronte
 
 ## Phase 1 endpoints (Proposed)
 
-| Method and path                               | Purpose                                          |
-| --------------------------------------------- | ------------------------------------------------ |
-| `GET /me`                                     | Current user and permissions                     |
-| `PATCH /me`                                   | Own name, work phone and photo                   |
-| `GET /dashboard/summary`                      | Counts for the dashboard and menu                |
-| `GET /dashboard/trends`                       | Daily history of the four main counts            |
-| `GET /customers`                              | Search customers                                 |
-| `POST /customers`                             | Register a customer                              |
-| `GET /customers/{id}`                         | Customer 360 summary                             |
-| `PATCH /customers/{id}`                       | Update a customer or their access mode           |
-| `POST /customers/duplicate-check`             | Find [possible matches](#registering-a-customer) |
-| `GET /engagements`                            | Work queue                                       |
-| `POST /engagements`                           | Open an engagement                               |
-| `GET /engagements/{id}`                       | Engagement details                               |
-| `PATCH /engagements/{id}`                     | Assignment or staff hold                         |
-| `GET /engagements/{id}/intake`                | Question definitions and saved answers           |
-| `PUT /engagements/{id}/intake/draft`          | Save incomplete answers                          |
-| `POST /engagements/{id}/intake/submit`        | Validate and confirm answers                     |
-| `POST /engagements/{id}/intake/reopen`        | Correct a submitted intake                       |
-| `GET /engagements/{id}/document-requirements` | Document checklist                               |
-| `PATCH /document-requirements/{id}`           | Accept or mark as not needed                     |
-| `POST /document-requirements/{id}/uploads`    | Start a secure upload                            |
-| `GET /documents`                              | All documents, with `view`, `source` and search  |
-| `POST /documents`                             | Record an arrival or a paper receipt             |
-| `GET /documents/{id}`                         | One document, its case and its history           |
-| `POST /documents/{id}/{action}`               | scan, match, unmatch, verify, reject or reopen   |
-| `GET /documents/{id}/download`                | Short-lived, authorized access to a file         |
-| `GET /document-folders`                       | Progress of each engagement's checklist          |
-| `GET /missing-documents`                      | Outstanding items of all open work               |
-| `GET /document-requests`                      | Requests and what has arrived since              |
-| `GET /document-activity`                      | Every document event, newest first               |
-| `POST /engagements/{id}/document-requests`    | Ask the customer for missing files               |
-| `GET /customers/{id}/position`                | Place in a filtered list                         |
-| `GET /customers/{id}/document-requirements`   | Checklists of all open work                      |
-| `GET /customers/{id}/activity`                | History, with `engagementId` and `kinds` filters |
-| `POST /customers/{id}/notes`                  | Add an internal note                             |
-| `POST /customers/{id}/communications`         | Record or send a message, email or call          |
-| `GET /customers/{id}/relationships`           | Family links and companies                       |
-| `GET /customers/{id}/tickets`                 | Support tickets                                  |
-| `GET /follow-ups`, `POST /follow-ups`         | Reminders, by customer or engagement             |
-| `POST /follow-ups/{id}/complete`              | Finish a reminder                                |
+| Method and path                               | Purpose                                             |
+| --------------------------------------------- | --------------------------------------------------- |
+| `GET /me`                                     | Current user and permissions                        |
+| `PATCH /me`                                   | Own name, work phone and photo                      |
+| `GET /dashboard/summary`                      | Counts for the dashboard and menu                   |
+| `GET /dashboard/trends`                       | Daily history of the four main counts               |
+| `GET /customers`                              | Search customers                                    |
+| `POST /customers`                             | Register a customer                                 |
+| `GET /customers/{id}`                         | Customer 360 summary                                |
+| `PATCH /customers/{id}`                       | Update a customer or their access mode              |
+| `POST /customers/duplicate-check`             | Find [possible matches](#registering-a-customer)    |
+| `GET /engagements`                            | Work queue                                          |
+| `POST /engagements`                           | Open an engagement                                  |
+| `GET /engagements/{id}`                       | Engagement details                                  |
+| `PATCH /engagements/{id}`                     | Assignment or staff hold                            |
+| `GET /engagements/{id}/intake`                | Question definitions and saved answers              |
+| `PUT /engagements/{id}/intake/draft`          | Save incomplete answers                             |
+| `POST /engagements/{id}/intake/submit`        | Validate and confirm answers                        |
+| `POST /engagements/{id}/intake/reopen`        | Correct a submitted intake                          |
+| `GET /engagements/{id}/document-requirements` | Document checklist                                  |
+| `PATCH /document-requirements/{id}`           | Accept or mark as not needed                        |
+| `POST /document-requirements/{id}/uploads`    | Start a secure upload                               |
+| `GET /documents`                              | All documents, with `view`, `source` and search     |
+| `POST /documents`                             | Record an arrival or a paper receipt                |
+| `GET /documents/{id}`                         | One document, its case and its history              |
+| `POST /documents/{id}/{action}`               | scan, match, unmatch, verify, reject or reopen      |
+| `GET /documents/{id}/download`                | Short-lived, authorized access to a file            |
+| `GET /document-folders`                       | Progress of each engagement's checklist             |
+| `GET /missing-documents`                      | Outstanding items of all open work                  |
+| `GET /document-requests`                      | Requests and what has arrived since                 |
+| `GET /document-activity`                      | Every document event, newest first                  |
+| `POST /engagements/{id}/document-requests`    | Ask the customer for missing files                  |
+| `GET /preparations`                           | Cases to prepare and review, with `view`            |
+| `GET /engagements/{id}/preparation`           | Checks, review, authorization and history           |
+| `POST /engagements/{id}/preparation/{action}` | One change. See [services](#frontend-services-mock) |
+| `GET /invoices`, `POST /invoices`             | Invoices, and a new draft                           |
+| `GET /invoices/summary`                       | Invoiced, received, outstanding and overdue         |
+| `GET /invoices/{id}`, `PATCH /invoices/{id}`  | One invoice. Only a draft can change                |
+| `POST /invoices/{id}/issue`                   | Fix and issue a draft                               |
+| `POST /invoices/{id}/payments`                | Record money that was received                      |
+| `GET /payments`                               | Every payment, by customer or search                |
+| `GET /customers/{id}/position`                | Place in a filtered list                            |
+| `GET /customers/{id}/document-requirements`   | Checklists of all open work                         |
+| `GET /customers/{id}/activity`                | History, with `engagementId` and `kinds` filters    |
+| `POST /customers/{id}/notes`                  | Add an internal note                                |
+| `POST /customers/{id}/communications`         | Record or send a message, email or call             |
+| `GET /customers/{id}/relationships`           | Family links and companies                          |
+| `GET /customers/{id}/tickets`                 | Support tickets                                     |
+| `GET /follow-ups`, `POST /follow-ups`         | Reminders, by customer or engagement                |
+| `POST /follow-ups/{id}/complete`              | Finish a reminder                                   |
 
 ### Dashboard
 
@@ -677,7 +799,14 @@ The frontend already works against these operations, using fictional data. This 
 | `documents.upload`                                       | `POST /document-requirements/{id}/uploads`, for customer sessions        |
 | `documents.listFolders`, `listMissing`                   | `/document-folders`, `/missing-documents`                                |
 | `documents.listRequests`, `listActivity`                 | `/document-requests`, `/document-activity`                               |
-| `invoices.list`                                          | `GET /invoices?engagementId=&customerId=` (new)                          |
+| `preparations.list`, `get`                               | `/preparations`, `/engagements/{id}/preparation`                         |
+| `preparations.decide`, `attachWorkingFile`               | `POST …/preparation/decisions`, `…/working-file`                         |
+| `preparations.submit`, `approve`, `sendBack`             | `POST …/preparation/submit`, `…/approve`, `…/return`                     |
+| `preparations.requestAuthorization`                      | `POST …/preparation/authorization-requests`                              |
+| `preparations.recordAuthorization`                       | `POST …/preparation/authorization`                                       |
+| `invoices.list`, `getSummary`, `get`                     | `/invoices`, `/invoices/summary`, `/invoices/{id}`                       |
+| `invoices.create`, `update`, `issue`                     | `POST /invoices`, `PATCH /invoices/{id}`, `POST /invoices/{id}/issue`    |
+| `invoices.recordPayment`, `payments.list`                | `POST /invoices/{id}/payments`, `GET /payments`                          |
 | `activity.list`, `notes.create`, `communications.create` | `/customers/{id}/activity`, `…/notes`, `…/communications`                |
 | `followUps.list`, `create`, `complete`                   | `/follow-ups`, `/follow-ups/{id}/complete`                               |
 | `relationships.list`, `tickets.list`                     | `/customers/{id}/relationships`, `…/tickets`                             |
@@ -747,6 +876,11 @@ The mock server had to choose a behaviour for these. None is decided.
 24. A file that looks the same as another in the case is flagged for the reviewer, not rejected.
 25. The portal as a source needs a registered customer. A portal or guest upload always names its engagement and requirement.
 26. Removing a document from a case returns it to `unmatched`. Both links stay in its history.
+27. Only evidence that changed reopens a check. The preparation summary and the working file are needed again for every revision.
+28. Evidence is compared when a preparation is read or changed. A real server should do it when the document or answer changes.
+29. Whoever reopens approved work needs `cases.review`, and may be the person who approved it.
+30. Invoices can be created and paid for completed work, and contact restrictions do not affect them.
+31. Case numbers and invoice numbers are separate series. In the fictional data they often look alike.
 
 ## Guest access (Proposed)
 
@@ -785,7 +919,7 @@ Any other engagement returns 404, and any other operation 403. Customers see tha
 
 ## Later modules
 
-Contracts will be proposed before each module's screens are built: CRA authorization, appointments, bookkeeping, changes to family links, companies, tickets, invoices and payments, loyalty and referrals, reports, user administration and the customer portal.
+Contracts will be proposed before each module's screens are built: CRA authorization, appointments, bookkeeping, changes to family links, companies, tickets, refunds and online payments, loyalty and referrals, reports, user administration and the customer portal.
 
 ## Questions for Developer 1
 
@@ -793,7 +927,7 @@ Contracts will be proposed before each module's screens are built: CRA authoriza
 2. Which authentication method will staff and registered customers use, and how is the session carried?
 3. Will Server Components, the browser or both call the API?
 4. Does the server own intake definitions and document checklists, as proposed? Where are versions kept when a question changes during a season?
-5. Is the [work and filing progression](#work-after-ready-proposed-not-built) acceptable, and who may make each change?
+5. Is the [work and filing progression](#work-after-ready-proposed) acceptable, and who may make each change?
 6. How will sensitive identifiers be collected, stored and audited? Intake only asks whether it changed, for customers with a restricted flag. Who sets that flag, and where is the new number collected?
 7. How are file uploads stored and scanned?
 8. Can a development API with fictional data be provided?
@@ -804,6 +938,8 @@ Contracts will be proposed before each module's screens are built: CRA authoriza
 13. Are the [proposed permissions](#permissions-proposed) right, who sees the whole team's work, and how should escalation and override reasons be recorded?
 14. Who verifies a customer's phone and email, how is consent recorded, and which provider sends messages?
 15. How does the firm's CRA access to a customer relate to the authorization on each engagement?
+16. How is a working file stored and tied to a revision, and where is the signed authorization kept?
+17. Which system is the source of invoices and payments, and who sets tax rates and numbers there?
 
 ## Change log
 
@@ -817,3 +953,5 @@ Contracts will be proposed before each module's screens are built: CRA authoriza
 | 2026-12-16 | Registration, possible matches, work for a company and safe retries added                | No                    |
 | 2026-12-17 | Intake definitions, drafts, submissions, corrections and customer scopes added           | No                    |
 | 2026-12-17 | Document sources, statuses, matching, review, requests by channel and upload scope added | No                    |
+| 2026-12-17 | Preparation, independent review, authorization and filing status added                   | No                    |
+| 2026-12-17 | Invoices rewritten with lines, tax, issuing and calculated status. Payments added        | No                    |

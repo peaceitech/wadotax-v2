@@ -152,6 +152,3 @@ export const tickets = [
 // Returning customers who are asked whether their SIN changed. Only this flag
 // leaves the server: never the number or the reason.
 export const sinChangePrompts = ["cus_1042"];
-
-// Sent invoices that are not paid yet. Closed work is paid; the rest is draft.
-export const openInvoices = ["eng_3225", "eng_3227"];

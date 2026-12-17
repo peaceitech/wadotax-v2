@@ -9,8 +9,14 @@ const roles = {
   business_admin: permissions,
   tax_preparer: permissions.filter(
     (item) =>
-      !["engagements.reassign", "engagements.set_priority"].includes(item),
+      ![
+        "engagements.reassign",
+        "engagements.set_priority",
+        "billing.manage",
+      ].includes(item),
   ),
+  // Reviewing files is not reviewing a case, so the document reviewer sees
+  // preparation work and cannot decide on it.
   // Reception may not record paper yet. That waits for the owner.
   reception: [
     "customers.manage",

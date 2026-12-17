@@ -31,7 +31,9 @@ export const {
   intake,
   documentRequirements,
   documents,
+  preparations,
   invoices,
+  payments,
   activity,
   notes,
   communications,
@@ -56,6 +58,14 @@ export async function previewRole(role) {
   const provider = await loadProvider();
   if (!provider.previewRole) throw new ServiceError("not_configured");
   provider.previewRole(role);
+}
+
+// For demonstrations only. Continues as a colleague, or as the first person
+// again without an ID, so that a review can be shown by someone else.
+export async function previewPerson(id = null) {
+  const provider = await loadProvider();
+  if (!provider.previewPerson) throw new ServiceError("not_configured");
+  provider.previewPerson(id);
 }
 
 export { ServiceError } from "./errors.js";

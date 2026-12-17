@@ -15,6 +15,7 @@ import {
 } from "@/components/shared/section";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { CaseBilling } from "@/features/billing/parts";
 import { describeActivity } from "@/features/customer-360/activity-text";
 import { FollowUps } from "@/features/customer-360/follow-ups";
 import { Documents } from "@/features/documents/documents";
@@ -30,10 +31,12 @@ import { useStaff } from "@/features/staff-shell/staff-context";
 import { getDuePhrase } from "@/features/work-queue/due-date";
 import { StatusBadge } from "@/features/work-queue/status-badge";
 import { IntakeCard, describeIntake } from "@/features/intake/intake-card";
+import { PreparationCard } from "@/features/preparation/parts";
 import { useRequest } from "@/hooks/use-request";
 import { formatDate, formatMoment, getToday } from "@/lib/dates";
 import {
   channelLabels,
+  filingStatusLabels,
   getWorkLabel,
   nextActionHelp,
   nextActionLabels,
@@ -138,6 +141,7 @@ function EngagementRecord({ engagementId }) {
             )}
           </Section>
           <IntakeCard engagement={engagement} />
+          <PreparationCard engagement={engagement} />
           <Documents customer={customer} engagementId={engagement.id} />
           <FileEntries
             engagementId={engagement.id}
@@ -147,6 +151,7 @@ function EngagementRecord({ engagementId }) {
         <div className="min-w-0 space-y-4 min-[901px]:space-y-[18px]">
           <Status engagement={engagement} />
           <FollowUps customerId={customer.id} engagementId={engagement.id} />
+          <CaseBilling engagementId={engagement.id} />
           <CaseNotes engagement={engagement} />
         </div>
       </div>
@@ -191,7 +196,10 @@ function Status({ engagement }) {
           ["First contact", channelLabels[intakeChannel]],
           ["Identity", customer.identityVerified ? "Verified" : "Not verified"],
           ["Intake", describeIntake(engagement)],
-          ["Filing with the CRA", "Not tracked yet"],
+          [
+            "Filing with the CRA",
+            filingStatusLabels[engagement.preparation.filingStatus],
+          ],
         ]}
       />
     </Section>

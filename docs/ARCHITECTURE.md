@@ -56,6 +56,7 @@ Phases are a recommendation based on the staff-first rule. The owner has not con
 | Dynamic intake        | Yes    | Yes     | Yes    | 1     |
 | Service engagements   | Yes    | Limited | Yes    | 1     |
 | Document management   | Yes    | Limited | Yes    | 1     |
+| Case preparation      | Yes    |         |        | 1     |
 | Tasks and follow-ups  | Yes    |         |        | 1     |
 | Family relationships  | Yes    |         | View   | 2     |
 | Corporate management  | Yes    |         | View   | 2     |
@@ -88,6 +89,10 @@ src/
       customers/[customerId]/page.js          Customer 360
       engagements/[engagementId]/page.js      One engagement, called a case
       engagements/[engagementId]/intake/page.js   Its intake
+      engagements/[engagementId]/preparation/page.js   Its checks and review
+      preparation/page.js   Cases to prepare and review
+      invoices/page.js    Invoices, with new, [invoiceId] and edit below it
+      payments/page.js    Every recorded payment
       documents/page.js   All documents, with lists and folders below it
       documents/[documentId]/page.js          Review of one document
       documents/folders/[engagementId]/page.js   Files of one engagement
@@ -114,6 +119,8 @@ src/
     engagements/          Case page and its form
     documents/            Document workspace, review, forms, and the checklist
                           shared by the two pages above
+    preparation/          Queue, check cards, review and authorization
+    billing/              Invoices, payments, the editor and the paper invoice
     profile/              Settings page
     staff-prototype/      The original prototype, until it is replaced
     welcome/
@@ -136,6 +143,7 @@ src/
     labels.js             English text for the codes
     schemas.js            Zod schemas
     dates.js              Today in Toronto, date formats, deadlines
+    money.js              Cents to text and back
     preferences.js        Staff display settings kept in the browser
     workflow/             Questionnaires, intake rules, checklist, status,
                           engagement rules, contact rules and work lists
@@ -201,6 +209,17 @@ To connect the API: write `src/services/api-provider.js`, which turns each opera
 - `mocks/document-operations.js` holds the server rules for documents. Staff arrivals and customer uploads use the same path.
 - `/staff/documents` takes `view` from the address, as a code. `documentHref` and `folderHref` are the only links to a document and a folder.
 - Receiving and requesting are shared forms: `openPanel({ kind: "receive-document" | "request-documents", engagementId })`.
+
+### Preparation and billing
+
+- `lib/workflow/preparation-checks.js` derives the checks of a case. Only the mock server imports it, like the questionnaires. `lib/workflow/preparation.js` holds the states and lists, shared by screens and server.
+- A preparation stores decisions, not checks. Each decision carries the stamp of its evidence, and `mocks/preparation-operations.js` compares the two on every read.
+- `mayReview` and `reviewers` come from the server. A screen never works out who may approve.
+- `previewPerson` from `@/services` continues as a colleague, to show a review. Only the mock provider has it.
+- `lib/workflow/billing.js` holds the only arithmetic and status rules of an invoice. The live preview and the mock server both use it.
+- `Paper` in `features/billing` is the invoice on screen, in the preview and in print.
+- `mocks/billing-operations.js` cannot reach the stage, the preparation or the filing of a case, and `mocks/preparation-operations.js` cannot reach billing. Keep it that way.
+- The prototype keeps its own, older invoice shape (`createSampleInvoice`).
 
 ## Next.js conventions
 

@@ -52,7 +52,7 @@ Test in proportion to the change:
 - Always keep the tests of permissions, customer isolation and contact rules for the parts you change.
 - After fixing a failure, run that test again, not the whole suite. Do not repeat a check that passed unless its code changed.
 - Skip unrelated browser tests, pixel comparisons and production checks, and say so in the report.
-- The next full regression is due after Step 12.
+- The last full regression ran after Step 12. The next is due before the branch is merged, or earlier if the owner schedules it.
 
 ## Git
 

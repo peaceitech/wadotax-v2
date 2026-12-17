@@ -150,4 +150,25 @@ export const details = {
     },
     documents: { t4_slips: "received" },
   },
+  // A T1 with work as a driver, so that it needs every kind of check.
+  eng_3220: {
+    submission: {
+      answers: {
+        contactCurrent: "yes",
+        identityHelp: "no",
+        addressCurrent: "yes",
+        sinChange: "no_change",
+        movedToCanada: "no",
+        residence: "ontario",
+        maritalStatus: "single",
+        maritalChanged: "no",
+        dependants: "no",
+        incomeSources: ["employment", "rideshare"],
+        vehicle: "yes",
+        businessExpenses: "no",
+        gstRegistered: "no",
+      },
+    },
+    documents: "accepted",
+  },
 };

@@ -154,8 +154,8 @@ test.describe("customer page", () => {
       region(page, /^Completed work 3/).getByRole("listitem"),
     ).toHaveCount(3);
     await tab(page, "Billing").click();
-    // One invoice for each service, and one of them is open.
-    await expect(region(page, /^Invoices 5/)).toContainText("$80.00 open");
+    // One invoice for each service, and one of them is partly paid.
+    await expect(region(page, /^Invoices 5/)).toContainText("$50.40 due");
     await tab(page, "Relationships").click();
     await expect(region(page, "Loyalty & referrals")).toContainText(
       "Completed T1 years3",

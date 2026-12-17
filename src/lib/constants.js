@@ -119,6 +119,49 @@ export const paperLocations = ["Tray A", "Tray B", "Tray C"];
 // What a demonstration can pretend to receive.
 export const sampleFiles = ["pdf", "photo", "duplicate", "unsupported"];
 
+// The preparation of a case. The rules are in lib/workflow/preparation.js.
+export const preparationStates = [
+  "not_started",
+  "preparing",
+  "in_review",
+  "awaiting_authorization",
+  "approved",
+  "ready_to_file",
+  "completed",
+];
+export const preparationViews = [
+  "all",
+  "preparing",
+  "in_review",
+  "authorization",
+  "approved",
+];
+export const checkDecisions = ["correction", "follow_up", "confirmed"];
+// Why a check was not confirmed, or why work was sent back.
+export const correctionReasons = [
+  "mismatch",
+  "incorrect_period",
+  "evidence_incorrect",
+  "calculation",
+];
+export const followUpReasons = [
+  "customer_confirmation",
+  "missing_support",
+  "ask_preparer",
+];
+// How the customer approved one revision of the return.
+export const authorizationMethods = [
+  "signed_in_person",
+  "signed_form",
+  "portal_approval",
+];
+export const filingStatuses = [
+  "not_applicable",
+  "not_tracked",
+  "not_filed",
+  "ready_to_file",
+];
+
 export const intakeStates = ["draft", "submitted"];
 // Every service has these five steps. Their labels depend on the service.
 export const intakeSteps = [
@@ -128,8 +171,29 @@ export const intakeSteps = [
   "documents",
   "review",
 ];
-export const invoiceStatuses = ["draft", "open", "paid"];
+// What an invoice is worth now. Calculated from its payments and due date.
+export const invoiceStatuses = [
+  "draft",
+  "unpaid",
+  "partial",
+  "overdue",
+  "paid",
+];
+export const invoiceFilters = ["all", "outstanding", ...invoiceStatuses];
+export const invoiceSorts = [
+  "number",
+  "customer",
+  "status",
+  "due",
+  "total",
+  "balance",
+];
+export const taxModes = ["added", "included", "none"];
+export const paymentMethods = ["e_transfer", "card", "cash", "cheque"];
 export const followUpStatuses = ["open", "done"];
+
+// Entries of the history that need the right to see billing.
+export const billingKinds = ["invoice_issued", "payment_recorded"];
 
 // Entries of a customer's history.
 export const activityKinds = [
@@ -149,6 +213,13 @@ export const activityKinds = [
   "intake_started",
   "intake_submitted",
   "intake_reopened",
+  "preparation_submitted",
+  "preparation_returned",
+  "preparation_approved",
+  "authorization_requested",
+  "authorization_recorded",
+  "invoice_issued",
+  "payment_recorded",
   "preferences_updated",
   "access_changed",
   "follow_up_scheduled",
@@ -168,9 +239,12 @@ export const permissions = [
   "documents.request",
   "documents.receive",
   "documents.review",
+  "cases.prepare",
+  "cases.review",
   "follow_ups.manage",
   "notes.create",
   "billing.view",
+  "billing.manage",
 ];
 
 export const staffRoles = [

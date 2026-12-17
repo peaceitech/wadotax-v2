@@ -32,10 +32,11 @@ export function FollowUps({ customerId, engagementId }) {
 
 function FollowUp({ item }) {
   const { refresh, notify, can } = useStaff();
-  // Checking an intake answer is a decision about the case.
+  // Checking an intake answer, or a flag of the review, is a decision about
+  // the case.
   const mayComplete =
     can("follow_ups.manage") &&
-    (!item.questionKey || can("engagements.update"));
+    (!(item.questionKey || item.checkKey) || can("engagements.update"));
   const { saving, error, save } = useSave();
   async function complete() {
     const { id, version } = item;

@@ -69,6 +69,7 @@ The staff workspace has a dark theme. Customer pages and the prototype do not.
 | Quick look at a record        | `PreviewDrawer`. Never put a form in it                                                                                    |
 | Short task beside its button  | `Popover`                                                                                                                  |
 | Card on a record page         | `Section`, with `Entry`, `Details`, `Notice` and `Loaded` inside it                                                        |
+| Sortable column               | `sortableColumn` in `components/shared/sortable.jsx`, given to `DataTable`                                                 |
 | Two to four choices           | `SegmentedControl`                                                                                                         |
 | Pages of a list               | `usePagedList` with `Pager`                                                                                                |
 | Loading                       | `DataTable loading`, `CardSkeleton` or `FormSkeleton`. Wrap custom skeletons in `LoadingRegion` so they are announced once |
@@ -98,6 +99,9 @@ The owner approved Customer 360 V2 as the design reference. Choose the pattern b
 | Intake                                     | A page with five steps, opened from the case                |
 | Receiving or requesting documents          | Centred form, with the case already chosen when it is known |
 | Reviewing, matching or scanning a document | A page of its own, with the document beside its case        |
+| Deciding about a check                     | A card that turns to its evidence, then a separate decision |
+| Review, authorization and payment          | Centred form with a confirmation                            |
+| Creating or changing an invoice            | A page of its own, with a live preview                      |
 | Checklist item or company preview          | Right drawer, for reading only                              |
 | Priority alerts                            | Dropdown under the bell                                     |
 
@@ -113,6 +117,8 @@ The owner approved Customer 360 V2 as the design reference. Choose the pattern b
 - Keep search, filters and pages of a list in `useListState`. It lasts until the page is refreshed, and never reaches the address or the browser's storage, because search text can be a name.
 - Use `getContactBlock` before offering a call or message. The preferred channel and the access mode never mean that contact is allowed.
 - Lists show masked phone numbers and emails. Only the customer's own page shows them in full.
+- Show money with `formatMoney` and read it with `parseMoney`. Never multiply or divide dollars.
+- After a save, wait for the new version before offering the next change on the same record. `CheckDeck` shows how.
 - Add display settings to `lib/preferences.js`, with a default and a validation rule. Never add customer data, names, search text or filters.
 
 Charts:

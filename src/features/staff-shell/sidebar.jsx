@@ -62,6 +62,7 @@ export function Sidebar({ compact = false, onExpand, onNavigate, slot }) {
             compact={compact}
             counts={counts}
             files={files}
+            prepared={summary.data?.preparations}
             onPanel={(kind) => open({ kind })}
             onExpand={onExpand}
             onNavigate={navigate}
@@ -121,6 +122,7 @@ function Navigation({
   compact,
   counts,
   files,
+  prepared,
   onPanel,
   onExpand,
   onNavigate,
@@ -132,6 +134,10 @@ function Navigation({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const active = findActive(pathname, searchParams);
+  // Each keeps its own number, which findActive() uses.
+  const groups = navigation
+    .map((group, index) => ({ ...group, index }))
+    .filter(({ permission }) => !permission || can(permission));
 
   // Moving to another page opens its group. A group that staff opened or
   // closed stays that way until then. -1 means that all are closed.
@@ -149,9 +155,13 @@ function Navigation({
     <nav aria-label="Staff navigation">
       <div
         className={cn(styles.tree, openGroup < 0 && styles.folded)}
-        style={{ "--at": openGroup < 0 ? active.group : openGroup }}
+        style={{
+          "--at": groups.findIndex(
+            ({ index }) => index === (openGroup < 0 ? active.group : openGroup),
+          ),
+        }}
       >
-        {navigation.map((group, index) => {
+        {groups.map(({ index, ...group }) => {
           const isOpen = openGroup === index;
           const isShown = isOpen && !compact;
           return (
@@ -184,6 +194,9 @@ function Navigation({
                           <span>{item.label}</span>
                           {item.view && counts && <em>{counts[item.view]}</em>}
                           {item.files && files && <em>{files[item.files]}</em>}
+                          {item.prepared && prepared && (
+                            <em>{prepared[item.prepared]}</em>
+                          )}
                         </>
                       );
                       return (

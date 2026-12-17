@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ChevronRight,
   CircleCheck,
+  ClipboardCheck,
   ClipboardList,
   FileText,
   MessageCircleQuestion,
@@ -19,7 +20,11 @@ import {
 } from "@/components/shared/section";
 import { Badge } from "@/components/ui/badge";
 import { getIntakeLabel } from "@/features/intake/intake-card";
-import { engagementHref, intakeHref } from "@/features/staff-shell/navigation";
+import {
+  engagementHref,
+  intakeHref,
+  preparationHref,
+} from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { getDuePhrase } from "@/features/work-queue/due-date";
 import { StatusBadge } from "@/features/work-queue/status-badge";
@@ -30,6 +35,7 @@ import { formatDate, getToday } from "@/lib/dates";
 import {
   accessModeLabels,
   getWorkLabel,
+  preparationStateLabels,
   ticketKindLabels,
   ticketStatusLabels,
 } from "@/lib/labels";
@@ -80,6 +86,17 @@ export function OpenWork({ items, onMore }) {
                   <StatusBadge status={item.status} priority={item.priority} />
                   <ChevronRight aria-hidden="true" />
                 </Link>
+                {item.preparation.state !== "not_started" && (
+                  <Link
+                    href={preparationHref(item.id)}
+                    aria-label={`Preparation, ${getWorkLabel(item)}`}
+                    className={styles.jobIntake}
+                  >
+                    <ClipboardCheck aria-hidden="true" />
+                    {preparationStateLabels[item.preparation.state]} ·{" "}
+                    {item.preparation.confirmed} of {item.preparation.total}
+                  </Link>
+                )}
                 {item.intake.state !== "submitted" && (
                   <Link
                     href={intakeHref(item.id)}

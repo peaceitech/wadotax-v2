@@ -6,9 +6,9 @@ Update this file after each completed milestone. Keep the current state accurate
 
 ## Current state
 
-The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Step 10, dynamic customer intake, is committed locally (`d50430e`). Step 11, document management, is accepted and committed locally. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
+The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Steps 5 to 11 are committed locally; Step 11, document management, is `a4833ea`. Step 12, case preparation and review, and Step 13, invoicing and payments, are accepted and committed locally. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
 
-Step 11 was checked on 2026-12-17 with targeted tests: 125 of 125 unit and integration tests, its own browser tests at three screen sizes, the customer and intake browser tests on desktop, and the affected staff tests. Lint, formatting and the build pass. The last full browser regression was Step 10. The next is due after Step 12.
+The scheduled full browser regression ran on 2026-12-17 after Step 12, at three screen sizes: 517 passed and 2 failed, for one cause in the new workspace, which was fixed and passed again. Step 13 was then checked with targeted tests: its own browser tests at three sizes, and the customer, staff, preparation and prototype tests on desktop. All 151 unit and integration tests, lint, formatting and the build pass. The next full regression is due before the branch is merged.
 
 ### Foundation
 
@@ -103,6 +103,47 @@ Document limits:
 | Reception sees the lists but cannot record paper receipts | Owner decision |
 | Records reset on refresh                                  | The API        |
 
+### Case preparation and review
+
+Built to the approved preparation design, at `/staff/preparation` and `/staff/engagements/{id}/preparation`:
+
+- A queue of cases that are ready, in preparation, in review or approved, with search and stages
+- Checks derived from the service, the company, the period, the intake and the documents of each case. The whole checklist is always visible
+- A card for each check, with the question in front and the evidence behind. Turning the card decides nothing. It also works with the keyboard alone and with reduced motion
+- A check cannot be confirmed while a document is not verified or an answer is uncertain
+- "Needs correction" and "Follow up" need a reason, an owner and a date, and become a task. Confirming one later needs an explanation
+- Every decision keeps its evidence. If a document or answer changes, only the affected checks reopen, and an earlier approval no longer counts
+- Review by a chosen colleague. Nobody can approve work they prepared, attached or submitted
+- Customer authorization for one revision, recorded with how and when it was given. A request is not an approval
+- Ready to file, filed and completed are separate facts. Nothing is sent to the CRA
+- The case page, the next step in Customer 360 and the customer's history show the same state
+
+### Invoices and payments
+
+Built to the approved billing design, at `/staff/invoices` and `/staff/payments`:
+
+- Invoiced, received, outstanding and overdue amounts. Drafts are never counted
+- Search, status filter, sorting, pages and row count, with cards on phones and a text summary to download
+- New invoice with a live preview: several items, tax added, included or none, and a warning when the case already has a draft
+- Drafts can be incomplete and changed. An issued invoice keeps its names, items and tax, and never changes
+- Partial and full payments, never above the balance. The same reference, a repeated request or an older version cannot record money twice
+- A branded invoice that prints alone, without the workspace around it
+- Amounts are whole cents everywhere
+- Invoices and payments on the case page, in preparation and in Customer 360. They never change the stage, review or filing of a case
+
+Limits of both:
+
+| Limit                                                          | Waits for            |
+| -------------------------------------------------------------- | -------------------- |
+| Check lists and the working file are samples                   | Owner, tax lead      |
+| "Continue as" a colleague and sample authorization are demos   | Sign-in, Developer 1 |
+| No authorization form is stored, and nothing is filed          | Developer 1          |
+| Prices, the 13% tax and invoice numbers are samples            | Owner                |
+| Invoices are not sent, and no payment is processed             | Developer 1          |
+| No refunds, credit notes, cancelled invoices or wrong payments | Owner decision       |
+| A payment belongs to one invoice                               | Owner decision       |
+| Records reset on refresh                                       | The API              |
+
 ### Customer directory and Customer 360
 
 Built to the approved Customer 360 V2 design:
@@ -125,7 +166,7 @@ These need a later module and are not in the menu, so that no menu item leads no
 | Message centre, sending and notifications            | Communications             |
 | Adding and editing tickets, family and company links | The modules of those names |
 | List of every follow-up                              | Tasks and follow-ups       |
-| Appointments, invoices, reports and user admin       | The modules of those names |
+| Appointments, reports and user admin                 | The modules of those names |
 
 ### Welcome page
 
@@ -160,9 +201,10 @@ The approved customer landing page, in English and French, with no backend behin
 | Dashboard             | Built on fictional data                      |
 | Dynamic intake        | Built for staff on fictional data            |
 | Service engagements   | Started (work lists and case page)           |
-| Document management   | Built for staff on fictional data, in review |
-| Invoices and payments | Started (list only)                          |
-| CRA authorization     | Started (status only)                        |
+| Document management   | Built for staff on fictional data            |
+| Case preparation      | Built for staff on fictional data, in review |
+| Invoices and payments | Built for staff on fictional data, in review |
+| CRA authorization     | Started (approval of a return, status)       |
 | Customer registration | Built for staff on fictional data            |
 | Customer 360          | Built on fictional data                      |
 | Family relationships  | Started (view only)                          |
@@ -180,8 +222,8 @@ The approved customer landing page, in English and French, with no backend behin
 
 ## Next step
 
-1. Review Step 11, document management, and commit it when accepted.
-2. Build Step 12, then run the full regression.
+1. Review Steps 12 and 13, and commit them when accepted.
+2. Settle the owner's decisions 31 to 34 before either module is used with real work.
 3. Agree the open contract questions with Developer 1.
 
 ## Confirmed decisions
@@ -229,7 +271,7 @@ Confirmed by the owner on 2026-12-16 and 2026-12-17:
 | 15  | Assumptions in the mock server, listed in API-CONTRACT.md                 | Review together before API work                            | Dev 1        |
 | 18  | How to record an adjustment to a T1 that was already filed                | A linked engagement of its own type                        | Owner, Dev 1 |
 | 19  | Who may start, reassign or mark work urgent                               | Proposed permissions in API-CONTRACT.md                    | Owner, Dev 1 |
-| 20  | Statuses for preparation, approval and filing                             | Proposed progression in API-CONTRACT.md                    | Owner, Dev 1 |
+| 20  | Statuses for preparation, approval and filing                             | As built in Step 12. Filing itself stays open              | Owner, Dev 1 |
 | 21  | Whether the staff workspace replaces the prototype at `/`                 | After sign-in and acceptance testing                       | Owner, Dev 1 |
 | 22  | Who confirms a fiscal or reporting period                                 | Staff enter it, a tax lead or authorized preparer confirms | Owner, Dev 1 |
 | 23  | How a customer's phone, email and consent are verified and recorded       | Decide before any message is sent                          | Owner, Dev 1 |
@@ -239,6 +281,10 @@ Confirmed by the owner on 2026-12-16 and 2026-12-17:
 | 28  | Who may receive, match, verify and reopen documents                       | Admin, preparer and document reviewer                      | Owner, Dev 1 |
 | 29  | How long rejected, unmatched and paper copies are kept                    | Decide before real files are stored                        | Owner, Dev 1 |
 | 30  | Who may release a file that is on hold                                    | Nobody in the interface. The server rechecks it            | Dev 1        |
+| 31  | The checks for each service, and who may prepare and review               | Samples as built. Admins and preparers, never their own    | Owner        |
+| 32  | What counts as a customer's authorization, and for which services         | T1, T2 and GST/HST, for one revision, with its evidence    | Owner, Dev 1 |
+| 33  | Tax rates, invoice numbers, who is billed for a company, payment terms    | Set on the server, not typed by staff                      | Owner        |
+| 34  | Refunds, credit notes, cancelled invoices and corrections of payments     | New linked records. Never change an issued invoice         | Owner, Dev 1 |
 | 27  | Whether "Appointment" and "Referral" become contact channels              | Keep them separate: a visit type and a source              | Owner, Dev 1 |
 
 The project blueprint is confidential and is kept in `docs/reference/`, which Git ignores. Sample intake questions still need an owner review against it.
@@ -259,3 +305,5 @@ The project blueprint is confidential and is kept in `docs/reference/`, which Gi
 | 2026-12-16 | Step 9: customer registration and service creation                      |
 | 2026-12-17 | Step 10: dynamic customer intake                                        |
 | 2026-12-17 | Step 11: document management                                            |
+| 2026-12-17 | Step 12: case preparation and review (in review)                        |
+| 2026-12-17 | Step 13: invoicing and payments (in review)                             |

@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   BriefcaseBusiness,
   CalendarCheck,
   CalendarPlus,
@@ -11,8 +12,12 @@ import {
   Paperclip,
   PenLine,
   Phone,
+  ReceiptText,
+  RotateCcw,
+  Send,
   ShieldCheck,
   StickyNote,
+  Wallet,
 } from "lucide-react";
 import {
   accessModeLabels,
@@ -56,6 +61,19 @@ const kinds = {
   intake_submitted: [ClipboardCheck, () => "Intake submitted for review"],
   intake_reopened: [ClipboardList, () => "Intake reopened for a correction"],
   engagement_updated: [BriefcaseBusiness, () => "Case updated"],
+  preparation_submitted: [Send, () => "Work sent to review"],
+  preparation_returned: [
+    RotateCcw,
+    ({ subject }) => `Work returned: ${subject}`,
+  ],
+  preparation_approved: [BadgeCheck, () => "Work approved after review"],
+  authorization_requested: [PenLine, () => "Filing authorization requested"],
+  authorization_recorded: [PenLine, () => "Filing authorization recorded"],
+  invoice_issued: [ReceiptText, ({ subject }) => `${subject} issued`],
+  payment_recorded: [
+    Wallet,
+    ({ subject }) => `Payment recorded for ${subject}`,
+  ],
   preferences_updated: [PenLine, () => "Preferences updated"],
   access_changed: [
     PenLine,
