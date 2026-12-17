@@ -27,6 +27,7 @@ import { PageHeader } from "@/features/staff-shell/page-header";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { getDuePhrase } from "@/features/work-queue/due-date";
 import { StatusBadge } from "@/features/work-queue/status-badge";
+import { IntakeCard, describeIntake } from "@/features/intake/intake-card";
 import { useRequest } from "@/hooks/use-request";
 import { formatDate, formatMoment, getToday } from "@/lib/dates";
 import {
@@ -35,15 +36,8 @@ import {
   nextActionHelp,
   nextActionLabels,
 } from "@/lib/labels";
-import { getOpenQuestions } from "@/lib/workflow/intake";
 import { getNextAction } from "@/lib/workflow/work-queue";
-import {
-  activity,
-  customers,
-  engagements,
-  intake,
-  staffUsers,
-} from "@/services";
+import { activity, customers, engagements, staffUsers } from "@/services";
 import { CaseForm } from "./case-form";
 import { describePeriod } from "./period";
 
@@ -66,12 +60,11 @@ function EngagementRecord({ engagementId }) {
         { id: engagementId },
         { signal },
       );
-      const [customer, staff, answers] = await Promise.all([
+      const [customer, staff] = await Promise.all([
         customers.get({ id: engagement.customer.id }, { signal }),
         staffUsers.list({}, { signal }),
-        intake.get({ engagementId }, { signal }),
       ]);
-      return { engagement, customer, staff: staff.items, answers };
+      return { engagement, customer, staff: staff.items };
     },
     `${engagementId} ${revision}`,
     { keepPrevious: true },
@@ -102,7 +95,7 @@ function EngagementRecord({ engagementId }) {
       </div>
     );
 
-  const { engagement, customer, staff, answers } = data;
+  const { engagement, customer, staff } = data;
   const back = getBack(previousHref, {
     href: customerHref(customer.id),
     label: "Back to Customer 360",
@@ -142,10 +135,11 @@ function EngagementRecord({ engagementId }) {
               />
             )}
           </Section>
+          <IntakeCard engagement={engagement} />
           <Documents customer={customer} engagementId={engagement.id} />
         </div>
         <div className="min-w-0 space-y-4 min-[901px]:space-y-[18px]">
-          <Status engagement={engagement} answers={answers} />
+          <Status engagement={engagement} />
           <FollowUps customerId={customer.id} engagementId={engagement.id} />
           <CaseNotes engagement={engagement} />
         </div>
@@ -154,13 +148,7 @@ function EngagementRecord({ engagementId }) {
   );
 }
 
-function describeIntake({ state, questions, answers }) {
-  const open = getOpenQuestions(questions, answers).length;
-  const name = state === "submitted" ? "Confirmed" : "Draft";
-  return open ? `${name} · ${open} to answer` : name;
-}
-
-function Status({ engagement, answers }) {
+function Status({ engagement }) {
   const { closedAt, owner, dueOn, customer, intakeChannel } = engagement;
   const next = getNextAction(engagement);
   return (
@@ -196,7 +184,7 @@ function Status({ engagement, answers }) {
           describePeriod(engagement),
           ["First contact", channelLabels[intakeChannel]],
           ["Identity", customer.identityVerified ? "Verified" : "Not verified"],
-          ["Intake", describeIntake(answers)],
+          ["Intake", describeIntake(engagement)],
           ["Filing with the CRA", "Not tracked yet"],
         ]}
       />

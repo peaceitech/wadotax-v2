@@ -109,6 +109,7 @@ The four roles are those of the prototype. The owner has not confirmed who may d
 | `engagements.set_priority` | Yes            |              |           |                   |
 | `documents.request`        | Yes            | Yes          | Yes       | Yes               |
 | `documents.review`         | Yes            | Yes          |           | Yes               |
+| `intake.manage`            | Yes            | Yes          | Yes       |                   |
 | `follow_ups.manage`        | Yes            | Yes          | Yes       | Yes               |
 | `notes.create`             | Yes            | Yes          | Yes       | Yes               |
 | `billing.view`             | Yes            | Yes          |           |                   |
@@ -118,7 +119,7 @@ Gaps to settle:
 - These limit actions, not records. The mock shows every customer to every role. The server should also limit preparers to authorized cases and reviewers to approved queues.
 - Marking a document as received needs `documents.review`, so reception cannot record paper handed in at the desk.
 - When creating an engagement, choosing another owner needs `engagements.reassign`, and marking it urgent needs `engagements.set_priority`, except for a CRA letter. Anyone who may create it can assign it to themselves or leave it unassigned.
-- Saving intake has no permission yet.
+- `intake.manage` covers saving, submitting and correcting an intake. Every role may read one. Reception has it because most customers answer by phone or at the desk. Completing a follow-up about an answer also needs `engagements.update`, so reception cannot settle it. When reception corrects such an answer, the follow-up stays open for a preparer or admin. Confirmed by the owner on 2026-12-17.
 
 **Escalation (Proposed, not built):** staff who cannot reassign or change priority send a request with a reason. Only a supervisor with the permission approves it or makes the change. The server records the requester, approver, target, reason, old and new values, outcome and time. This needs something like `POST /engagements/{id}/escalations` and a required `reason` on those changes.
 
@@ -224,16 +225,17 @@ A SIN is never part of this response. If staff must view or enter one, it needs 
 - `stage`: what staff record: `inquiry`, `open`, `in_progress`, `awaiting_reply`. While it is `open`, the status comes from the table below. Otherwise the status is the stage
 - `craAuthorization`: `unchecked`, `verified`, `pending`, `not_needed`
 - `customer`: a short summary, so that a list needs no second request
+- `intake`: a summary with `state` (`not_started`, `draft` or `submitted`), `unanswered`, `openQuestions`, `savedAt` and `submittedAt`
 - `closedAt`: set when the work is finished. Lists leave out closed engagements unless `includeClosed=true`
 - `status`: the server calculates and returns it. The prototype covers only the stages before preparation:
 
-| Code                | Prototype label | Prototype rule                                           |
-| ------------------- | --------------- | -------------------------------------------------------- |
-| `intake`            | Intake          | Identity not verified or answers not confirmed           |
-| `follow_up`         | Follow-up       | An answer is missing or "Unsure", or staff placed a hold |
-| `missing_documents` | Missing files   | A required document is missing                           |
-| `review`            | Review          | A received document awaits staff review                  |
-| `ready`             | Ready           | Every document is accepted or not needed                 |
+| Code                | Prototype label | Prototype rule                                  |
+| ------------------- | --------------- | ----------------------------------------------- |
+| `intake`            | Intake          | Identity not verified or answers not confirmed  |
+| `follow_up`         | Follow-up       | An answer needs a check, or staff placed a hold |
+| `missing_documents` | Missing files   | A required document is missing                  |
+| `review`            | Review          | A received document awaits staff review         |
+| `ready`             | Ready           | Every document is accepted or not needed        |
 
 The rules are checked in that order, and review takes priority over missing documents. "Ready" means preparation can start. It never means authorization to file. Later stages (review of the prepared return, customer approval, filing, completion) are not defined. `in_progress` and `awaiting_reply` are placeholders until they are.
 
@@ -255,8 +257,9 @@ Confirmed by the owner. The server must enforce these and return 409 with the ex
 {
   "id": "req_example",
   "engagementId": "eng_example",
-  "key": "income_slips",
-  "label": "Income slips",
+  "key": "t4_slips",
+  "label": "T4 employment slips",
+  "suggested": true,
   "status": "missing",
   "requestedAt": null,
   "documentIds": [],
@@ -324,7 +327,7 @@ One history for each customer. The newest entry comes first.
 }
 ```
 
-- `kind`: `note`, `phone`, `email`, `whatsapp`, `sms`, `file_request`, `document_received`, `document_reviewed`, `engagement_opened`, `engagement_assigned`, `engagement_updated`, `preferences_updated`, `access_changed`, `follow_up_scheduled`, `follow_up_completed`
+- `kind`: `intake_started`, `intake_submitted`, `intake_reopened`, `note`, `phone`, `email`, `whatsapp`, `sms`, `file_request`, `document_received`, `document_reviewed`, `engagement_opened`, `engagement_assigned`, `engagement_updated`, `preferences_updated`, `access_changed`, `follow_up_scheduled`, `follow_up_completed`
 - The server writes the entry as part of the change itself. Screens create only notes and communications.
 - This is a working history for staff. The audit log is separate and belongs to Developer 1.
 - A message needs a delivery status (queued, sent, delivered, failed) once a real provider is connected.
@@ -337,6 +340,7 @@ One history for each customer. The newest entry comes first.
   "customerId": "cus_example",
   "engagementId": null,
   "task": "Confirm the new address",
+  "questionKey": null,
   "dueOn": "2026-12-18",
   "status": "open",
   "assignedTo": "usr_example",
@@ -346,6 +350,7 @@ One history for each customer. The newest entry comes first.
 }
 ```
 
+- `questionKey`: set when the follow-up is about an intake answer. The task names the question and never the answer.
 - `status`: `open`, `done`. The date is today or later. The owner is the person who creates it.
 - These are reminders. The dashboard's `follow_ups` view still counts engagements with the status `follow_up`, which is a different thing. Decide whether to join or rename them.
 
@@ -461,6 +466,7 @@ Intake, work and filing are three separate facts about an engagement. The fronte
 | `GET /engagements/{id}/intake`                | Question definitions and saved answers           |
 | `PUT /engagements/{id}/intake/draft`          | Save incomplete answers                          |
 | `POST /engagements/{id}/intake/submit`        | Validate and confirm answers                     |
+| `POST /engagements/{id}/intake/reopen`        | Correct a submitted intake                       |
 | `GET /engagements/{id}/document-requirements` | Document checklist                               |
 | `PATCH /document-requirements/{id}`           | Accept or mark as not needed                     |
 | `POST /document-requirements/{id}/uploads`    | Start a secure upload                            |
@@ -505,42 +511,101 @@ Intake, work and filing are three separate facts about an engagement. The fronte
 
 ### Intake definition
 
-The server returns the questions so that all three access modes ask the same ones:
+The server returns the questions, so that staff, guests and portal customers all answer the same ones. `GET /engagements/{id}/intake`:
 
 ```json
 {
-  "definitionVersion": "t1-2026-1",
+  "engagementId": "eng_example",
+  "definitionVersion": "personal_t1-2025-v1",
+  "version": 3,
+  "state": "draft",
+  "step": "activity",
+  "savedAt": "2026-12-16T15:20:00Z",
+  "savedBy": { "actorType": "staff", "actorName": "Example Staff" },
+  "submittedAt": null,
+  "returning": true,
+  "subject": {
+    "displayName": "Example Customer",
+    "preferredLanguage": "en",
+    "service": "personal_t1",
+    "taxYear": 2025,
+    "periodStart": null,
+    "periodEnd": null,
+    "organizationName": null,
+    "closed": false
+  },
+  "steps": [{ "key": "activity", "label": "Income sources" }],
   "questions": [
     {
-      "key": "selfEmployed",
-      "label": "Any self-employment income?",
-      "type": "choice",
-      "options": ["yes", "no", "unsure"],
-      "required": true,
-      "audience": ["staff", "guest", "registered"]
+      "step": "activity",
+      "key": "incomeSources",
+      "label": "How did you earn income in 2025?",
+      "type": "multiple",
+      "options": ["employment", "rideshare", "no_income", "unsure"],
+      "exclusive": ["no_income", "unsure"],
+      "required": true
     },
     {
-      "key": "vehicleForWork",
-      "label": "Used a vehicle for work?",
+      "step": "activity",
+      "key": "vehicle",
+      "label": "Did you use a vehicle for work?",
       "type": "choice",
       "options": ["yes", "no", "unsure"],
       "required": true,
-      "audience": ["staff", "guest", "registered"],
-      "showWhen": { "key": "selfEmployed", "equals": "yes" }
+      "showWhen": { "key": "incomeSources", "anyOf": ["rideshare"] }
     }
   ],
-  "context": { "hasPriorReturn": true, "priorSinTemporary": false },
-  "answers": { "selfEmployed": "yes" },
-  "state": "draft",
-  "submittedAt": null,
-  "version": 3
+  "documents": [
+    {
+      "key": "mileage_log",
+      "label": "Mileage log",
+      "when": [{ "key": "vehicle", "anyOf": ["yes"] }]
+    }
+  ],
+  "answers": { "incomeSources": ["employment"] },
+  "baseline": {
+    "reference": "E-3101",
+    "taxYear": 2024,
+    "answers": { "incomeSources": ["employment"] }
+  },
+  "versions": []
 }
 ```
 
-- There is one intake submission per engagement. `state` is `draft` or `submitted`. Saving a draft after submission returns it to `draft`.
-- `context` holds facts staff record about earlier returns. They change which questions the server sends. `priorSinTemporary` is sensitive; see question 6.
-- A draft may have gaps. A submission must answer every visible question, unless staff send `acceptIncomplete`, which leads to `follow_up`.
-- "Unsure" is a valid answer and leads to `follow_up`.
+Questions:
+
+- `step`: `details`, `situation`, `activity`, `documents` or `review`. Every service has these five steps, with its own labels. Questions are only in the first three.
+- `type`: `choice`, `multiple`, `date` (with `min` and `max`) or `text` (with `maxLength`). Every question accepts `unsure`.
+- `showWhen`: ask only after one of these answers. When an answer changes, the answers that depended on it are removed, at any depth.
+- `reviewWhen`: the answers that staff must check, or `"any"`. `unsure` always needs a check.
+- The server chooses the questions from facts it already has: an earlier completed T1, earlier work, verified identity, a period and a company. It does not send those facts, apart from `returning`.
+- `baseline` is the last completed T1 of an earlier year, for personal T1 only. It is shown beside the question and never filled in. Customers do not receive it yet.
+- The definitions in `src/lib/workflow/questionnaires.js` are samples until the owner approves them.
+
+Documents:
+
+- A document is needed when any of its `when` conditions is true, or always when it has none. Each appears once.
+- `GET /engagements/{id}/document-requirements` follows the saved answers. Files that already arrived stay in the list with `suggested: false` when an answer no longer asks for them. Nothing is deleted.
+
+Saving:
+
+- `PUT …/intake/draft` sends `version`, `definitionVersion`, `step` and all answers. Drafts save shortly after each change, one at a time. A draft may have gaps.
+- A retry after a lost connection repeats the same body and `Idempotency-Key`. An old `version` or `definitionVersion` returns 412, and the screen then loads the latest answers.
+- The first save turns an `inquiry` into `open`. It never creates an engagement.
+- `savedBy` is who entered the answers. It is separate from the customer's access mode, which intake never changes.
+
+Submitting:
+
+- `POST …/intake/submit` needs every visible question answered and `confirmed: true`. A second submission returns 409. It does not authorize a filing.
+- Each submission is kept in `versions`, newest first: `number`, `submittedAt`, `submittedBy`, and the questions, answers, `reviewKeys` and document statuses of that moment.
+- Every answer to check becomes a [follow-up](#follow-up) with a `questionKey`. The engagement stays in `follow_up` until these are completed or corrected.
+- `POST …/intake/reopen` lets staff correct a submitted intake. The answers must be confirmed again, and the earlier version stays.
+- No answer changes the customer's profile, the period, the case deadline or who may act for a company. Staff do that separately.
+
+Sensitive answers:
+
+- The question about a changed SIN appears only for customers with a restricted flag. The flag, the number and any expiry date are never sent. Text with nine digits in a row, or that looks like a SIN, is refused.
+- Text answers can hold personal details. Keep them out of logs, activity entries and follow-up titles.
 
 ### Uploads
 
@@ -556,7 +621,7 @@ The frontend already works against these operations, using fictional data. This 
 | `customers.getPosition`                                  | `GET /customers/{id}/position`                                           |
 | `customers.findMatches`                                  | `POST /customers/duplicate-check`                                        |
 | `engagements.list`, `get`, `create`, `update`            | `/engagements`, `/engagements/{id}`                                      |
-| `intake.get`, `saveDraft`, `submit`                      | `/engagements/{id}/intake`, `…/draft`, `…/submit`                        |
+| `intake.get`, `saveDraft`, `submit`, `reopen`            | `/engagements/{id}/intake`, `…/draft`, `…/submit`, `…/reopen`            |
 | `documentRequirements.list`, `update`                    | `/engagements/{id}/document-requirements`, `/document-requirements/{id}` |
 | `documentRequirements.request`                           | `POST /engagements/{id}/document-requests`                               |
 | `documents.list`                                         | `GET /engagements/{id}/documents` (new)                                  |
@@ -621,7 +686,11 @@ The mock server had to choose a behaviour for these. None is decided.
 15. Documents show the checklists of open work. Completed work keeps its own on the case page.
 16. Any role may read a customer's activity, relationships and tickets.
 17. The year of an engagement with a period is the year in which the period ends.
-18. Contact restrictions do not stop staff from starting a service.
+18. Contact restrictions do not stop staff from starting a service or its intake.
+19. Only staff can reopen a submitted intake. A customer asks the team.
+20. When a preparer or admin corrects an intake, follow-ups about answers that changed are closed. After a correction by reception they stay open. In both cases, new ones are made for answers that need a check.
+21. Intake for a company needs a membership that is still verified each time it is opened.
+22. A CRA letter or form is an engagement with an intake, not a support ticket.
 
 ## Guest access (Proposed)
 
@@ -633,6 +702,15 @@ The mock server had to choose a behaviour for these. None is decided.
 | `GET /guest/engagement`              | Only what the link permits                  |
 
 Requested safeguards: high-entropy tokens stored hashed, short expiry, revocation, a second verification step, rate limiting, an audit record, and removal of the token from the URL after the exchange. Guest screens reuse the intake and document shapes above.
+
+A link or portal session reaches one engagement and has one scope. The mock server enforces this for the development page `/dev/intake`:
+
+| Scope    | May read                     | May change              |
+| -------- | ---------------------------- | ----------------------- |
+| `intake` | Its intake and document list | Its answers, until sent |
+| `upload` | Its document list only       | Nothing yet             |
+
+Any other engagement returns 404, and any other operation 403. Customers see that staff helped, without names, and no earlier return.
 
 ## Welcome page (Proposed)
 
@@ -658,9 +736,9 @@ Contracts will be proposed before each module's screens are built: CRA authoriza
 1. Will the API be Next.js Route Handlers in this repository or a separate service? What is its base URL?
 2. Which authentication method will staff and registered customers use, and how is the session carried?
 3. Will Server Components, the browser or both call the API?
-4. Does the server own intake definitions and document checklists, as proposed?
+4. Does the server own intake definitions and document checklists, as proposed? Where are versions kept when a question changes during a season?
 5. Is the [work and filing progression](#work-after-ready-proposed-not-built) acceptable, and who may make each change?
-6. How will sensitive identifiers be collected, stored and audited? The prototype records whether an earlier SIN began with 9, which is itself sensitive.
+6. How will sensitive identifiers be collected, stored and audited? Intake only asks whether it changed, for customers with a restricted flag. Who sets that flag, and where is the new number collected?
 7. How are file uploads stored and scanned?
 8. Can a development API with fictional data be provided?
 9. Which of the [assumptions](#assumptions-to-confirm) above are acceptable?
@@ -681,3 +759,4 @@ Contracts will be proposed before each module's screens are built: CRA authoriza
 | 2026-12-16 | Dashboard, current user, work lists, periods and uniqueness rules added                  | No                    |
 | 2026-12-16 | Customer 360, permissions, contact rules, activity, follow-ups and filing proposal added | No                    |
 | 2026-12-16 | Registration, possible matches, work for a company and safe retries added                | No                    |
+| 2026-12-17 | Intake definitions, drafts, submissions, corrections and customer scopes added           | No                    |

@@ -40,7 +40,7 @@ Before the first browser test run, install the test browser with `npx playwright
 
 ## Git
 
-- Current working branch: `feature/frontend-foundation`.
+- Current working branch: `feature/frontend-data-layer`.
 - Never commit directly to `main`. Never force push.
 - Keep commits small, with one purpose each. Write the subject in the imperative, such as `Add customer search filters`.
 - Review `git diff` before committing. Never commit `.env` files, credentials or customer data.

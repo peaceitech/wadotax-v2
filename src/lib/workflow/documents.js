@@ -1,4 +1,5 @@
-// Documents each service needs. Sample content, pending owner review.
+// Documents each service needs in the original staff prototype. The lists of
+// the staff workspace are in questionnaires.js. Delete with the prototype.
 const documents = {
   income_slips: "Income slips",
   credit_receipts: "Credit and deduction receipts, if applicable",

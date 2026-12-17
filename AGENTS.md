@@ -75,7 +75,7 @@ Boundaries:
 
 Git:
 
-- Work on `feature/frontend-foundation`. Never commit directly to `main`. Never force push.
+- Work on `feature/frontend-data-layer`. Never commit directly to `main`. Never force push.
 - Use small, meaningful commits. Commit or push only when the user asks.
 - Coordinate changes to shared dependencies (`package.json`, `package-lock.json`, root config) with Developer 1.
 

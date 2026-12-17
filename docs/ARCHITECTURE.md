@@ -87,10 +87,12 @@ src/
       customers/page.js
       customers/[customerId]/page.js          Customer 360
       engagements/[engagementId]/page.js      One engagement, called a case
+      engagements/[engagementId]/intake/page.js   Its intake
       settings/page.js    Own profile and display settings
     (portal)/portal/      Registered customers; portal layout
     welcome/page.js       Customer landing page, for all access modes
     dev/components/       Component showcase, development only
+    dev/intake/           Intake as customers see it, development only
     (guest)/guest/        Guest links; minimal layout
   components/
     ui/                   shadcn/ui components
@@ -98,9 +100,7 @@ src/
     shared/               Data table, form dialog, preview drawer, page
                           sections, empty state, error notice, form fields
   features/               One folder per module
-    intake/
-      components/
-      ...
+    intake/               Dynamic intake: one form for staff and customers
     staff-shell/          Sidebar, top bar, page header, navigation list
     staff-panels/         Centred forms: find a customer, help
     start-service/        Registration and the service and review steps
@@ -116,6 +116,7 @@ src/
   services/               Only place that reads or writes data
     index.js              What screens import, and the choice of provider
     prototype.js          The same services with the prototype's own records
+    customer-preview.js   Limited customer sessions, for /dev/intake only
     create-services.js    The operations every provider must supply
     errors.js             ServiceError and its codes
   mocks/                  Stands in for the server
@@ -132,7 +133,7 @@ src/
     schemas.js            Zod schemas
     dates.js              Today in Toronto, date formats, deadlines
     preferences.js        Staff display settings kept in the browser
-    workflow/             Intake questions, document checklist, status,
+    workflow/             Questionnaires, intake rules, checklist, status,
                           engagement rules, contact rules and work lists
 tests/
   *.mjs                   node:test
@@ -176,9 +177,18 @@ To connect the API: write `src/services/api-provider.js`, which turns each opera
 - `/staff/start` takes `service` and `existing` from the address, as codes only. The service and review steps are one component, `ServiceDialog`. Customer 360 opens it with `openPanel({ kind: "start", customerId })`.
 - Shared forms open with `openPanel({ kind, … })`. They have no address of their own.
 - `can(permission)` from `useStaff()` decides whether to offer an action. The provider checks the same permission again, as the server must.
+- The intake of a case is at `/staff/engagements/{id}/intake`, from its first question to its submission. `intakeHref` is the only link to it.
 - `previewRole` from `@/services` changes the demonstration role. Only the mock provider has it.
 - `lib/workflow/contact.js` holds the only rule for whether a customer may be contacted on a channel.
 - The staff workspace and the prototype keep separate fictional records. A change in one does not appear in the other.
+
+### Dynamic intake
+
+- `lib/workflow/questionnaires.js` holds the questions and document rules of each service. Only the mock server imports it, because the server will own them. `lib/workflow/intake.js` holds the rules that work for any definition, shared by the form and the server.
+- `IntakeForm` in `features/intake` serves every access mode. `audience` changes a few words. It receives its services and the page around it, so it knows nothing about staff pages.
+- `draft-store.js` saves one case at a time, outside React. A save that is still running when the page closes finishes, and can reach only its own case. Answers stay in memory.
+- The document list on screen is calculated from the same rules as the server's. The server's list decides after saving.
+- On desktop the sidebar shows the intake steps instead of the menu, through `sidebarSlot` in the staff context.
 
 ## Next.js conventions
 

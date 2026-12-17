@@ -46,7 +46,7 @@ export function findDuplicate(engagements, candidate) {
 
 // The step staff can record at each status, as [next stage, label].
 const stageActions = {
-  inquiry: ["open", "Start intake"],
+  inquiry: ["open", "Accept inquiry"],
   ready: ["in_progress", "Start preparation"],
   in_progress: ["awaiting_reply", "Wait for a reply"],
   awaiting_reply: ["in_progress", "Reply received"],

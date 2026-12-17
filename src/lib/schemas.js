@@ -9,6 +9,7 @@ import {
   dueWindows,
   engagementStages,
   engagementStatuses,
+  intakeSteps,
   languages,
   priorities,
   provinces,
@@ -18,7 +19,7 @@ import {
   workSorts,
   workViews,
 } from "./constants.js";
-import { getVisibleQuestions } from "./workflow/intake.js";
+import { getUnanswered } from "./workflow/intake.js";
 
 /*
  * Validation shared by forms and the mock server. Forms validate first to help
@@ -239,11 +240,53 @@ export const saveIntakeSchema = z.strictObject({
     .partial()
     .default({}),
   answers: z.record(z.string(), z.unknown()),
+  // Where to continue next time, and the questions that were answered.
+  step: z.enum(intakeSteps).optional(),
+  definitionVersion: z.string().optional(),
 });
 
 export const submitIntakeSchema = saveIntakeSchema.extend({
   acceptIncomplete: z.boolean().default(false),
+  // Staff or the customer read the answers and agreed.
+  confirmed: z.boolean().default(false),
 });
+export const reopenIntakeSchema = z.strictObject({ engagementId: id, version });
+
+// Nine digits are how a SIN looks, with or without spaces and dashes.
+const looksLikeSin = (text) => /(?:\d[ .-]?){9}/.test(text);
+
+function answerSchema({ type, options, exclusive, ...question }) {
+  if (type === "multiple")
+    return z
+      .array(z.enum(options, "Select one of the options."))
+      .refine((list) => new Set(list).size === list.length, "Select each once.")
+      .refine(
+        (list) =>
+          list.length < 2 || !list.some((value) => exclusive?.includes(value)),
+        "This choice cannot be combined with another.",
+      );
+  if (options) return z.enum(options, "Select one of the options.");
+  if (type === "date") {
+    const { min = "2000-01-01", max = "2099-12-31" } = question;
+    return z
+      .string()
+      .refine(
+        (value) =>
+          value === "unsure" ||
+          (z.iso.date().safeParse(value).success &&
+            value >= min &&
+            value <= max),
+        question.max
+          ? `Enter a date in ${max.slice(0, 4)}.`
+          : "Enter a valid date.",
+      );
+  }
+  const max = question.maxLength ?? 75;
+  const text = z.string().trim().max(max, `Use ${max} characters or fewer.`);
+  return question.allowUnsure
+    ? text.refine((value) => !looksLikeSin(value), "Never enter a SIN here.")
+    : text;
+}
 
 /*
  * Builds the answer schema from question definitions, so that new questions
@@ -253,18 +296,15 @@ export const submitIntakeSchema = saveIntakeSchema.extend({
  */
 export function createAnswersSchema(questions, { complete = false } = {}) {
   const fields = Object.fromEntries(
-    questions.map(({ key, options }) => [
-      key,
-      (options
-        ? z.enum(options, "Select one of the options.")
-        : z.string().trim().max(75, "Use 75 characters or fewer.")
-      ).optional(),
+    questions.map((question) => [
+      question.key,
+      answerSchema(question).optional(),
     ]),
   );
   return z.object(fields).superRefine((answers, issues) => {
     if (!complete) return;
-    for (const { key, required } of getVisibleQuestions(questions, answers))
-      if (required && !answers[key])
+    for (const { key, required } of getUnanswered(questions, answers))
+      if (required)
         issues.addIssue({
           code: "custom",
           path: [key],

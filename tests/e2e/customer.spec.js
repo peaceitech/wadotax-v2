@@ -347,14 +347,16 @@ test.describe("actions", () => {
   test("a document is reviewed in the side preview", async ({ page }) => {
     await page.goto("/staff/customers/cus_1042?tab=documents");
     const documents = region(page, /^Documents/);
-    await expect(documents).toContainText("2 of 4 reviewed");
+    await expect(documents).toContainText("4 of 6 reviewed");
     await documents.getByRole("button", { name: "Pending" }).click();
     await expect(documents.getByRole("listitem")).toHaveCount(2);
-    await documents.getByRole("button", { name: /^Income slips/ }).click();
+    await documents
+      .getByRole("button", { name: /^T4 employment slips/ })
+      .click();
     await expect(dialog(page)).toContainText("Selam Bekele");
     await dialog(page).getByRole("button", { name: "Mark reviewed" }).click();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(documents).toContainText("3 of 4 reviewed");
+    await expect(documents).toContainText("5 of 6 reviewed");
     await expect(documents.getByRole("listitem")).toHaveCount(1);
   });
 

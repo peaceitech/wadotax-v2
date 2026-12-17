@@ -1,9 +1,8 @@
 /*
- * Intake questions. Every access mode uses these same definitions.
- *
- * Sample content: the questions need owner review, and the server is expected
- * to own them later (docs/API-CONTRACT.md). Screens should read `questions`
- * from the intake service rather than import this file.
+ * The first, short set of intake questions. Only the original staff prototype
+ * still uses it, so that the prototype stays as it was. The questions of the
+ * staff workspace are in questionnaires.js. Delete this part, down to the
+ * rules below, with the prototype.
  *
  * `context` holds facts that staff record about earlier returns:
  *   hasPriorReturn     a previous WadoTax T1 exists
@@ -113,15 +112,64 @@ export function getIntakeQuestions({ service, taxYear, context = {} }) {
     }));
 }
 
-// Questions to show for the current answers.
-export const getVisibleQuestions = (questions, answers) =>
-  questions.filter(
-    ({ showWhen }) => !showWhen || answers[showWhen.key] === showWhen.equals,
+/*
+ * Rules for any definition: the sample above, or questionnaires.js.
+ * An answer is a code, a date, text, or a list of codes ("multiple").
+ */
+const toList = (answer) => [answer ?? []].flat().filter(Boolean);
+const isAnswered = (answer) => toList(answer).length > 0;
+const holds = ({ key, equals, anyOf = [equals] }, answers) =>
+  toList(answers[key]).some((value) => anyOf.includes(value));
+
+// Questions to show for the current answers. An answer to a hidden question
+// never opens another one.
+export function getVisibleQuestions(questions, answers) {
+  const active = {};
+  return questions.filter(({ key, showWhen }) => {
+    if (showWhen && !holds(showWhen, active)) return false;
+    active[key] = answers[key];
+    return true;
+  });
+}
+
+// Only the answers that still apply.
+export const getActiveAnswers = (questions, answers) =>
+  Object.fromEntries(
+    getVisibleQuestions(questions, answers)
+      .filter(({ key }) => isAnswered(answers[key]))
+      .map(({ key }) => [key, answers[key]]),
   );
+
+export const getUnanswered = (questions, answers) =>
+  getVisibleQuestions(questions, answers).filter(
+    ({ key }) => !isAnswered(answers[key]),
+  );
+
+const isUnsure = ({ key, type, allowUnsure }, answers) =>
+  (type !== "text" || allowUnsure) && toList(answers[key]).includes("unsure");
 
 // Visible questions that are unanswered or answered "Unsure".
 export const getOpenQuestions = (questions, answers) =>
   getVisibleQuestions(questions, answers).filter(
-    ({ key, type }) =>
-      !answers[key] || (type === "choice" && answers[key] === "unsure"),
+    (question) =>
+      !isAnswered(answers[question.key]) || isUnsure(question, answers),
   );
+
+// Answered questions that staff must look at before work can start.
+export const getReviewQuestions = (questions, answers) =>
+  getVisibleQuestions(questions, answers).filter(
+    (question) =>
+      isUnsure(question, answers) ||
+      (question.reviewWhen === "any"
+        ? isAnswered(answers[question.key])
+        : question.reviewWhen &&
+          holds({ key: question.key, anyOf: question.reviewWhen }, answers)),
+  );
+
+// The documents that the answers call for, each one once.
+export function getChecklist({ questions, documents }, answers) {
+  const active = getActiveAnswers(questions, answers);
+  return documents
+    .filter(({ when }) => !when || when.some((rule) => holds(rule, active)))
+    .map(({ key, label }) => ({ key, label }));
+}

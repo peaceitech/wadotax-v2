@@ -15,6 +15,7 @@ const roles = {
     "customers.manage",
     "customers.contact",
     "engagements.create",
+    "intake.manage",
     "documents.request",
     "follow_ups.manage",
     "notes.create",

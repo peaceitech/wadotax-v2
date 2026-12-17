@@ -20,6 +20,7 @@ import {
   listActivitySchema,
   listCustomersSchema,
   listEngagementsSchema,
+  reopenIntakeSchema,
   requestDocumentsSchema,
   saveIntakeSchema,
   submitIntakeSchema,
@@ -41,7 +42,16 @@ import {
   isServiceFor,
   usesPeriod,
 } from "../lib/workflow/engagements.js";
-import { getIntakeQuestions } from "../lib/workflow/intake.js";
+import {
+  getActiveAnswers,
+  getChecklist,
+  getIntakeQuestions,
+  getOpenQuestions,
+  getReviewQuestions,
+  getUnanswered,
+  getVisibleQuestions,
+} from "../lib/workflow/intake.js";
+import { getQuestionnaire } from "../lib/workflow/questionnaires.js";
 import { getEngagementStatus } from "../lib/workflow/status.js";
 import { countView, isInView, sortWork } from "../lib/workflow/work-queue.js";
 import { ServiceError, errorStatus } from "../services/errors.js";
@@ -59,6 +69,14 @@ import { createStore } from "./store.js";
 
 const DEFAULT_LATENCY = 120;
 
+// Everything a guest link or portal session may call.
+const customerOperations = [
+  "intake.get",
+  "intake.saveDraft",
+  "intake.submit",
+  "documentRequirements.list",
+];
+
 /*
  * Stands in for Developer 1's server: it validates, calculates status and
  * rejects stale changes. Its rules are assumptions, listed in
@@ -73,13 +91,16 @@ export function createMockProvider(settings = {}, tables = staffTables) {
   const store = createStore(tables);
   // The role to preview, or null for the person's own role.
   let previewedRole = null;
+  // A customer's limited session, or null for staff. See openSession below.
+  let session = null;
   const completed = new Map();
 
   const currentRole = () =>
     previewedRole ?? store.find("staffUsers", currentUserId).roles[0];
+  const mayDo = (permission) =>
+    permissionsOf(currentRole()).includes(permission);
   function allow(permission) {
-    if (!permissionsOf(currentRole()).includes(permission))
-      throw new ServiceError("forbidden");
+    if (!mayDo(permission)) throw new ServiceError("forbidden");
   }
 
   function parse(schema, input) {
@@ -155,6 +176,11 @@ export function createMockProvider(settings = {}, tables = staffTables) {
   const staffName = (id) =>
     store.all("staffUsers").find((user) => user.id === id)?.displayName ?? null;
 
+  const getActor = () =>
+    session
+      ? { actorType: "customer", actorId: null }
+      : { actorType: "staff", actorId: currentUserId };
+
   // Adds one entry to the customer's history.
   const log = (kind, customerId, engagementId, values) =>
     store.insert("activities", {
@@ -165,7 +191,7 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       direction: null,
       subject: null,
       body: null,
-      actorId: currentUserId,
+      actorId: getActor().actorId,
       occurredAt: new Date().toISOString(),
       ...values,
     });
@@ -205,19 +231,79 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       .all("intakeSubmissions")
       .find((item) => item.engagementId === engagementId);
 
+  // The last T1 that was completed for an earlier year than this one.
+  const lastReturnOf = ({ customerId, service, taxYear }) =>
+    service === "personal_t1"
+      ? store
+          .all("engagements")
+          .filter(
+            (item) =>
+              item.customerId === customerId &&
+              item.service === service &&
+              item.closedAt &&
+              item.taxYear < taxYear,
+          )
+          .toSorted((a, b) => b.taxYear - a.taxYear)[0]
+      : undefined;
+
+  // What the questions depend on, worked out from the records each time.
+  function contextOf(engagement) {
+    const { id, customerId, organizationId, periodStart } = engagement;
+    return {
+      returning: Boolean(lastReturnOf(engagement)),
+      known: store
+        .all("engagements")
+        .some((item) => item.customerId === customerId && item.id !== id),
+      askSinChange: store.all("sinChangePrompts").includes(customerId),
+      identityVerified: store.find("customers", customerId).identityVerified,
+      hasPeriod: Boolean(periodStart),
+      hasOrganization: Boolean(organizationId),
+    };
+  }
+
+  const definitionOf = (engagement, context) =>
+    tables.sample
+      ? { questions: getIntakeQuestions({ ...engagement, context }) }
+      : getQuestionnaire({ ...engagement, context: contextOf(engagement) });
+
   // The checklist for the current answers. Records for documents that no
-  // longer apply are kept but not returned, so going back loses nothing.
-  function requirementsOf({ id, service }) {
-    const { answers } = submissionOf(id);
-    return getRequiredDocuments({ service, answers }).map(({ key, label }) => {
-      const record =
-        store
-          .all("documentRequirements")
-          .find((item) => item.engagementId === id && item.key === key) ??
-        store.insert("documentRequirements", createRequirement(id, key));
+  // longer apply are kept, so going back loses nothing. Files that already
+  // arrived stay in the list, marked as not suggested, until staff decide.
+  function requirementsOf(engagement) {
+    const { id } = engagement;
+    const { answers, context } = submissionOf(id);
+    const definition = definitionOf(engagement, context);
+    const needed = tables.sample
+      ? getRequiredDocuments({ ...engagement, answers })
+      : getChecklist(definition, answers);
+    const recordOf = (key) =>
+      store
+        .all("documentRequirements")
+        .find((item) => item.engagementId === id && item.key === key) ??
+      store.insert("documentRequirements", createRequirement(id, key));
+    const others = tables.sample
+      ? []
+      : definition.documents.filter(
+          ({ key }) =>
+            !needed.some((item) => item.key === key) &&
+            store
+              .all("documentRequirements")
+              .some(
+                (item) =>
+                  item.engagementId === id &&
+                  item.key === key &&
+                  ["received", "accepted"].includes(item.status),
+              ),
+        );
+    return [
+      ...needed.map((item) => ({ ...item, suggested: true })),
+      ...others.map((item) => ({ ...item, suggested: false })),
+    ].map(({ key, label, suggested }) => {
+      const record = recordOf(key);
       return {
         ...record,
         label,
+        suggested,
         documents: store
           .all("documents")
           .filter((item) => record.documentIds.includes(item.id)),
@@ -226,12 +312,22 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     });
   }
 
-  const questionsOf = ({ service, taxYear }, context) =>
-    getIntakeQuestions({ service, taxYear, context });
+  // Answers that staff still have to check, as follow-ups on the case.
+  const openReviewsOf = (engagementId) =>
+    store
+      .all("followUps")
+      .filter(
+        (item) =>
+          item.engagementId === engagementId &&
+          item.questionKey &&
+          item.status === "open",
+      );
 
   function presentEngagement(engagement) {
     const customer = store.find("customers", engagement.customerId);
-    const { answers, context, state } = submissionOf(engagement.id);
+    const submission = submissionOf(engagement.id);
+    const { answers, context, state } = submission;
+    const { questions } = definitionOf(engagement, context);
     const owner = store
       .all("staffUsers")
       .find(({ id }) => id === engagement.assignedTo);
@@ -239,12 +335,23 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       ...engagement,
       organization: organizationOf(engagement.organizationId),
       owner: owner ? { id: owner.id, displayName: owner.displayName } : null,
+      intake: {
+        state:
+          state === "draft" && !Object.keys(answers).length
+            ? "not_started"
+            : state,
+        unanswered: getUnanswered(questions, answers).length,
+        openQuestions: getOpenQuestions(questions, answers).length,
+        savedAt: submission.savedAt,
+        submittedAt: submission.submittedAt,
+      },
       status: getEngagementStatus({
         stage: engagement.stage,
         identityVerified: customer.identityVerified,
         intakeConfirmed: state === "submitted",
         onHold: engagement.onHold,
-        questions: questionsOf(engagement, context),
+        reviewsOpen: openReviewsOf(engagement.id).length > 0,
+        questions,
         answers,
         requirementStatuses: requirementsOf(engagement).map(
           ({ status }) => status,
@@ -260,13 +367,164 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     };
   }
 
-  const presentIntake = (submission) => ({
-    ...submission,
-    questions: questionsOf(
-      store.find("engagements", submission.engagementId),
-      submission.context,
-    ),
-  });
+  const presentActor = (actor) =>
+    actor && {
+      actorType: actor.actorType,
+      // Customers see that staff helped, not who.
+      ...(!session && { actorName: staffName(actor.actorId) }),
+    };
+
+  const versionsOf = (engagementId) =>
+    store
+      .all("intakeVersions")
+      .filter((item) => item.engagementId === engagementId);
+
+  // Keeps what was submitted, with the questions as they were asked.
+  function recordVersion(engagement, submission, actor) {
+    const definition = definitionOf(engagement);
+    const answers = getActiveAnswers(definition.questions, submission.answers);
+    return store.insert("intakeVersions", {
+      id: `${submission.id}_${versionsOf(engagement.id).length + 1}`,
+      engagementId: engagement.id,
+      number: versionsOf(engagement.id).length + 1,
+      definitionVersion: submission.definitionVersion,
+      submittedAt: submission.submittedAt,
+      submittedBy: actor,
+      steps: definition.steps,
+      questions: getVisibleQuestions(definition.questions, answers),
+      answers,
+      reviewKeys: getReviewQuestions(definition.questions, answers).map(
+        ({ key }) => key,
+      ),
+      documents: requirementsOf(engagement).map(({ key, label, status }) => ({
+        key,
+        label,
+        status,
+      })),
+    });
+  }
+
+  function presentIntake(submission) {
+    const engagement = store.find("engagements", submission.engagementId);
+    if (tables.sample)
+      return { ...submission, ...definitionOf(engagement, submission.context) };
+    const { context, ...values } = submission;
+    const submitted = submission.state === "submitted";
+    // Submissions that came with the fictional records have no version yet.
+    if (submitted && !versionsOf(engagement.id).length)
+      recordVersion(engagement, submission, null);
+    const earlier = session ? null : (lastReturnOf(engagement) ?? null);
+    const { returning, known } = contextOf(engagement);
+    const customer = store.find("customers", engagement.customerId);
+    const definition = definitionOf(engagement);
+    return {
+      ...values,
+      ...definition,
+      answers: getActiveAnswers(definition.questions, submission.answers),
+      returning: returning || known,
+      // Suggestions from the last return. They are never filled in.
+      baseline: earlier && {
+        reference: earlier.reference,
+        taxYear: earlier.taxYear,
+        answers: getActiveAnswers(
+          definitionOf(earlier).questions.filter(({ key }) =>
+            ["residence", "maritalStatus", "incomeSources"].includes(key),
+          ),
+          submissionOf(earlier.id).answers,
+        ),
+      },
+      savedBy: presentActor(submission.savedBy),
+      subject: {
+        displayName: customer.displayName,
+        preferredLanguage: customer.preferredLanguage,
+        service: engagement.service,
+        taxYear: engagement.taxYear,
+        periodStart: engagement.periodStart,
+        periodEnd: engagement.periodEnd,
+        organizationName:
+          organizationOf(engagement.organizationId)?.displayName ?? null,
+        closed: Boolean(engagement.closedAt),
+      },
+      versions: versionsOf(engagement.id).map((item) => ({
+        ...item,
+        submittedBy: presentActor(item.submittedBy),
+      })),
+    };
+  }
+
+  /*
+   * The engagement whose intake may be opened here. Staff need a permission
+   * to change it. A customer's session reaches one engagement, and only when
+   * it was opened for the intake. Work for a company also needs a verified
+   * membership, checked again each time, before any company detail is read.
+   */
+  function openIntake(engagementId, { change = false } = {}) {
+    if (session && session.engagementId !== engagementId)
+      throw new ServiceError("not_found");
+    if (session && session.scope !== "intake")
+      throw new ServiceError("forbidden");
+    if (!session && change) allow("intake.manage");
+    const engagement = store.find("engagements", engagementId);
+    const { organizationId, customerId } = engagement;
+    if (
+      organizationId &&
+      organizationOf(organizationId).customerId !== customerId &&
+      !store
+        .all("memberships")
+        .some(
+          (item) =>
+            item.customerId === customerId &&
+            item.organizationId === organizationId &&
+            item.verified,
+        )
+    )
+      throw new ServiceError("forbidden");
+    if (change) checkOpen(engagement);
+    return engagement;
+  }
+
+  /*
+   * Turns the answers to check into follow-ups. One that is still right stays
+   * as it is, finished or not. One whose answer changed is closed, but only
+   * by a person who may settle it. Otherwise it stays open for them.
+   */
+  function updateReviews(engagement, questions, answers, previous) {
+    const { id, customerId, assignedTo, dueOn } = engagement;
+    const same = (key) =>
+      JSON.stringify(previous?.answers[key]) === JSON.stringify(answers[key]);
+    const wanted = getReviewQuestions(questions, answers);
+    const maySettle = !session && mayDo("engagements.update");
+    for (const item of openReviewsOf(id))
+      if (
+        maySettle &&
+        (!same(item.questionKey) ||
+          !wanted.some(({ key }) => key === item.questionKey))
+      )
+        store.update("followUps", {
+          id: item.id,
+          version: item.version,
+          status: "done",
+          completedAt: new Date().toISOString(),
+        });
+    const today = getToday();
+    for (const { key, label } of wanted) {
+      if (previous?.reviewKeys.includes(key) && same(key)) continue;
+      if (openReviewsOf(id).some((item) => item.questionKey === key)) continue;
+      store.insert("followUps", {
+        id: `fol_${store.all("followUps").length + 1}`,
+        customerId,
+        engagementId: id,
+        // The question only. The answer stays in the intake.
+        task: `Check the answer: ${label}`,
+        questionKey: key,
+        dueOn: dueOn && dueOn > today ? dueOn : today,
+        status: "open",
+        assignedTo: assignedTo ?? getActor().actorId,
+        completedAt: null,
+        version: 1,
+      });
+    }
+  }
 
   // Completed work is a record of what was done, so it stays as it is.
   function checkOpen({ closedAt }) {
@@ -348,16 +606,65 @@ export function createMockProvider(settings = {}, tables = staffTables) {
 
   const workContext = () => ({ today: getToday(), userId: currentUserId });
 
-  function saveIntake(
+  function saveIntake(input, { state }) {
+    const { engagementId, version, definitionVersion } = input;
+    const engagement = openIntake(engagementId, { change: true });
+    const submission = submissionOf(engagementId);
+    // What was submitted stays as it was. Staff reopen it to correct it.
+    if (submission.state === "submitted") throw new ServiceError("conflict");
+    if (definitionVersion && definitionVersion !== submission.definitionVersion)
+      throw new ServiceError("stale_record");
+    const submitting = state === "submitted";
+    if (submitting && !input.confirmed)
+      throw new ServiceError("validation_failed", {
+        fields: { confirmed: "Confirm the review before submitting." },
+      });
+    const { questions } = definitionOf(engagement);
+    const schema = createAnswersSchema(questions, { complete: submitting });
+    const answers = getActiveAnswers(questions, parse(schema, input.answers));
+    const first = !submission.savedAt && !versionsOf(engagementId).length;
+    const actor = getActor();
+    const now = new Date().toISOString();
+    const saved = store.update("intakeSubmissions", {
+      id: submission.id,
+      version,
+      answers,
+      step: input.step ?? submission.step,
+      state,
+      savedAt: now,
+      savedBy: actor,
+      submittedAt: submitting ? now : null,
+    });
+    const { customerId } = engagement;
+    if (first) log("intake_started", customerId, engagementId);
+    // Answering the questions is what turns an inquiry into work.
+    if (engagement.stage === "inquiry")
+      store.update("engagements", {
+        id: engagement.id,
+        version: engagement.version,
+        stage: "open",
+      });
+    if (submitting) {
+      const [previous] = versionsOf(engagementId);
+      updateReviews(engagement, questions, answers, previous);
+      recordVersion(engagement, saved, actor);
+      log("intake_submitted", customerId, engagementId);
+    }
+    return presentIntake(saved);
+  }
+
+  // The short questions of the prototype. They can be saved again at any time.
+  function saveSampleIntake(
     { engagementId, version, context, answers },
     { state, complete },
   ) {
     const engagement = store.find("engagements", engagementId);
     const submission = submissionOf(engagementId);
     const nextContext = { ...submission.context, ...context };
-    const schema = createAnswersSchema(questionsOf(engagement, nextContext), {
-      complete,
-    });
+    const schema = createAnswersSchema(
+      definitionOf(engagement, nextContext).questions,
+      { complete },
+    );
     return presentIntake(
       store.update("intakeSubmissions", {
         id: submission.id,
@@ -550,7 +857,10 @@ export function createMockProvider(settings = {}, tables = staffTables) {
             values,
           ),
         );
-        store.insert("intakeSubmissions", createSubmission(engagement));
+        store.insert(
+          "intakeSubmissions",
+          createSubmission(engagement, {}, tables.sample),
+        );
         store.insert(
           "invoices",
           createInvoice(engagement, store.all("serviceOfferings")),
@@ -593,23 +903,48 @@ export function createMockProvider(settings = {}, tables = staffTables) {
 
     intake: {
       get({ engagementId }) {
-        store.find("engagements", engagementId);
+        openIntake(engagementId);
         return presentIntake(submissionOf(engagementId));
       },
       saveDraft: (input) =>
-        saveIntake(parse(saveIntakeSchema, input), { state: "draft" }),
+        (tables.sample ? saveSampleIntake : saveIntake)(
+          parse(saveIntakeSchema, input),
+          { state: "draft" },
+        ),
       submit(input) {
         const values = parse(submitIntakeSchema, input);
-        return saveIntake(values, {
+        return (tables.sample ? saveSampleIntake : saveIntake)(values, {
           state: "submitted",
           complete: !values.acceptIncomplete,
         });
+      },
+      // Staff correct an answer. The earlier version stays as it was, and the
+      // answers must be confirmed again.
+      reopen(input) {
+        const { engagementId, version } = parse(reopenIntakeSchema, input);
+        if (session) throw new ServiceError("forbidden");
+        const engagement = openIntake(engagementId, { change: true });
+        const submission = submissionOf(engagementId);
+        if (submission.state !== "submitted")
+          throw new ServiceError("conflict");
+        presentIntake(submission);
+        const saved = store.update("intakeSubmissions", {
+          id: submission.id,
+          version,
+          state: "draft",
+          step: "review",
+          submittedAt: null,
+        });
+        log("intake_reopened", engagement.customerId, engagementId);
+        return presentIntake(saved);
       },
     },
 
     documentRequirements: {
       // For one engagement, or for all of a customer's open work.
       list({ engagementId, customerId }) {
+        if (session && session.engagementId !== engagementId)
+          throw new ServiceError("not_found");
         if (engagementId)
           return {
             items: requirementsOf(store.find("engagements", engagementId)),
@@ -775,6 +1110,9 @@ export function createMockProvider(settings = {}, tables = staffTables) {
       },
       complete({ id, version }) {
         allow("follow_ups.manage");
+        // Checking an answer is a decision about the case.
+        if (store.find("followUps", id).questionKey)
+          allow("engagements.update");
         const saved = store.update("followUps", {
           id,
           version,
@@ -941,6 +1279,8 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     (name, handler) =>
     async (input, { signal, idempotencyKey } = {}) => {
       await wait(settings.latency ?? DEFAULT_LATENCY, signal);
+      if (session && !customerOperations.includes(name))
+        throw new ServiceError("forbidden");
       const failure = settings.failures?.[name];
       if (failure)
         throw new ServiceError(
@@ -969,10 +1309,19 @@ export function createMockProvider(settings = {}, tables = staffTables) {
     previewRole: (role) => {
       previewedRole = role;
     },
+    /*
+     * Limits every later call to what a customer may do, for demonstrations
+     * and tests. `grant`: { engagementId, scope: "intake" or "upload" }.
+     * null returns to staff.
+     */
+    openSession: (grant) => {
+      session = grant;
+    },
     reset() {
       store.reset();
       completed.clear();
       previewedRole = null;
+      session = null;
     },
   };
 }

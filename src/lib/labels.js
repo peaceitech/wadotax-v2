@@ -1,3 +1,5 @@
+import { formatDate } from "./dates.js";
+
 // English display text for the codes in constants.js.
 
 export const accessModeLabels = {
@@ -51,6 +53,16 @@ export const serviceLabels = {
   bookkeeping: "Bookkeeping",
   cra_letter: "CRA letter",
   form: "Forms",
+};
+
+// The service in the title of its intake, and a short form code.
+export const intakeTitles = {
+  personal_t1: "Personal tax",
+  corporate_t2: "Corporate tax",
+  gst_hst: "GST/HST",
+  bookkeeping: "Bookkeeping",
+  cra_letter: "CRA letter",
+  form: "Form preparation",
 };
 
 export const customerTypeLabels = {
@@ -194,7 +206,67 @@ export const answerLabels = {
   separated: "Separated",
   divorced: "Divorced",
   widowed: "Widowed",
+  no_change: "No change",
+  ontario: "Ontario",
+  quebec: "Quebec",
+  other_province: "Another province or territory",
+  in_canada: "In Canada",
+  outside_canada: "Outside Canada",
+  one: "One",
+  two: "Two",
+  three_or_more: "Three or more",
+  employment: "Employment",
+  self_employment: "Self-employment",
+  rideshare: "Rideshare & delivery",
+  investments: "Investments",
+  rental: "Rental income",
+  pension: "Pension & benefits",
+  other_income: "Other income",
+  no_income: "No income",
+  sole_proprietor: "Sole proprietorship",
+  corporation: "Corporation",
+  regular_method: "Regular",
+  quick_method: "Quick method",
+  director: "Director",
+  authorized_contact: "Authorized contact",
+  bookkeeper: "Bookkeeper",
+  accounting_software: "Accounting software",
+  spreadsheet: "Spreadsheet",
+  paper_records: "Paper records",
+  cra_review: "Review",
+  assessment: "Assessment",
+  balance_owing: "Balance owing",
+  benefits_form: "Benefits",
+  residency_form: "Residency",
+  myself: "Myself",
+  a_dependant: "A dependant",
+  a_business: "A business",
 };
+
+// Examples under each income source.
+export const answerHints = {
+  employment: "Salary, wages or tips",
+  self_employment: "Business or freelance",
+  rideshare: "Uber, Lyft or delivery apps",
+  investments: "Interest or dividends",
+  rental: "Property or room rentals",
+  pension: "Retirement, EI or benefits",
+  other_income: "Other sources of income",
+  no_income: "No income for this year",
+};
+export const unsureLabel = "I’m not sure";
+
+// One saved answer as text: a code, several codes, a date or typed words.
+export function describeAnswer({ type }, answer) {
+  if ([answer ?? []].flat().length === 0) return "Unanswered";
+  if (answer === "unsure") return unsureLabel;
+  if (type === "date") return formatDate(answer, { dateStyle: "medium" });
+  if (type === "text") return answer;
+  return [answer]
+    .flat()
+    .map((code) => (code === "unsure" ? unsureLabel : answerLabels[code]))
+    .join(", ");
+}
 
 // What to tell someone when a service call fails. See services/errors.js.
 export const errorMessages = {

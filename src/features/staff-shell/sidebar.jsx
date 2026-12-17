@@ -26,8 +26,9 @@ import { useStaff } from "./staff-context";
 import { StaffLogo } from "./staff-logo";
 import styles from "./shell.module.css";
 
-// `compact` shows icons only. `onNavigate` closes the mobile drawer.
-export function Sidebar({ compact = false, onExpand, onNavigate }) {
+// `compact` shows icons only. `onNavigate` closes the mobile drawer. With
+// `slot`, a ref, the menu makes room for the steps of an intake.
+export function Sidebar({ compact = false, onExpand, onNavigate, slot }) {
   const { summary, openPanel } = useStaff();
   const counts = summary.data?.views;
   const openCustomer = getOpenCustomer(usePathname());
@@ -52,38 +53,44 @@ export function Sidebar({ compact = false, onExpand, onNavigate }) {
           <StaffLogo compact={compact} />
         </Link>
       </div>
-      <Navigation
-        compact={compact}
-        counts={counts}
-        onExpand={onExpand}
-        onNavigate={navigate}
-        onLeave={onNavigate}
-        onStart={
-          openCustomer &&
-          (({ service }) =>
-            open({ kind: "start", customerId: openCustomer, service }))
-        }
-      />
-      <div className={styles.shortcuts}>
-        <p>Shortcuts</p>
-        <button
-          type="button"
-          title="Find customer"
-          onClick={() => open({ kind: "find-customer" })}
-        >
-          <Search />
-          <span>Find customer</span>
-        </button>
-        <Link
-          href={workHref({ view: "alerts" })}
-          title="Priority alerts"
-          onClick={navigate}
-        >
-          <AlarmClock />
-          <span>Priority alerts</span>
-          {counts && <em>{counts.alerts}</em>}
-        </Link>
-      </div>
+      {slot ? (
+        <div ref={slot} className={styles.slot} />
+      ) : (
+        <>
+          <Navigation
+            compact={compact}
+            counts={counts}
+            onExpand={onExpand}
+            onNavigate={navigate}
+            onLeave={onNavigate}
+            onStart={
+              openCustomer &&
+              (({ service }) =>
+                open({ kind: "start", customerId: openCustomer, service }))
+            }
+          />
+          <div className={styles.shortcuts}>
+            <p>Shortcuts</p>
+            <button
+              type="button"
+              title="Find customer"
+              onClick={() => open({ kind: "find-customer" })}
+            >
+              <Search />
+              <span>Find customer</span>
+            </button>
+            <Link
+              href={workHref({ view: "alerts" })}
+              title="Priority alerts"
+              onClick={navigate}
+            >
+              <AlarmClock />
+              <span>Priority alerts</span>
+              {counts && <em>{counts.alerts}</em>}
+            </Link>
+          </div>
+        </>
+      )}
       <div className={styles.foot}>
         <Link href={settingsHref} title="Profile settings" onClick={onNavigate}>
           <UserRoundCog />

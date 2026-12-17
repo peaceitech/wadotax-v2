@@ -84,6 +84,14 @@ export const requirementStatuses = [
 ];
 
 export const intakeStates = ["draft", "submitted"];
+// Every service has these five steps. Their labels depend on the service.
+export const intakeSteps = [
+  "details",
+  "situation",
+  "activity",
+  "documents",
+  "review",
+];
 export const invoiceStatuses = ["draft", "open", "paid"];
 export const followUpStatuses = ["open", "done"];
 
@@ -97,6 +105,9 @@ export const activityKinds = [
   "engagement_opened",
   "engagement_assigned",
   "engagement_updated",
+  "intake_started",
+  "intake_submitted",
+  "intake_reopened",
   "preferences_updated",
   "access_changed",
   "follow_up_scheduled",
@@ -112,6 +123,7 @@ export const permissions = [
   "engagements.update",
   "engagements.reassign",
   "engagements.set_priority",
+  "intake.manage",
   "documents.request",
   "documents.review",
   "follow_ups.manage",

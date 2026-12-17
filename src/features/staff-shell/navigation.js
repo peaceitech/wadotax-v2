@@ -30,6 +30,9 @@ export const settingsHref = "/staff/settings";
 export const customerHref = (id, tab) =>
   `${customersHref}/${id}${tab ? `?tab=${tab}` : ""}`;
 export const engagementHref = (id) => `/staff/engagements/${id}`;
+export const intakeHref = (id) => `${engagementHref(id)}/intake`;
+export const isIntake = (pathname) =>
+  /^\/staff\/engagements\/[^/]+\/intake$/.test(pathname ?? "");
 
 // The customer whose page is open, so that quick actions apply to them.
 export const getOpenCustomer = (pathname) =>
@@ -44,6 +47,8 @@ const places = [
 ];
 // Where a "Back" link leads: the previous page, if it has a name above.
 export function getBack(previousHref, fallback) {
+  // An intake belongs to its case, so nothing goes back to it.
+  if (isIntake(previousHref)) return fallback;
   const place = places.find(([path]) => previousHref?.startsWith(path));
   return place
     ? { href: previousHref, label: `Back to ${place[1]}` }

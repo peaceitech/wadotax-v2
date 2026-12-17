@@ -95,6 +95,7 @@ The owner approved Customer 360 V2 as the design reference. Choose the pattern b
 | Follow-up                                  | Calendar popover beside the button                          |
 | Start service, new customer                | A page, with the service and review steps in a centred form |
 | Case, settings                             | A page of its own, with a way back                          |
+| Intake                                     | A page with five steps, opened from the case                |
 | Document or company preview                | Right drawer, for reading only                              |
 | Priority alerts                            | Dropdown under the bell                                     |
 
@@ -182,8 +183,9 @@ const { status, data, error, reload } = useRequest(
 - Use React Hook Form with Zod schemas, through `@hookform/resolvers`.
 - Schemas are in `src/lib/schemas.js`, shared by forms and the mock server and by all access modes. `createAnswersSchema` builds the intake schema from the question definitions.
 - Client validation helps the user. The server validates again.
-- Dynamic intake is driven by question definitions, not hardcoded screens. The intake service returns the definitions as `questions`; `getVisibleQuestions` in `src/lib/workflow/intake.js` picks those to show.
+- Dynamic intake is driven by question definitions, not hardcoded screens. To add or change a question, edit `src/lib/workflow/questionnaires.js` and its answer labels in `labels.js`, and change the version once real customers use it. `tests/intake.mjs` checks every definition.
 - Clear or ignore answers to questions that are no longer shown.
+- Show an answer from an earlier year as a suggestion. Never fill it in.
 - Offer "Unsure" where a customer may not know. It leads to staff follow-up, not a guess.
 
 Canadian formats: dates as `YYYY-MM-DD`, currency in CAD, province codes, postal codes as `A1A 1A1`.

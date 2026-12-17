@@ -51,6 +51,12 @@ export function formatMoment(timestamp) {
   return formatDate(date);
 }
 
+// The same inside a sentence: "today", "yesterday" or "on Dec 3".
+export const formatMomentInText = (timestamp) => {
+  const text = formatMoment(timestamp);
+  return /\d/.test(text) ? `on ${text}` : text.toLowerCase();
+};
+
 // "overdue", "today", "tomorrow", "later", or null without a deadline.
 export function getDueWindow(dueOn, today) {
   if (!dueOn) return null;

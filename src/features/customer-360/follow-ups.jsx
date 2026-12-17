@@ -32,6 +32,10 @@ export function FollowUps({ customerId, engagementId }) {
 
 function FollowUp({ item }) {
   const { refresh, notify, can } = useStaff();
+  // Checking an intake answer is a decision about the case.
+  const mayComplete =
+    can("follow_ups.manage") &&
+    (!item.questionKey || can("engagements.update"));
   const { saving, error, save } = useSave();
   async function complete() {
     const { id, version } = item;
@@ -61,7 +65,7 @@ function FollowUp({ item }) {
               .join(" · ")}
           </p>
         </div>
-        {can("follow_ups.manage") && (
+        {mayComplete && (
           <Button
             size="sm"
             variant="outline"

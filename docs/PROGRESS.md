@@ -1,14 +1,14 @@
 # Progress
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
 Update this file after each completed milestone. Keep the current state accurate and add a line to the milestone log.
 
 ## Current state
 
-The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Step 9, customer registration and service creation, is built and waits for the owner's review. It is not committed. The work is on the branch `feature/frontend-data-layer`. The product screens are the staff workspace at `/staff/dashboard`, the customer welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
+The frontend foundation is in place: tooling, brand design system, reusable components and a development-only showcase at `/dev/components`. Step 9 is committed locally (`fd0adab`). Step 10, dynamic customer intake, is approved. The work is on the branch `feature/frontend-data-layer`, and nothing is pushed. The product screens are the staff workspace at `/staff/dashboard`, the customer welcome page at `/welcome`, and the original staff prototype at `/`. All use in-memory fictional data. There is no backend, sign-in, storage, upload, payment or filing.
 
-Checked on 2026-12-16 with Node.js 26.13.1: 77 of 77 unit and integration tests, 362 of 362 applicable browser tests in Chromium (13 more are skipped where they do not apply to the device), formatting and the production build pass. ESLint reports no errors or warnings.
+Checked on 2026-12-17 with Node.js 26.13.1: 110 of 110 unit and integration tests, 458 of 458 applicable browser tests in Chromium (13 more are skipped where they do not apply to the device), formatting and the production build pass. ESLint reports no errors or warnings.
 
 ### Foundation
 
@@ -55,6 +55,29 @@ Built to the approved Start service design:
 - A T2 needs a company with verified authority and its own fiscal dates. GST/HST and bookkeeping can be for the person or their company
 - Nothing is saved before the review is confirmed. If only the service fails, a retry uses the customer already saved
 
+### Dynamic intake
+
+Built to the approved intake design, at `/staff/engagements/{id}/intake`:
+
+- Five steps for every service: details, situation, activity, documents and review. The case page, Customer 360 and the end of Start service lead to it as Start intake, Resume intake or View submission
+- Questions for all six services that change with the answers, the year, and whether the customer is new or returning. The last T1 is shown as a suggestion and never filled in
+- The document checklist follows the answers. Files already received stay
+- Every question accepts "I'm not sure". It becomes a follow-up for staff, with the question and not the answer
+- Answers save by themselves. A failed save keeps them and can be repeated. Leaving the page saves first, and a newer version is never overwritten
+- A submission is confirmed, sent once and then read-only. Staff can correct it, and every version is kept
+- Guests and portal customers will use the same form. `/dev/intake` shows this in development, with limited sessions: guest, portal and upload-only
+
+Intake limits:
+
+| Limit                                                | Waits for                           |
+| ---------------------------------------------------- | ----------------------------------- |
+| Drafts and submissions reset on refresh              | The API                             |
+| Guest links, the portal and uploads are not real     | Developer 1                         |
+| Questions and document lists are samples             | Owner review                        |
+| Changed contact details and addresses are only noted | Editing a customer's name and phone |
+| CRA deadlines and periods need a separate check      | Staff, on the case page             |
+| Intake is in English only                            | Choice of languages                 |
+
 ### Customer directory and Customer 360
 
 Built to the approved Customer 360 V2 design:
@@ -73,7 +96,6 @@ These need a later module and are not in the menu, so that no menu item leads no
 
 | Destination                                          | Module it waits for        |
 | ---------------------------------------------------- | -------------------------- |
-| Intake questions on the case page                    | Dynamic intake             |
 | Uploading and opening files                          | Document management        |
 | Editing a customer's name, phone and email           | Customer registration      |
 | Message centre, sending and notifications            | Communications             |
@@ -112,12 +134,12 @@ The approved customer landing page, in English and French, with no backend behin
 | Module                | Status                                        |
 | --------------------- | --------------------------------------------- |
 | Dashboard             | Built on fictional data                       |
-| Dynamic intake        | Prototype                                     |
+| Dynamic intake        | Built for staff on fictional data             |
 | Service engagements   | Started (work lists and case page)            |
 | Document management   | Started (checklist, review and file requests) |
 | Invoices and payments | Started (list only)                           |
 | CRA authorization     | Started (status only)                         |
-| Customer registration | Built for staff on fictional data, in review  |
+| Customer registration | Built for staff on fictional data             |
 | Customer 360          | Built on fictional data                       |
 | Family relationships  | Started (view only)                           |
 | Corporate management  | Started (view only)                           |
@@ -129,18 +151,17 @@ The approved customer landing page, in English and French, with no backend behin
 | Loyalty and referrals | Started (view only)                           |
 | Reports               | Not started                                   |
 | User administration   | Not started                                   |
-| Customer portal       | Welcome page only                             |
-| Guest access          | Welcome page only                             |
+| Customer portal       | Welcome page, and intake as a preview         |
+| Guest access          | Welcome page, and intake as a preview         |
 
 ## Next step
 
-1. Owner review of Step 9.
-2. Add dynamic intake to the case page.
-3. Agree the open contract questions with Developer 1.
+1. Build Step 11, document management.
+2. Agree the open contract questions with Developer 1.
 
 ## Confirmed decisions
 
-Confirmed by the owner on 2026-12-16:
+Confirmed by the owner on 2026-12-16 and 2026-12-17:
 
 - JavaScript, Next.js App Router, Tailwind CSS v4
 - shadcn/ui on Base UI, matching the website
@@ -158,6 +179,10 @@ Confirmed by the owner on 2026-12-16:
 - GST/HST and bookkeeping belong to a reporting or service period
 - A customer may have several CRA letters and forms
 - Sample prices and intake requirements stay provisional
+- Intake questions and document lists stay provisional samples
+- Reception may enter and correct intake answers, with a history. Only tax preparers and admins settle uncertain ones
+- "Accept inquiry" and "Start intake" are separate actions
+- Work continues on `feature/frontend-data-layer`
 - `package.json` is not changed to `"type": "module"` for now
 
 ## Open decisions
@@ -201,4 +226,5 @@ The project blueprint is confidential and is kept in `docs/reference/`, which Gi
 | 2026-12-16 | Step 6: frontend data and service layer                                 |
 | 2026-12-16 | Step 7: staff workspace and dashboard                                   |
 | 2026-12-16 | Step 8: customer directory, Customer 360 and case page                  |
-| 2026-12-16 | Step 9: customer registration and service creation, ready for review    |
+| 2026-12-16 | Step 9: customer registration and service creation                      |
+| 2026-12-17 | Step 10: dynamic customer intake                                        |

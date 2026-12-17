@@ -22,7 +22,7 @@ import { useRequest } from "@/hooks/use-request";
 import { staffRoleLabels } from "@/lib/labels";
 import { currentUser, dashboard, isFictional } from "@/services";
 import { AlertsMenu } from "./alerts-menu";
-import { settingsHref } from "./navigation";
+import { isIntake, settingsHref } from "./navigation";
 import { Sidebar } from "./sidebar";
 import { StaffAvatar } from "./staff-avatar";
 import { StaffContext } from "./staff-context";
@@ -37,6 +37,7 @@ export function StaffShell({ children }) {
   const [panel, setPanel] = useState(null);
   const [compact, setCompact] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [sidebarSlot, setSidebarSlot] = useState(null);
   const [message, setMessage] = useState(null);
   const timer = useRef(null);
 
@@ -115,6 +116,7 @@ export function StaffShell({ children }) {
       notify,
       can,
       previousHref,
+      sidebarSlot,
     }),
     [
       user,
@@ -126,6 +128,7 @@ export function StaffShell({ children }) {
       notify,
       can,
       previousHref,
+      sidebarSlot,
     ],
   );
 
@@ -134,7 +137,11 @@ export function StaffShell({ children }) {
       <StaffTheme />
       <div className={styles.shell} data-compact={compact}>
         <aside className={styles.rail}>
-          <Sidebar compact={compact} onExpand={() => setCompact(false)} />
+          <Sidebar
+            compact={compact}
+            onExpand={() => setCompact(false)}
+            slot={isIntake(pathname) ? setSidebarSlot : null}
+          />
         </aside>
         <Sheet open={drawer} onOpenChange={setDrawer}>
           <SheetContent

@@ -264,6 +264,16 @@
   width: 17px;
   height: 17px;
 }
+.nextLinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+}
+.nextLinks a:last-child {
+  background: rgb(255 255 255 / 12%);
+  color: var(--brand-white);
+}
 
 /* Open work */
 .job {
@@ -295,6 +305,29 @@
   width: 16px;
   height: 16px;
   color: var(--muted-foreground);
+}
+.jobIntake {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: -6px 0 10px 43px;
+  padding: 0 7px;
+  border-radius: 7px;
+  outline: none;
+  color: var(--info);
+  font-size: 12px;
+  font-weight: 500;
+}
+.jobIntake:hover {
+  background: var(--hover);
+}
+.jobIntake:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.jobIntake svg {
+  width: 15px;
+  height: 15px;
 }
 .tile {
   display: grid;
@@ -401,6 +434,10 @@
 }
 
 @media (pointer: coarse) {
+  .jobIntake {
+    min-height: 44px;
+    margin-bottom: 4px;
+  }
   .days button {
     min-height: 40px;
   }

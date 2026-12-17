@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ChevronRight,
   CircleCheck,
+  ClipboardList,
   FileText,
   MessageCircleQuestion,
   ReceiptText,
@@ -17,7 +18,8 @@ import {
   SectionAction,
 } from "@/components/shared/section";
 import { Badge } from "@/components/ui/badge";
-import { engagementHref } from "@/features/staff-shell/navigation";
+import { getIntakeLabel } from "@/features/intake/intake-card";
+import { engagementHref, intakeHref } from "@/features/staff-shell/navigation";
 import { useStaff } from "@/features/staff-shell/staff-context";
 import { getDuePhrase } from "@/features/work-queue/due-date";
 import { StatusBadge } from "@/features/work-queue/status-badge";
@@ -35,6 +37,7 @@ import { tickets } from "@/services";
 import styles from "./customer.module.css";
 
 export function OpenWork({ items, onMore }) {
+  const mayManage = useStaff().can("intake.manage");
   return (
     <Section
       title="Open work"
@@ -77,6 +80,16 @@ export function OpenWork({ items, onMore }) {
                   <StatusBadge status={item.status} priority={item.priority} />
                   <ChevronRight aria-hidden="true" />
                 </Link>
+                {item.intake.state !== "submitted" && (
+                  <Link
+                    href={intakeHref(item.id)}
+                    aria-label={`${getIntakeLabel(item, mayManage)}, ${getWorkLabel(item)}`}
+                    className={styles.jobIntake}
+                  >
+                    <ClipboardList aria-hidden="true" />
+                    {getIntakeLabel(item, mayManage)}
+                  </Link>
+                )}
               </li>
             );
           })}

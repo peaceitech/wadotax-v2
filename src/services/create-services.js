@@ -10,7 +10,7 @@ import { ServiceError, isAbort } from "./errors.js";
 export const operations = {
   customers: ["list", "get", "getPosition", "findMatches", "create", "update"],
   engagements: ["list", "get", "create", "update"],
-  intake: ["get", "saveDraft", "submit"],
+  intake: ["get", "saveDraft", "submit", "reopen"],
   documentRequirements: ["list", "update", "request"],
   documents: ["list"],
   invoices: ["list"],

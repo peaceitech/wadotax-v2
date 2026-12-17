@@ -32,6 +32,7 @@ const answers = {
 const slips = { income_slips: "received" };
 
 export const tables = buildTables({
+  sample: true,
   customers: rows.map(([number, name, service, channel, accessMode]) =>
     createCustomer(number, name, {
       type: service === "corporate_t2" ? "corporation" : "individual",

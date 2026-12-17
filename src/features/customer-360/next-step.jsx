@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, CircleCheck, Clock3 } from "lucide-react";
-import { engagementHref } from "@/features/staff-shell/navigation";
+import { ArrowRight, CircleCheck, ClipboardList, Clock3 } from "lucide-react";
+import { getIntakeLabel } from "@/features/intake/intake-card";
+import { engagementHref, intakeHref } from "@/features/staff-shell/navigation";
+import { useStaff } from "@/features/staff-shell/staff-context";
 import { getDuePhrase } from "@/features/work-queue/due-date";
 import { ownerName } from "@/features/work-queue/work-queue";
 import { accessModeLabels, getWorkLabel, nextActionLabels } from "@/lib/labels";
@@ -9,6 +11,7 @@ import styles from "./customer.module.css";
 
 // The most urgent open service: what to do, who does it and by when.
 export function NextStep({ item }) {
+  const { can } = useStaff();
   if (!item)
     return (
       <section aria-label="Next step" className={styles.next}>
@@ -34,10 +37,16 @@ export function NextStep({ item }) {
           {getWorkLabel(item)} · {accessModeLabels[item.customer.accessMode]}
         </p>
       </div>
-      <Link href={engagementHref(item.id)}>
-        Open case
-        <ArrowRight aria-hidden="true" />
-      </Link>
+      <div className={styles.nextLinks}>
+        <Link href={engagementHref(item.id)}>
+          Open case
+          <ArrowRight aria-hidden="true" />
+        </Link>
+        <Link href={intakeHref(item.id)}>
+          <ClipboardList aria-hidden="true" />
+          {getIntakeLabel(item, can("intake.manage"))}
+        </Link>
+      </div>
     </section>
   );
 }

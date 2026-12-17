@@ -470,6 +470,11 @@
   font-size: 13px;
   font-weight: 500;
 }
+@media (pointer: coarse) {
+  .back {
+    min-height: 44px;
+  }
+}
 .back:hover {
   background: var(--hover);
 }
@@ -671,4 +676,12 @@
   .title h1 {
     font-size: 19px;
   }
+}
+/* The steps of an intake, in place of the menu. Icons only: just the numbers. */
+.compact .slot :is(p, [aria-hidden="true"]:not(button *)),
+.compact .slot button > span:last-child {
+  display: none;
+}
+.compact .slot button {
+  padding: 0 10px;
 }

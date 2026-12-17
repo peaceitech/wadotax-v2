@@ -107,15 +107,17 @@ export const engagements = [
   ),
 ];
 
-const notStarted = { submission: { state: "draft", answers: {} } };
+const notStarted = {
+  submission: { state: "draft", step: "details", answers: {} },
+};
 const detailsFor = {
   inquiry: notStarted,
   intake: notStarted,
   missing: {},
   review: {
     documents: {
-      income_slips: "received",
-      sales_summary: "received",
+      t4_slips: "received",
+      account_summary: "received",
       financial_statements: "received",
       bank_statements: "received",
     },
@@ -128,6 +130,24 @@ export const details = {
       detailsFor[open[index][2]] ?? { documents: "accepted" },
     ]),
   ),
-  // A file can arrive before the intake is finished.
-  eng_3202: { ...notStarted, documents: { income_slips: "received" } },
+  // Half finished, and one file arrived before the rest of the intake.
+  eng_3202: {
+    submission: {
+      state: "draft",
+      step: "activity",
+      savedAt: `${addDays(today, -1)}T15:20:00Z`,
+      savedBy: { actorType: "staff", actorId: "usr_maya" },
+      answers: {
+        contactCurrent: "yes",
+        addressCurrent: "yes",
+        sinChange: "no_change",
+        residence: "ontario",
+        maritalStatus: "single",
+        maritalChanged: "no",
+        dependants: "no",
+        incomeSources: ["employment", "investments"],
+      },
+    },
+    documents: { t4_slips: "received" },
+  },
 };

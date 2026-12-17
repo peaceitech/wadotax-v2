@@ -18,12 +18,15 @@ const failsWith = (code, fields) => (error) => {
   return true;
 };
 
+// A new customer whose answers leave nothing for staff to check.
 const personalAnswers = {
-  addressConfirmed: "yes",
-  residency: "newcomer",
+  newAddress: "unsure",
+  movedToCanada: "no",
+  residence: "ontario",
   maritalStatus: "single",
+  maritalChanged: "no",
   dependants: "no",
-  selfEmployed: "no",
+  incomeSources: ["employment"],
 };
 
 async function openEngagement(services, accessMode = "staff_assisted") {
@@ -133,8 +136,14 @@ for (const accessMode of accessModes)
     await services.intake.submit({
       engagementId,
       version: intake.version,
-      answers: personalAnswers,
+      answers: { ...personalAnswers, newAddress: "1 Sample Street" },
+      confirmed: true,
     });
+    // The address waits for staff before anything else can happen.
+    assert.equal(await status(), "follow_up");
+    const { items } = await services.followUps.list({ engagementId });
+    assert.equal(items.length, 1);
+    await services.followUps.complete(items[0]);
     assert.equal(await status(), "missing_documents");
 
     for (const [next, expected] of [
@@ -242,27 +251,34 @@ test("intake saves drafts with gaps but checks a submission", async () => {
   const draft = await services.intake.saveDraft({
     engagementId,
     version: 1,
-    answers: { selfEmployed: "yes", unknownQuestion: "x" },
+    answers: { incomeSources: ["self_employment"], unknownQuestion: "x" },
   });
   assert.equal(draft.state, "draft");
-  assert.deepEqual(draft.answers, { selfEmployed: "yes" });
+  assert.deepEqual(draft.answers, { incomeSources: ["self_employment"] });
 
-  const input = { engagementId, version: draft.version };
+  const input = { engagementId, version: draft.version, confirmed: true };
   await assert.rejects(
     services.intake.submit({
       ...input,
-      answers: { ...personalAnswers, selfEmployed: "yes" },
+      answers: { ...personalAnswers, incomeSources: ["self_employment"] },
     }),
-    failsWith("validation_failed", ["gstAccount", "vehicleForWork"]),
+    failsWith("validation_failed", [
+      "businessExpenses",
+      "gstRegistered",
+      "vehicle",
+    ]),
   );
   await assert.rejects(
-    services.intake.saveDraft({ ...input, answers: { residency: "moon" } }),
-    failsWith("validation_failed", ["residency"]),
+    services.intake.saveDraft({
+      engagementId,
+      version: draft.version,
+      answers: { residence: "moon" },
+    }),
+    failsWith("validation_failed", ["residence"]),
   );
   const submitted = await services.intake.submit({
     ...input,
-    answers: {},
-    acceptIncomplete: true,
+    answers: personalAnswers,
   });
   assert.equal(submitted.state, "submitted");
   assert.equal(
@@ -273,32 +289,35 @@ test("intake saves drafts with gaps but checks a submission", async () => {
 
 test("document progress survives a changed answer", async () => {
   const services = setup();
-  const engagementId = "eng_3207";
+  const engagementId = "eng_3202";
   const list = async () =>
     (await services.documentRequirements.list({ engagementId })).items;
-  const answer = async (selfEmployed) => {
+  const find = async () =>
+    (await list()).find(({ key }) => key === "platform_summary");
+  const answer = async (incomeSources) => {
     const { version, answers } = await services.intake.get({ engagementId });
-    await services.intake.submit({
+    await services.intake.saveDraft({
       engagementId,
       version,
-      answers: { ...answers, selfEmployed },
-      acceptIncomplete: true,
+      answers: { ...answers, incomeSources },
     });
   };
-  await answer("yes");
-  const record = (await list()).find(({ key }) => key === "business_records");
+  await answer(["employment", "rideshare"]);
+  const record = await find();
+  assert.equal(record.suggested, true);
   await services.documentRequirements.update({
     id: record.id,
     version: record.version,
     status: "received",
   });
-  await answer("no");
+  // The file stays in the list, and only staff decide what happens to it.
+  await answer(["employment"]);
   assert.equal((await list()).length, 2);
-  await answer("yes");
-  assert.equal(
-    (await list()).find(({ key }) => key === "business_records").status,
-    "received",
-  );
+  assert.equal((await find()).status, "received");
+  assert.equal((await find()).suggested, false);
+  await answer(["employment", "rideshare"]);
+  assert.equal((await find()).status, "received");
+  assert.equal((await find()).suggested, true);
 });
 
 test("a change based on an old version is rejected", async () => {

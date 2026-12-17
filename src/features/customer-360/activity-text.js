@@ -2,6 +2,8 @@ import {
   BriefcaseBusiness,
   CalendarCheck,
   CalendarPlus,
+  ClipboardCheck,
+  ClipboardList,
   FolderUp,
   Mail,
   MessageCircle,
@@ -42,6 +44,9 @@ const kinds = {
     ({ subject }) =>
       subject ? `Assigned to ${subject}` : "Returned to the team",
   ],
+  intake_started: [ClipboardList, () => "Intake started"],
+  intake_submitted: [ClipboardCheck, () => "Intake submitted for review"],
+  intake_reopened: [ClipboardList, () => "Intake reopened for a correction"],
   engagement_updated: [BriefcaseBusiness, () => "Case updated"],
   preferences_updated: [PenLine, () => "Preferences updated"],
   access_changed: [

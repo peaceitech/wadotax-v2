@@ -4,6 +4,7 @@ import { describePeriod } from "@/features/engagements/period";
 import {
   customerHref,
   engagementHref,
+  intakeHref,
 } from "@/features/staff-shell/navigation";
 import { accessModeLabels, serviceLabels } from "@/lib/labels";
 import { isFictional } from "@/services";
@@ -66,8 +67,15 @@ export function Created({ engagement, isNew, onLeave, level: Title = "h1" }) {
         >
           Customer 360
         </ButtonLink>
-        <ButtonLink href={engagementHref(engagement.id)} onClick={onLeave}>
+        <ButtonLink
+          href={engagementHref(engagement.id)}
+          variant="outline"
+          onClick={onLeave}
+        >
           Open case
+        </ButtonLink>
+        <ButtonLink href={intakeHref(engagement.id)} onClick={onLeave}>
+          Start intake
           <ArrowRight data-icon="inline-end" />
         </ButtonLink>
       </div>

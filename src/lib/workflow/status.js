@@ -1,7 +1,7 @@
 import { getOpenQuestions } from "./intake.js";
 
 /*
- * Status of an engagement. Staff record the stage; while it is "open" the
+ * Status of an engagement. `reviewsOpen`: staff still have to check an answer. Staff record the stage; while it is "open" the
  * rules below are checked in order.
  * "ready" means preparation can start. It never means authorization to file.
  *
@@ -13,13 +13,15 @@ export function getEngagementStatus({
   identityVerified,
   intakeConfirmed,
   onHold,
+  reviewsOpen = false,
   questions,
   answers,
   requirementStatuses,
 }) {
   if (stage !== "open") return stage;
   if (!identityVerified || !intakeConfirmed) return "intake";
-  if (onHold || getOpenQuestions(questions, answers).length) return "follow_up";
+  if (onHold || reviewsOpen || getOpenQuestions(questions, answers).length)
+    return "follow_up";
   if (requirementStatuses.includes("received")) return "review";
   return requirementStatuses.every((status) =>
     ["accepted", "not_needed"].includes(status),

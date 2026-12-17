@@ -1,5 +1,9 @@
 import { getRequiredDocuments } from "../lib/workflow/documents.js";
-import { getDefinitionVersion } from "../lib/workflow/intake.js";
+import { getChecklist, getDefinitionVersion } from "../lib/workflow/intake.js";
+import {
+  getQuestionnaire,
+  getQuestionnaireVersion,
+} from "../lib/workflow/questionnaires.js";
 
 // Builders for fictional records, shared by the datasets and the mock server.
 
@@ -47,11 +51,23 @@ export const createEngagement = (number, customerId, service, values) => ({
   ...values,
 });
 
-export const createSubmission = ({ id, service, taxYear }, values) => ({
+// `sample` uses the short questions of the original prototype.
+export const createSubmission = (
+  { id, service, taxYear },
+  values,
+  sample = false,
+) => ({
   id: id.replace("eng", "int"),
   engagementId: id,
-  definitionVersion: getDefinitionVersion(service, taxYear),
+  definitionVersion: (sample ? getDefinitionVersion : getQuestionnaireVersion)(
+    service,
+    taxYear,
+  ),
   state: "draft",
+  step: "details",
+  // Who saved last, apart from how the customer is served.
+  savedAt: null,
+  savedBy: null,
   context: { hasPriorReturn: false, priorSinTemporary: false },
   answers: {},
   submittedAt: null,
@@ -84,7 +100,72 @@ export const createInvoice = ({ id, customerId, service }, offerings) => ({
 const SUBMITTED_AT = "2026-12-01T15:00:00Z";
 const RECEIVED_AT = "2026-12-08T14:10:00Z";
 
+const complete = {
+  contactCurrent: "yes",
+  identityHelp: "no",
+  periodCorrect: "yes",
+  periodNeeded: "Fictional dates on file",
+};
 const completeAnswers = {
+  personal_t1: {
+    ...complete,
+    addressCurrent: "yes",
+    newAddress: "Fictional address on file",
+    sinChange: "no_change",
+    movedToCanada: "no",
+    residence: "ontario",
+    maritalStatus: "single",
+    maritalChanged: "no",
+    dependants: "no",
+    incomeSources: ["employment", "investments"],
+  },
+  corporate_t2: {
+    ...complete,
+    providedBy: "director",
+    firstReturn: "no",
+    payroll: "yes",
+    dividends: "no",
+    shareholderLoans: "no",
+    assets: "no",
+    ownershipChanged: "no",
+    foreignTransactions: "no",
+  },
+  gst_hst: {
+    ...complete,
+    businessType: "sole_proprietor",
+    gstMethod: "regular_method",
+    sales: "yes",
+    foreignSales: "no",
+    purchases: "yes",
+    equipment: "no",
+  },
+  bookkeeping: {
+    ...complete,
+    recordKeeping: "spreadsheet",
+    accountCount: "one",
+    creditCards: "no",
+    payroll: "no",
+    cashSales: "no",
+    unpaidInvoices: "no",
+  },
+  cra_letter: {
+    ...complete,
+    letterSubject: "cra_review",
+    hasDeadline: "no",
+    alreadyReplied: "no",
+    proofRequested: "yes",
+    paymentMade: "no",
+  },
+  form: {
+    ...complete,
+    formType: "benefits_form",
+    formFor: "myself",
+    previousApplication: "no",
+    supportingLetter: "yes",
+    otherSigner: "no",
+  },
+};
+const sampleAnswers = {
   personal_t1: {
     addressUnchanged: "yes",
     residency: "continuing_resident",
@@ -109,19 +190,32 @@ export function buildTables({
   staffUsers,
   dailySnapshots = {},
   openInvoices = [],
+  sample = false,
   ...records
 }) {
   const intakeSubmissions = engagements.map((engagement) => {
-    const submission = createSubmission(engagement, {
-      state: "submitted",
-      context: { hasPriorReturn: true, priorSinTemporary: false },
-      answers: completeAnswers[engagement.service] ?? completeAnswers.other,
-      ...details[engagement.id]?.submission,
-    });
+    const { service } = engagement;
+    const submission = createSubmission(
+      engagement,
+      {
+        state: "submitted",
+        step: "review",
+        context: { hasPriorReturn: true, priorSinTemporary: false },
+        answers: sample
+          ? (sampleAnswers[service] ?? sampleAnswers.other)
+          : completeAnswers[service],
+        ...details[engagement.id]?.submission,
+      },
+      sample,
+    );
     if (submission.state === "submitted")
       submission.submittedAt = engagement.closedAt ?? SUBMITTED_AT;
     return submission;
   });
+  const documentsFor = (engagement, answers) =>
+    sample
+      ? getRequiredDocuments({ ...engagement, answers })
+      : getChecklist(getQuestionnaire(engagement), answers);
 
   const documents = [];
   const receiveFile = (engagementId) => {
@@ -137,10 +231,8 @@ export function buildTables({
   const documentRequirements = engagements.flatMap((engagement, index) => {
     const { id, closedAt } = engagement;
     const progress = details[id]?.documents ?? {};
-    return getRequiredDocuments({
-      ...engagement,
-      answers: intakeSubmissions[index].answers,
-    }).map(({ key }) => {
+    const needed = documentsFor(engagement, intakeSubmissions[index].answers);
+    return needed.map(({ key }) => {
       const status =
         typeof progress === "string"
           ? progress
@@ -154,6 +246,7 @@ export function buildTables({
     customers,
     engagements,
     intakeSubmissions,
+    intakeVersions: [],
     documentRequirements,
     documents,
     invoices: engagements.map((item) => ({
@@ -173,6 +266,8 @@ export function buildTables({
     memberships: [],
     relationships: [],
     tickets: [],
+    sinChangePrompts: [],
+    sample,
     ...records,
   };
 }
